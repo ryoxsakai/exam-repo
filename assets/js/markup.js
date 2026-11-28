@@ -65,7 +65,16 @@
   // Display only: retain source labels and numbering identities. Decimal/grouped
   // numbers are ambiguous labels, so leave those complete sequences untouched.
   function questionLabel(label) {
-    return String(label).replace(/[A-Za-z]/g, function (letter) {
+    var source = String(label);
+    var halfWidth = source.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (character) {
+      return String.fromCharCode(character.charCodeAt(0) - 0xFEE0);
+    }).replace(/\u3000/g, " ");
+    // Phrase headings should read as ordinary English, not widened markers.
+    var englishWords = halfWidth.split(/[ \t]+/).filter(function (word) {
+      return /[A-Za-z]/.test(word);
+    });
+    if (englishWords.length > 1) return halfWidth;
+    return source.replace(/[A-Za-z]/g, function (letter) {
       return String.fromCharCode(letter.charCodeAt(0) + 0xFEE0);
     }).replace(/[0-9０-９]+(?:[.．,，][0-9０-９]+)+|[0-9０-９]+/g, function (run) {
       if (/[.．,，]/.test(run)) return run;
