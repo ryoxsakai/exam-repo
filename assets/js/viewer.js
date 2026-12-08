@@ -2083,6 +2083,9 @@
       });
       if (!kept.length) sec.parentNode.removeChild(sec);
     });
+    $all("[data-print-answer-lines]", clone).forEach(function (node) {
+      node.outerHTML = Markup.answerLinesHtml(Number(node.getAttribute("data-print-answer-lines")), true);
+    });
     area.innerHTML = '<h1 class="print-title">' + esc(el("exam-modal-title").textContent) + "</h1>" +
       clone.innerHTML;
     optimizePrintChoices(area, true);
@@ -2124,7 +2127,9 @@
   }
   function renderField(label, icon, text, metricText, dialogueSource) {
     var body = isBodySection(label);
-    var rendered = renderDisplayContent(label, text, { optimizeChoices: true, optimizeAnswers: true, compactCommentary: true }, dialogueSource);
+    var rendered = renderDisplayContent(label, text, {
+      optimizeChoices: true, optimizeAnswers: true, compactCommentary: true, answerLines: "placeholder"
+    }, dialogueSource);
     var checked = Store.isPrintSection(label) ? " checked" : "";
     var wc = "";
     if (label === "本文") {
@@ -2258,9 +2263,11 @@
         }).join("\n");
       });
     }
+    var renderOptions = markupOpts(label, dialogueSource);
+    if (opts && !isAnswerSide(label)) renderOptions.answerLines = opts.answerLines;
     var rendered = opts && opts.optimizeAnswers && label === "解答"
-      ? renderOptimizedAnswers(text, markupOpts(label, dialogueSource))
-      : Markup.render(text, markupOpts(label, dialogueSource)).html;
+      ? renderOptimizedAnswers(text, renderOptions)
+      : Markup.render(text, renderOptions).html;
     if (opts && opts.compactCommentary && label === "解説") {
       // Remove only blank-line spacers. Keep real line breaks, paragraphs, headings and tables.
       rendered = rendered.replace(/<div style="height:\.6em"><\/div>/g, "");
@@ -2285,7 +2292,7 @@
         });
       });
     }
-    var rendered = renderDisplayContent(label, text, opts, dialogueSource);
+    var rendered = renderDisplayContent(label, text, Object.assign({}, opts, { answerLines: "print" }), dialogueSource);
     refs.forEach(function (ref) {
       rendered = rendered.replace(ref.token, '<span class="print-line-ref" data-phrase="' + esc(ref.phrase) + '" data-original="' + esc(ref.original) + '">' + esc(ref.original) + "</span>");
     });
@@ -2579,12 +2586,15 @@
         }
         var badgeScope = ex.kind === "exam" ? ' data-print-badge-scope="' + esc("university:" + (ex.university_id || ex.university_name || ex.id)) + '"' : "";
         inner += '<div class="print-q"' + badgeScope + '><div class="print-q-head">' + esc(printQHeading(q, seqOf[printQKey(q)], opts)) + "</div>";
-        secs.forEach(function (s) { inner += printField(s.type, s.text, opts, q.problem_text); });
-        if (!answerSide && opts.writingSpace && q.category === "英作文") {
+        var hasTaggedAnswerSpace = false;
+        secs.forEach(function (s) {
+          var field = printField(s.type, s.text, opts, q.problem_text);
+          if (field.indexOf('class="print-writing-space print-writing-space-tagged"') >= 0) hasTaggedAnswerSpace = true;
+          inner += field;
+        });
+        if (!answerSide && !hasTaggedAnswerSpace && opts.writingSpace && q.category === "英作文") {
           var lines = [5, 10, 15, 20, 25].indexOf(Number(opts.writingLines)) >= 0 ? Number(opts.writingLines) : 10;
-          inner += '<div class="print-writing-space" role="img" aria-label="英作文の解答欄（' + lines + '行）">';
-          for (var line = 0; line < lines; line++) inner += '<div class="print-writing-line"></div>';
-          inner += '</div>';
+          inner += Markup.answerLinesHtml(lines, false);
         }
         inner += "</div>";
       });

@@ -1146,6 +1146,18 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 }
 .print-writing-line { box-sizing: border-box; height: 8mm; }
 .print-writing-line + .print-writing-line { border-top: 0.5pt solid #777; }
+/* A long explicitly tagged box may span pages, but a ruled writing row must not split. */
+.print-writing-space-tagged {
+  break-inside: auto;
+  page-break-inside: auto;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.print-writing-space-tagged .print-writing-line {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 .print-field-label { font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 /* お気に入りフォルダに挿入したセクションの見出し（大問をまたぐ区切り） */
 .print-section-head {
