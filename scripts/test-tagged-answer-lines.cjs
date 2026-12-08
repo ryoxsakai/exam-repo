@@ -45,6 +45,25 @@ for (const bad of ['[answer-lines::0]','[answer-lines::-5]','[answer-lines::101]
 assert(example.renderField('設問', '', tagged, null).includes('hidden data-print-answer-lines="3"'));
 assert(!example.renderField('解説', '', '[answer-lines::5]', null).includes('data-print-answer-lines'));
 console.log('PASS: exact and ordered rows, multiple tags, default fallback, validity, literals and hidden viewer placeholders');
+const boxProblem = '{{設問}}\n{{問1}} Explain the passage.\n[answer-box::80-100]\n{{問2}} Explain the example.\n[answer-box::95]\n{{解答}}\nModel response\n[answer-box::25]';
+const boxExam = {...exam, questions: [{question_number:1, category:'英作文', problem_text:boxProblem}]};
+const boxHtml = example.buildPrintHtml(boxExam, opts, false);
+const occurrences = (value, token) => value.split(token).length - 1;
+assert.equal(occurrences(boxHtml, 'class="print-answer-box-cell"'),195);
+assert.equal(occurrences(boxHtml, 'class="print-answer-box-row"'),10);
+assert.deepEqual([...boxHtml.matchAll(/class="print-answer-box-count">(\d+)/g)].map(x=>Number(x[1])),[80,100,95]);
+assert.equal(counts(boxHtml).length,0,'Explicit manuscript grid supersedes automatic ruled box');
+assert.equal(occurrences(example.buildPrintHtml(boxExam,{...opts,side:'answer'},false), 'print-answer-box-cell'),0);
+assert.equal(Markup.render('[answer-box::80-100]').html,'');
+assert.equal(occurrences(Markup.render('[answer-box::400]',{answerLines:'print'}).html,'class="print-answer-box-cell"'),400);
+for(const src of ['[answer-box::100-80]','[answer-box::0]','[answer-box::401]','[answer-box::2.5]','Text [answer-box::100]','```\n[answer-box::100]\n```',':::注釈\n[answer-box::100]\n:::']){
+  const output=Markup.render(src,{answerLines:'print'}).html;
+  assert(!output.includes('print-answer-box-cell'));
+  assert(output.includes('[answer-box::'));
+}
+assert(example.renderField('設問','','[answer-box::80-100]',null).includes('data-print-answer-box="placeholder"'));
+console.log('PASS: manuscript cells, bounds, exact positions, uneven last row, answer exclusion and automatic-box fallback');
+
 
 if (process.env.RUN_BROWSER === '1') {
   const {chromium} = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
@@ -56,7 +75,7 @@ if (process.env.RUN_BROWSER === '1') {
       page.on("pageerror", e => console.error(e.message));
 
       const long = Markup.render('[answer-lines::65]', {answerLines:'print'}).html;
-      const fixture = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><main id="print-area" class="print-out">' + html + long + '</main>';
+      const fixture = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><main id="print-area" class="print-out">' + html + boxHtml + long + '</main>';
       await page.route(origin+'/**', async route => {
         const rel=new URL(route.request().url()).pathname;
         if (rel==='/') return route.fulfill({contentType:'text/html',body:fixture});
@@ -67,6 +86,14 @@ if (process.env.RUN_BROWSER === '1') {
       await page.goto(origin);
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('#print-area .print-writing-line').count(),92);
+      const sizes = await page.locator('[data-print-answer-box="print"]').first().evaluate(el => ({
+        rows:[...el.querySelectorAll('.print-answer-box-row')].map(row => row.children.length),
+        square:[...el.querySelectorAll('.print-answer-box-cell')].every(cell=> {
+          const r=cell.getBoundingClientRect(); return Math.abs(r.width-r.height)<1 && r.width>10;
+        })
+      }));
+      assert.deepEqual(sizes.rows,[20,20,20,20,20]);
+      assert(sizes.square,'Each cell is square on paper');
       const pdf=await page.pdf({format:'A4',printBackground:true});
       assert(Buffer.from(pdf).subarray(0,4).equals(Buffer.from('%PDF')));
       if (process.env.EXAM_TEST_PDF) fs.writeFileSync(process.env.EXAM_TEST_PDF,pdf);
@@ -75,10 +102,12 @@ if (process.env.RUN_BROWSER === '1') {
         const frame=await PrintBooklet.prepare(document.querySelector('#print-area'),{answerLeft:false,pageNumbers:true});
         return [...frame.contentDocument.querySelectorAll('.pagedjs_page')].map(p=>p.querySelectorAll('.print-writing-line').length);
       });
+      const cellsInBooklet = await page.evaluate(() => document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument.querySelectorAll('.pagedjs_page .print-answer-box-cell').length);
+      assert.equal(cellsInBooklet,195);
       assert.equal(rows.reduce((a,b)=>a+b,0),92);
       assert(rows.filter(x=>x>0).length>=3, '65-line answer box flows across pages');
-      await page.setContent('<div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +
-        example.renderField('設問', '', '{{問1}} Translate.\n[answer-lines::7]', null) +
+      await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +
+        example.renderField('設問', '', '{{問1}} Translate.\n[answer-lines::7]\n[answer-box::80-100]', null) +
         example.renderField('解答', '', 'Response\n[answer-lines::9]', null) + '</section></div><div id="print-area"></div>');
       await page.addScriptTag({path:path.join(root,'assets/js/markup.js')});
       await page.addScriptTag({path:path.join(root,'assets/js/store.js')});
@@ -89,8 +118,12 @@ if (process.env.RUN_BROWSER === '1') {
       });
       await page.addScriptTag({content:fs.readFileSync(path.join(root,'assets/js/viewer.js'),'utf8')
         .replace('document.addEventListener("DOMContentLoaded", init);','window.directPrint=printExam;')});
-      assert.equal(await page.locator('#exam-modal-body .print-writing-space').count(),0);
+      assert.equal(await page.locator('#exam-modal-body .print-writing-space:not([data-print-answer-box])').count(),0);
+      assert.equal(await page.locator('#exam-modal-body [data-print-answer-box]').isVisible(),false);
       await page.evaluate(() => directPrint());
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator('#print-area .print-answer-box-cell').count(),100);
+      assert.equal(await page.locator('#print-area [data-print-answer-box]').isVisible(),true);
       assert.equal(await page.evaluate(() => window.didPrint),true);
       assert.equal(await page.locator('#print-area .print-writing-line').count(),7);
       assert.equal(await page.locator('#print-area [data-print-answer-lines]').count(),0);
