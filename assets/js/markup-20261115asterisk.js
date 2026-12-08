@@ -710,6 +710,13 @@
   // 段落先頭の [1] [2] は全セクションで段落番号バッジに変換する。
   // opts.paraNum=true（本文・和訳セクション）のときは、さらにバッジの無い段落先頭に字下げを付ける。
   // opts.zenyaku=true（全訳セクション）のとき、段落番号・《…》見出しの無い段落を字下げする。
+  function answerLinesHtml(rows, tagged) {
+    if (!Number.isInteger(rows) || rows < 1 || rows > 100) return "";
+    return '<div class="print-writing-space' + (tagged ? ' print-writing-space-tagged' : '') +
+      '" role="img" aria-label="' + (tagged ? '' : '英作文の') + '解答欄（' + rows + '行）">' +
+      '<div class="print-writing-line"></div>'.repeat(rows) + '</div>';
+  }
+
   function render(text, opts) {
     var paraNum = opts && opts.paraNum;
     var footnotes = [];
@@ -810,6 +817,15 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      // Standalone print metadata. Literal/annotation blocks are already protected.
+      var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)\]$/);
+      if (requestedLines) {
+        if (opts && opts.answerLines === "print") html += answerLinesHtml(Number(requestedLines[1]), true);
+        else if (opts && opts.answerLines === "placeholder") {
+          html += '<span hidden data-print-answer-lines="' + requestedLines[1] + '"></span>';
+        }
+        continue;
+      }
       if (trimmed === "----") { closeQuestionGroups(1); html += '<hr class="exam-hr">'; paraStart = true; continue; }
 
       // A paragraph omission occupies one complete line of its current column,
@@ -1217,7 +1233,7 @@
     }
   }
   global.Markup = {
-    render: render, strip: strip, escape: esc, parseSections: parseSections,
+    render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
     questionBadge: questionBadge,
     mergeLeadSections: mergeLeadSections, extractZenyakuTitle: extractZenyakuTitle,
     setImageBase: setImageBase, fitMarkerLabels: fitMarkerLabels
