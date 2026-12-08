@@ -837,6 +837,20 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
 }
 .exam-table th { font-weight: inherit; }
 
+/* Choice-only cells share the whole column width, so the option starts align across rows. */
+.exam-table-has-choice-column { width: 100%; }
+.exam-table-has-choice-column .exam-table-choice-cell { width: 72%; }
+.exam-table-choice-width { container: exam-table-choices / inline-size; }
+.exam-table-choice-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .12em .85em; }
+.exam-table-choice { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); column-gap: .3em; align-items: baseline; text-align: left; }
+.exam-table-choice-text { min-width: 0; overflow-wrap: anywhere; }
+@container exam-table-choices (min-width: 15em) {
+  .exam-table-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container exam-table-choices (min-width: 27em) {
+  .exam-table-choice-grid.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* 正規表現ヘルプの早見表 */
 .rx-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .rx-table th, .rx-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
