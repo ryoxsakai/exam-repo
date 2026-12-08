@@ -561,6 +561,22 @@
     cells.push(buf.trim());
     return cells;
   }
+  // セル全体が ((1)) から順に続く選択肢一覧のときだけ、個別に組版する。
+  function tableChoices(txt) {
+    var re = /(^|[ \t\u3000]+)\(\(([1-9])\)\)[ \t\u3000]+/g;
+    var parts = [], m, last = null;
+    while ((m = re.exec(txt)) !== null) {
+      if ((!last && m.index !== 0) || Number(m[2]) !== parts.length + (last ? 2 : 1)) return null;
+      if (last) parts.push({ number: last.number, text: txt.slice(last.end, m.index).trim() });
+      last = { number: m[2], end: re.lastIndex };
+    }
+    if (!last) return null;
+    parts.push({ number: last.number, text: txt.slice(last.end).trim() });
+    return parts.length >= 2 && parts.every(function (choice) {
+      return choice.text && !/\(\([0-9]+\)\)/.test(choice.text);
+    }) ? parts : null;
+  }
+
   // lines[start] をヘッダ、lines[start+1] を区切り行とする表を描画。
   // 返り値 next は表の次に処理すべき行インデックス。
   function renderTable(lines, start, footnotes) {
@@ -575,16 +591,38 @@
       if (lt === "" || !hasTableSeparator(lt)) break;
       bodies.push(splitRow(lines[idx]));
     }
-    function cell(tag, txt, al) {
-      return "<" + tag + (al ? ' style="text-align:' + al + '"' : "") + ">" +
+    var optionColumns = headers.map(function (_, ci) {
+      var rows = bodies.map(function (row) { return tableChoices(row[ci] || ""); });
+      if (!rows.length || !rows.every(function (choices) {
+        return choices && choices.length === rows[0].length;
+      })) return null;
+      var compact = rows.every(function (choices) {
+        return choices.every(function (choice) { return /^[A-Za-z0-9 -]{1,12}$/.test(choice.text); });
+      });
+      return { rows: rows, compact: compact };
+    });
+    var singleChoiceColumn = optionColumns.filter(Boolean).length === 1;
+    function cell(tag, txt, al, column, ri) {
+      var attrs = al ? ' style="text-align:' + al + '"' : "";
+      if (!column || tag !== "td") return "<" + tag + attrs + ">" +
              inline(txt || "", footnotes) + "</" + tag + ">";
+      var choices = column.rows[ri].map(function (choice) {
+        return '<span class="exam-table-choice">' + inline("((" + choice.number + "))", footnotes) +
+               '<span class="exam-table-choice-text">' + inline(choice.text, footnotes) + "</span></span>";
+      }).join("");
+      return '<td class="exam-table-choice-cell"' + attrs + '><div class="exam-table-choice-width">' +
+             '<div class="exam-table-choice-grid' + (column.compact ? " is-compact" : "") +
+             '">' + choices + "</div></div></td>";
     }
-    var h = '<div class="exam-table-wrap"><table class="exam-table"><thead><tr>';
+    var h = '<div class="exam-table-wrap"><table class="exam-table' +
+            (singleChoiceColumn ? ' exam-table-has-choice-column' : '') + '"><thead><tr>';
     headers.forEach(function (c, ci) { h += cell("th", c, aligns[ci]); });
     h += "</tr></thead><tbody>";
-    bodies.forEach(function (row) {
+    bodies.forEach(function (row, ri) {
       h += "<tr>";
-      for (var ci = 0; ci < headers.length; ci++) h += cell("td", row[ci] != null ? row[ci] : "", aligns[ci]);
+      for (var ci = 0; ci < headers.length; ci++) {
+        h += cell("td", row[ci] != null ? row[ci] : "", aligns[ci], singleChoiceColumn && optionColumns[ci], ri);
+      }
       h += "</tr>";
     });
     h += "</tbody></table></div>";
