@@ -1181,6 +1181,18 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 }
 .print-answer-box-row:first-child .print-answer-box-cell { border-top: .6pt solid #666; }
 .print-answer-box-cell:last-child { border-right: .6pt solid #666; }
+/* Native printing keeps the original DOM across pages. Give each row a top
+   stroke, overlapping the previous bottom stroke when rows share a page.
+   Booklet fragments have their own first child, so retain their original rules. */
+@media print {
+  #print-area:not(.booklet-source) .print-answer-box-row .print-answer-box-cell {
+    border-top: 1px solid #666;
+    border-bottom-width: 1px;
+  }
+  #print-area:not(.booklet-source) .print-answer-box-row + .print-answer-box-row {
+    margin-top: -1px;
+  }
+}
 .print-answer-box-count {
   position: absolute;
   right: .1em;

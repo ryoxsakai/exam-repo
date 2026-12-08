@@ -94,6 +94,14 @@ if (process.env.RUN_BROWSER === '1') {
       }));
       assert.deepEqual(sizes.rows,[20,20,20,20,20]);
       assert(sizes.square,'Each cell is square on paper');
+      // Native print fragments the same DOM. A non-first row can start the
+      // next sheet, but adjacent rows must share one stroke on the same sheet.
+      const nativeRows=await page.locator('#print-area .print-answer-box-row').evaluateAll(rows => {
+        const [a,b]=rows;
+        const top=parseFloat(getComputedStyle(b.firstElementChild).borderTopWidth);
+        return { top, overlap:a.getBoundingClientRect().bottom-b.getBoundingClientRect().top };
+      });
+      assert(nativeRows.top > 0 && Math.abs(nativeRows.top-nativeRows.overlap)<0.1);
       const pdf=await page.pdf({format:'A4',printBackground:true});
       assert(Buffer.from(pdf).subarray(0,4).equals(Buffer.from('%PDF')));
       if (process.env.EXAM_TEST_PDF) fs.writeFileSync(process.env.EXAM_TEST_PDF,pdf);
@@ -124,6 +132,7 @@ if (process.env.RUN_BROWSER === '1') {
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('#print-area .print-answer-box-cell').count(),100);
       assert.equal(await page.locator('#print-area [data-print-answer-box]').isVisible(),true);
+      assert.notEqual(await page.locator('#print-area .print-answer-box-row').nth(1).locator('.print-answer-box-cell').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
       assert.equal(await page.evaluate(() => window.didPrint),true);
       assert.equal(await page.locator('#print-area .print-writing-line').count(),7);
       assert.equal(await page.locator('#print-area [data-print-answer-lines]').count(),0);
