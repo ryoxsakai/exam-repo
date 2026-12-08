@@ -1158,6 +1158,36 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   page-break-inside: avoid;
 }
 
+/* Manuscript boxes share the tagged-space lifecycle, not the ruled-box border. */
+.print-writing-space[data-print-answer-box] {
+  width: min(100%, 144mm);
+  border: 0;
+}
+[data-print-answer-box="placeholder"] { display: none; }
+#print-area [data-print-answer-box="placeholder"] { display: block; }
+.print-answer-box-row {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-answer-box-cell {
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  min-width: 0;
+  position: relative;
+  border-bottom: .6pt solid #666;
+  border-left: .6pt solid #666;
+}
+.print-answer-box-row:first-child .print-answer-box-cell { border-top: .6pt solid #666; }
+.print-answer-box-cell:last-child { border-right: .6pt solid #666; }
+.print-answer-box-count {
+  position: absolute;
+  right: .1em;
+  bottom: .03em;
+  font: 6.5pt/1 var(--sans);
+  color: #555;
+}
 .print-field-label { font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 /* お気に入りフォルダに挿入したセクションの見出し（大問をまたぐ区切り） */
 .print-section-head {

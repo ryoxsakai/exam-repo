@@ -717,6 +717,20 @@
       '<div class="print-writing-line"></div>'.repeat(rows) + '</div>';
   }
 
+  function answerBoxHtml(minimum, maximum, mode) {
+    var description = minimum === maximum ? maximum + "字" : minimum + "〜" + maximum + "字";
+    var h = '<div class="print-writing-space print-writing-space-tagged" data-print-answer-box="' + mode +
+      '" role="img" aria-label="解答欄（' + description + '）">';
+    for (var n = 1; n <= maximum; n++) {
+      if ((n - 1) % 20 === 0) h += '<div class="print-answer-box-row">';
+      h += '<div class="print-answer-box-cell">';
+      if (n === minimum || n === maximum) h += '<span class="print-answer-box-count">' + n + '</span>';
+      h += '</div>';
+      if (n % 20 === 0 || n === maximum) h += '</div>';
+    }
+    return h + '</div>';
+  }
+
   function render(text, opts) {
     var paraNum = opts && opts.paraNum;
     var footnotes = [];
@@ -825,6 +839,16 @@
           html += '<span hidden data-print-answer-lines="' + requestedLines[1] + '"></span>';
         }
         continue;
+      }
+      var answerBox = trimmed.match(/^\[answer-box::([1-9][0-9]{0,2})(?:-([1-9][0-9]{0,2}))?\]$/);
+      if (answerBox) {
+        var minimum = Number(answerBox[1]), maximum = Number(answerBox[2] || answerBox[1]);
+        if (minimum <= maximum && maximum <= 400) {
+          if (opts && (opts.answerLines === "print" || opts.answerLines === "placeholder")) {
+            html += answerBoxHtml(minimum, maximum, opts.answerLines);
+          }
+          continue;
+        }
       }
       if (trimmed === "----") { closeQuestionGroups(1); html += '<hr class="exam-hr">'; paraStart = true; continue; }
 
