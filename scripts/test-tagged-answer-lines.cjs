@@ -63,6 +63,14 @@ for(const src of ['[answer-box::100-80]','[answer-box::0]','[answer-box::401]','
 }
 assert(example.renderField('設問','','[answer-box::80-100]',null).includes('data-print-answer-box="placeholder"'));
 console.log('PASS: manuscript cells, bounds, exact positions, uneven last row, answer exclusion and automatic-box fallback');
+for (const [max, rows, step] of [[1, 1, 0], [19, 1, 0], [20, 1, 0], [21, 2, 19], [100, 5, 0], [150, 8, 10], [397, 20, 3]]) {
+  const grid = Markup.render('[answer-box::' + max + ']', {answerLines:'print'}).html;
+  assert.equal(occurrences(grid, 'class="print-answer-box-cell"'), max);
+  assert.equal(occurrences(grid, 'class="print-answer-box-row"'), rows);
+  assert.equal(occurrences(grid, ' data-answer-box-start'), 1);
+  assert.equal(occurrences(grid, ' data-answer-box-end'), 1);
+  assert.equal(occurrences(grid, ' data-answer-box-step'), step);
+}
 
 
 if (process.env.RUN_BROWSER === '1') {
@@ -75,7 +83,8 @@ if (process.env.RUN_BROWSER === '1') {
       page.on("pageerror", e => console.error(e.message));
 
       const long = Markup.render('[answer-lines::65]', {answerLines:'print'}).html;
-      const fixture = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><main id="print-area" class="print-out">' + html + boxHtml + long + '</main>';
+      const stepped = Markup.render('[answer-box::150]', {answerLines:'print'}).html;
+      const fixture = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><main id="print-area" class="print-out">' + html + boxHtml + stepped + long + '</main>';
       await page.route(origin+'/**', async route => {
         const rel=new URL(route.request().url()).pathname;
         if (rel==='/') return route.fulfill({contentType:'text/html',body:fixture});
@@ -102,6 +111,18 @@ if (process.env.RUN_BROWSER === '1') {
         return { top, overlap:a.getBoundingClientRect().bottom-b.getBoundingClientRect().top };
       });
       assert(nativeRows.top > 0 && Math.abs(nativeRows.top-nativeRows.overlap)<0.1);
+      const borderWidths=await page.locator('[data-print-answer-box="print"]').nth(2).evaluate(grid => {
+        const rows = grid.querySelectorAll('.print-answer-box-row');
+        const border = (cell, edge) => parseFloat(getComputedStyle(cell)['border' + edge + 'Width']);
+        const [first, prev, last] = [rows[0], rows[6], rows[7]].map(row => row.children);
+        return {
+          count: last.length, top: border(first[5], 'Top'), inside: border(prev[2], 'Bottom'),
+          step: border(prev[10], 'Bottom'), bottom: border(last[0], 'Bottom'),
+          left: border(last[0], 'Left'), right: border(last[9], 'Right'),
+        };
+      });
+      assert.equal(borderWidths.count, 10);
+      for (const edge of ['top','step','bottom','left','right']) assert(borderWidths[edge] > borderWidths.inside, edge);
       const pdf=await page.pdf({format:'A4',printBackground:true});
       assert(Buffer.from(pdf).subarray(0,4).equals(Buffer.from('%PDF')));
       if (process.env.EXAM_TEST_PDF) fs.writeFileSync(process.env.EXAM_TEST_PDF,pdf);
@@ -111,7 +132,7 @@ if (process.env.RUN_BROWSER === '1') {
         return [...frame.contentDocument.querySelectorAll('.pagedjs_page')].map(p=>p.querySelectorAll('.print-writing-line').length);
       });
       const cellsInBooklet = await page.evaluate(() => document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument.querySelectorAll('.pagedjs_page .print-answer-box-cell').length);
-      assert.equal(cellsInBooklet,195);
+      assert.equal(cellsInBooklet,345);
       assert.equal(rows.reduce((a,b)=>a+b,0),92);
       assert(rows.filter(x=>x>0).length>=3, '65-line answer box flows across pages');
       await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +

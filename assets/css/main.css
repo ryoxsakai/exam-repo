@@ -1160,6 +1160,7 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 
 /* Manuscript boxes share the tagged-space lifecycle, not the ruled-box border. */
 .print-writing-space[data-print-answer-box] {
+  --manuscript-edge: 2px solid #000;
   width: min(100%, 144mm);
   border: 0;
 }
@@ -1168,26 +1169,33 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 .print-answer-box-row {
   display: grid;
   grid-template-columns: repeat(20, minmax(0, 1fr));
+  aspect-ratio: 20 / 1;
   break-inside: avoid;
   page-break-inside: avoid;
 }
 .print-answer-box-cell {
   box-sizing: border-box;
-  aspect-ratio: 1;
   min-width: 0;
   position: relative;
   border-bottom: .6pt solid #666;
   border-left: .6pt solid #666;
 }
 .print-answer-box-row:first-child .print-answer-box-cell { border-top: .6pt solid #666; }
-.print-answer-box-cell:last-child { border-right: .6pt solid #666; }
+.print-answer-box-cell:first-child { border-left: var(--manuscript-edge); }
+.print-answer-box-cell:last-child { border-right: var(--manuscript-edge); }
+.print-answer-box-row[data-answer-box-start] > .print-answer-box-cell {
+  border-top: var(--manuscript-edge);
+}
+.print-answer-box-row[data-answer-box-end] > .print-answer-box-cell,
+.print-answer-box-cell[data-answer-box-step] {
+  border-bottom: var(--manuscript-edge);
+}
 /* Native printing keeps the original DOM across pages. Give each row a top
    stroke, overlapping the previous bottom stroke when rows share a page.
    Booklet fragments have their own first child, so retain their original rules. */
 @media print {
-  #print-area:not(.booklet-source) .print-answer-box-row .print-answer-box-cell {
+  #print-area:not(.booklet-source) .print-answer-box-row:not([data-answer-box-start]) .print-answer-box-cell {
     border-top: 1px solid #666;
-    border-bottom-width: 1px;
   }
   #print-area:not(.booklet-source) .print-answer-box-row + .print-answer-box-row {
     margin-top: -1px;

@@ -721,9 +721,17 @@
     var description = minimum === maximum ? maximum + "字" : minimum + "〜" + maximum + "字";
     var h = '<div class="print-writing-space print-writing-space-tagged" data-print-answer-box="' + mode +
       '" role="img" aria-label="解答欄（' + description + '）">';
+    var lastLen = maximum % 20;
+    var lastStart = maximum - (lastLen || 20);
     for (var n = 1; n <= maximum; n++) {
-      if ((n - 1) % 20 === 0) h += '<div class="print-answer-box-row">';
-      h += '<div class="print-answer-box-cell">';
+      if ((n - 1) % 20 === 0) {
+        h += '<div class="print-answer-box-row"' +
+          (n === 1 ? ' data-answer-box-start' : '') +
+          (n > lastStart ? ' data-answer-box-end' : '') + '>';
+      }
+      // Exposed bottom edges on the full row before a shorter final row.
+      var step = lastLen && n > lastStart - 20 + lastLen && n <= lastStart;
+      h += '<div class="print-answer-box-cell"' + (step ? ' data-answer-box-step' : '') + '>';
       if (n === minimum || n === maximum) h += '<span class="print-answer-box-count">' + n + '</span>';
       h += '</div>';
       if (n % 20 === 0 || n === maximum) h += '</div>';
