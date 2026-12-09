@@ -111,18 +111,36 @@ if (process.env.RUN_BROWSER === '1') {
         return { top, overlap:a.getBoundingClientRect().bottom-b.getBoundingClientRect().top };
       });
       assert(nativeRows.top > 0 && Math.abs(nativeRows.top-nativeRows.overlap)<0.1);
-      const borderWidths=await page.locator('[data-print-answer-box="print"]').nth(2).evaluate(grid => {
-        const rows = grid.querySelectorAll('.print-answer-box-row');
-        const border = (cell, edge) => parseFloat(getComputedStyle(cell)['border' + edge + 'Width']);
-        const [first, prev, last] = [rows[0], rows[6], rows[7]].map(row => row.children);
-        return {
-          count: last.length, top: border(first[5], 'Top'), inside: border(prev[2], 'Bottom'),
-          step: border(prev[10], 'Bottom'), bottom: border(last[0], 'Bottom'),
-          left: border(last[0], 'Left'), right: border(last[9], 'Right'),
+      const readBorders = (booklet) => {
+        const doc = booklet ? document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument : document;
+        const scope = doc.querySelector(booklet ? '#booklet-pages' : '#print-area') || doc;
+        const ruled = scope.querySelector('.print-writing-space:not([data-print-answer-box])');
+        const rows = [...scope.querySelectorAll('[aria-label="解答欄（150字）"] .print-answer-box-row')];
+        const first = rows.find(row => row.hasAttribute('data-answer-box-start'));
+        const last = rows.find(row => row.hasAttribute('data-answer-box-end'));
+        const step = rows.flatMap(row => [...row.querySelectorAll('[data-answer-box-step]')]);
+        const border = (element, edge) => {
+          const style = doc.defaultView.getComputedStyle(element);
+          return [style['border' + edge + 'Width'], style['border' + edge + 'Style'], style['border' + edge + 'Color']];
         };
-      });
-      assert.equal(borderWidths.count, 10);
-      for (const edge of ['top','step','bottom','left','right']) assert(borderWidths[edge] > borderWidths.inside, edge);
+        return {
+          count: last.children.length, stepCount: step.length,
+          reference: border(ruled, 'Top'),
+          outside: [border(first.children[5], 'Top'), ...step.map(cell => border(cell, 'Bottom')),
+            border(last.firstElementChild, 'Bottom'), border(last.firstElementChild, 'Left'),
+            border(last.lastElementChild, 'Right')],
+          inside: border(last.children[1], 'Left'),
+        };
+      };
+      function checkBorders(result) {
+        assert.equal(result.count, 10);
+        assert.equal(result.stepCount, 10);
+        assert.notEqual(result.reference[0], '0px');
+        assert.equal(result.reference[2], 'rgb(0, 0, 0)');
+        for (const edge of result.outside) assert.deepEqual(edge, result.reference);
+        assert.equal(result.inside[2], 'rgb(102, 102, 102)');
+      }
+      checkBorders(await page.evaluate(readBorders, false));
       const pdf=await page.pdf({format:'A4',printBackground:true});
       assert(Buffer.from(pdf).subarray(0,4).equals(Buffer.from('%PDF')));
       if (process.env.EXAM_TEST_PDF) fs.writeFileSync(process.env.EXAM_TEST_PDF,pdf);
@@ -133,6 +151,7 @@ if (process.env.RUN_BROWSER === '1') {
       });
       const cellsInBooklet = await page.evaluate(() => document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument.querySelectorAll('.pagedjs_page .print-answer-box-cell').length);
       assert.equal(cellsInBooklet,345);
+      checkBorders(await page.evaluate(readBorders, true));
       assert.equal(rows.reduce((a,b)=>a+b,0),92);
       assert(rows.filter(x=>x>0).length>=3, '65-line answer box flows across pages');
       await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +
