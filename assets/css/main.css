@@ -1139,7 +1139,8 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   box-sizing: border-box;
   width: 100%;
   margin: 5mm 0;
-  border: 1pt solid #000;
+  --answer-space-outline: 1pt solid #000;
+  border: var(--answer-space-outline);
   border-radius: 0;
   break-inside: avoid;
   page-break-inside: avoid;
@@ -1158,9 +1159,8 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   page-break-inside: avoid;
 }
 
-/* Manuscript boxes share the tagged-space lifecycle, not the ruled-box border. */
+/* Match the ruled outline on exposed manuscript cell edges, including the last-row step. */
 .print-writing-space[data-print-answer-box] {
-  --manuscript-edge: 2px solid #000;
   width: min(100%, 144mm);
   border: 0;
 }
@@ -1181,14 +1181,14 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   border-left: .6pt solid #666;
 }
 .print-answer-box-row:first-child .print-answer-box-cell { border-top: .6pt solid #666; }
-.print-answer-box-cell:first-child { border-left: var(--manuscript-edge); }
-.print-answer-box-cell:last-child { border-right: var(--manuscript-edge); }
+.print-answer-box-cell:first-child { border-left: var(--answer-space-outline); }
+.print-answer-box-cell:last-child { border-right: var(--answer-space-outline); }
 .print-answer-box-row[data-answer-box-start] > .print-answer-box-cell {
-  border-top: var(--manuscript-edge);
+  border-top: var(--answer-space-outline);
 }
 .print-answer-box-row[data-answer-box-end] > .print-answer-box-cell,
 .print-answer-box-cell[data-answer-box-step] {
-  border-bottom: var(--manuscript-edge);
+  border-bottom: var(--answer-space-outline);
 }
 /* Native printing keeps the original DOM across pages. Give each row a top
    stroke, overlapping the previous bottom stroke when rows share a page.
@@ -1276,8 +1276,9 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
     box-shadow: none !important;
     text-shadow: none !important;
     color: #000 !important;
-    border-color: #000 !important;
   }
+  /* Let manuscript grid cells keep their own inner and outer stroke colors. */
+  #print-area :not(.print-answer-box-cell) { border-color: #000 !important; }
   #print-area {
     display: block !important;
     font-family: var(--serif); font-size: 12pt; line-height: 1.9; color: #000;
