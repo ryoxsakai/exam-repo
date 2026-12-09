@@ -1278,7 +1278,7 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
     color: #000 !important;
   }
   /* Let manuscript grid cells keep their own inner and outer stroke colors. */
-  #print-area :not(.print-answer-box-cell) { border-color: #000 !important; }
+  #print-area :where(:not(.print-answer-box-cell)) { border-color: #000 !important; }
   #print-area {
     display: block !important;
     font-family: var(--serif); font-size: 12pt; line-height: 1.9; color: #000;
