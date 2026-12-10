@@ -1146,7 +1146,7 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   page-break-inside: avoid;
 }
 .print-writing-line { box-sizing: border-box; height: 8mm; }
-.print-writing-line + .print-writing-line { border-top: 0.5pt solid #777; }
+.print-writing-line + .print-writing-line { border-top: var(--answer-space-outline); }
 /* A long explicitly tagged box may span pages, but a ruled writing row must not split. */
 .print-writing-space-tagged {
   break-inside: auto;
@@ -1177,10 +1177,10 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
   box-sizing: border-box;
   min-width: 0;
   position: relative;
-  border-bottom: .6pt solid #666;
+  border-bottom: 1px solid #000;
   border-left: .6pt solid #666;
 }
-.print-answer-box-row:first-child .print-answer-box-cell { border-top: .6pt solid #666; }
+.print-answer-box-row:first-child .print-answer-box-cell { border-top: 1px solid #000; }
 .print-answer-box-cell:first-child { border-left: var(--answer-space-outline); }
 .print-answer-box-cell:last-child { border-right: var(--answer-space-outline); }
 .print-answer-box-row[data-answer-box-start] > .print-answer-box-cell {
@@ -1195,7 +1195,7 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
    Booklet fragments have their own first child, so retain their original rules. */
 @media print {
   #print-area:not(.booklet-source) .print-answer-box-row:not([data-answer-box-start]) .print-answer-box-cell {
-    border-top: 1px solid #666;
+    border-top: 1px solid #000;
   }
   #print-area:not(.booklet-source) .print-answer-box-row + .print-answer-box-row {
     margin-top: -1px;

@@ -77,7 +77,8 @@ if (process.env.RUN_BROWSER === '1') {
   const {chromium} = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
   const origin = 'https://exam-answer-lines.test';
   (async () => {
-    const browser = await chromium.launch({headless:true});
+    const browser = await chromium.launch({headless:true,
+      ...(process.env.PANEL_CHROMIUM ? {executablePath:process.env.PANEL_CHROMIUM} : {})});
     try {
       const page = await browser.newPage();
       page.on("pageerror", e => console.error(e.message));
@@ -126,6 +127,8 @@ if (process.env.RUN_BROWSER === '1') {
         return {
           count: last.children.length, stepCount: step.length,
           reference: border(ruled, 'Top'),
+          ruledInside: border(ruled.children[1], 'Top'),
+          gridHorizontal: border(first.children[5], 'Bottom'),
           outside: [border(first.children[5], 'Top'), ...step.map(cell => border(cell, 'Bottom')),
             border(last.firstElementChild, 'Bottom'), border(last.firstElementChild, 'Left'),
             border(last.lastElementChild, 'Right')],
@@ -138,10 +141,12 @@ if (process.env.RUN_BROWSER === '1') {
         assert.notEqual(result.reference[0], '0px');
         assert.equal(result.reference[2], 'rgb(0, 0, 0)');
         for (const edge of result.outside) assert.deepEqual(edge, result.reference);
+        assert.deepEqual(result.ruledInside, result.reference, 'Ruled dividers print as solid black at outline width');
+        assert.deepEqual(result.gridHorizontal, ['1px', 'solid', 'rgb(0, 0, 0)']);
         assert.equal(result.inside[2], 'rgb(102, 102, 102)');
       }
       checkBorders(await page.evaluate(readBorders, false));
-      const pdf=await page.pdf({format:'A4',printBackground:true});
+      const pdf=await page.pdf({format:'A4',printBackground:false});
       assert(Buffer.from(pdf).subarray(0,4).equals(Buffer.from('%PDF')));
       if (process.env.EXAM_TEST_PDF) fs.writeFileSync(process.env.EXAM_TEST_PDF,pdf);
       await page.emulateMedia({media:'screen'});
@@ -152,6 +157,19 @@ if (process.env.RUN_BROWSER === '1') {
       const cellsInBooklet = await page.evaluate(() => document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument.querySelectorAll('.pagedjs_page .print-answer-box-cell').length);
       assert.equal(cellsInBooklet,345);
       checkBorders(await page.evaluate(readBorders, true));
+      if (process.env.EXAM_TEST_BOOKLET_PDF) {
+        const printable = await page.evaluate(() => {
+          const doc = document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument;
+          const css = [...doc.styleSheets].flatMap(sheet => {
+            try { return [...sheet.cssRules].map(rule => rule.cssText); } catch { return []; }
+          }).join('\n');
+          return '<!doctype html><style>' + css + '</style>' + doc.body.innerHTML;
+        });
+        const booklet = await browser.newPage();
+        await booklet.setContent(printable);
+        await booklet.pdf({path:process.env.EXAM_TEST_BOOKLET_PDF,preferCSSPageSize:true,printBackground:false});
+        await booklet.close();
+      }
       assert.equal(rows.reduce((a,b)=>a+b,0),92);
       assert(rows.filter(x=>x>0).length>=3, '65-line answer box flows across pages');
       await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +
