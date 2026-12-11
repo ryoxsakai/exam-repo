@@ -233,7 +233,13 @@
       var spaced = /\s/.test(full);
       // A lone hyphen is a compound joiner; spaces plus prose identify OCR punctuation.
       var prose = !!l && !!r && !math;
-      var convert = !math && (strong || repeated || (spaced && prose));
+      // A suspended compound keeps its first hyphen: high- and low-context.
+      // Require attachment on the left, a conjunction, and a second compound;
+      // a spaced or genuine dash before "and" is still punctuation.
+      var suspended = /^[-‐‑][ \t\u00a0\u2000-\u200a\u202f\u3000]+$/.test(full) &&
+        /\p{L}$/u.test(leftText) &&
+        /^(?:and|or)\s+[\p{L}\p{N}]+[-‐‑][\p{L}\p{N}]/iu.test(rightText);
+      var convert = !math && !suspended && (strong || repeated || (spaced && prose));
       // Keep standalone Markdown/decorative rules, negative signs and formulas.
       if (!strong && !leftText.trim() && !rightText.trim() && glyphs.length >= 3) convert = false;
       if (!strong && !repeated && (!l || !r)) convert = false;
