@@ -18,6 +18,19 @@ for (const input of ['clarity - you should say what you mean - and the subject',
   assert.ok(M.render(input).html.includes(dash), input);
 }
 assert.equal((M.render('clarity - you should say what you mean - and the subject').html.match(/em-dash/g)||[]).length, 2);
+// Suspended compounds in the Showa Medical 2026 passage and related forms.
+for (const input of ['high- and low-context', 'high‐ and low‐context',
+  'high‑ and low‑context', 'short- or long-term', 'pre- and post-operative',
+  'high-\u00a0and low-context']) {
+  assert.ok(M.render(input).html.includes(input), input);
+  assert.doesNotMatch(M.render(input).html, /em-dash/, input);
+  assert.equal(M.strip(input), input);
+}
+assert.match(M.render('**high**- and __low-context__').html, /high<\/strong>- and/);
+for (const input of ['high - and low-context', 'high— and low-context',
+  'high-- and low-context', 'word- and some explanation']) {
+  assert.match(M.render(input).html, /em-dash/, input);
+}
 // Screenshot regression: both parenthetical dashes touch English prose words.
 const screenshot = 'It—and another just like it—belonged to John Dalton, the English schoolteacher.';
 assert.ok(M.render(screenshot).html.includes('It' + dash + 'and another just like it' + dash + 'belonged'));
