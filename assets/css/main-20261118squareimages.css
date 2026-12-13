@@ -823,9 +823,16 @@ body.sortlist-dragging-touch .sort-item * {
   letter-spacing: 0;
 }
 .mark-number {
-  -webkit-text-stroke: .018em currentColor;
-  flex: none; width: calc(2.8em + 1.2pt); min-height: 1.38em; padding-inline: .9em;
-  font-size: .9em; border: .6pt solid currentColor;
+  flex: none; width: calc(2.8em + 1.8pt); min-height: 1.38em; padding-inline: .9em;
+  font-size: .9em; position: relative;
+  border: 0;
+}
+/* Chromium rounds 0.6pt and 0.8pt to the same 1px stroke in PDFs.
+   Scale only the frame (6px / 5 = 0.9pt), leaving the digits untouched. */
+.mark-number::before {
+  content: ""; position: absolute; top: 50%; left: 50%; pointer-events: none;
+  box-sizing: border-box; width: 500%; height: 500%; border: 6px solid currentColor;
+  transform: translate(-50%, -50%) scale(.2);
 }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {

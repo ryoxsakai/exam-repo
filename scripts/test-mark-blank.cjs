@@ -35,6 +35,7 @@ assert.equal(M.render(sections[0].text).html,M.render(pair).html);
 const optimized = ctx.qa.renderOptimizedAnswers(sections[1].text,{});
 assert.equal((optimized.match(/class="mark-number"/g)||[]).length,2);
 assert.doesNotMatch(optimized,/[\uE170-\uE173]/);
+
 assert.equal(read('assets/css/main.css'),read('assets/css/main-20261118squareimages.css'));
 console.log('PASS mark and blank modes');
 if(process.argv.includes('--browser')) (async()=>{
@@ -57,16 +58,19 @@ if(process.argv.includes('--browser')) (async()=>{
         const stroke = el => parseFloat(style(el).webkitTextStrokeWidth);
         return {
           family: style('.question-badge').fontFamily,
+          frame: parseFloat(getComputedStyle(document.querySelector('.mark-number'),'::before').borderLeftWidth) *
+            new DOMMatrix(getComputedStyle(document.querySelector('.mark-number'),'::before').transform).a,
           stroke: stroke(".mark-number") / parseFloat(mark.fontSize),
           otherStrokes: [".question-badge",".blank-edge",".blank-value"].map(stroke),
           faces: ['.mark-number','.blank-edge','.blank-value'].map(sel=>[style(sel).fontFamily,style(sel).fontWeight]),
           ratio: parseFloat(mark.fontSize)/parseFloat(style('.mark-blank-pair').fontSize),
-          innerWidth: (parseFloat(mark.width)-parseFloat(mark.borderLeftWidth)-parseFloat(mark.borderRightWidth))/parseFloat(mark.fontSize),
+          innerWidth: (parseFloat(mark.width)-2*1.2)/parseFloat(mark.fontSize),
           padding: [mark.paddingLeft,mark.paddingRight].map(v=>parseFloat(v)/parseFloat(mark.fontSize))
         };
       });
       assert.match(metrics.family,/Kosugi/);
-      assert.ok(Math.abs(metrics.stroke-.018)<.001);
+      assert.equal(metrics.stroke,0);
+      assert.ok(Math.abs(metrics.frame-1.2)<.01);
       assert.deepEqual(metrics.otherStrokes,[0,0,0]);
       for (const face of metrics.faces) assert.deepEqual(face,[metrics.family,'700']);
       assert.ok(Math.abs(metrics.ratio-.9)<.001);
