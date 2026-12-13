@@ -116,8 +116,8 @@ The preceding sentence ends here. [insert-slot label=“a”/] The next sentence
 ```text
 [pronunciation]
 [syllable label="1"]fa[/syllable]
-[syllable label="2"]ci[/syllable]
-[syllable label="3"]li[/syllable]
+[syllable label="2"]cil[/syllable]
+[syllable label="3"]i[/syllable]
 [syllable label="4"]ties[/syllable]
 [/pronunciation]
 ```
