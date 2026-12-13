@@ -808,6 +808,23 @@ body.sortlist-dragging-touch .sort-item * {
 /* [[=A=]] on its own line fills the current text column, not the page/viewport. */
 .exam-doc .blank-line { display: flex; align-items: center; text-indent: 0; break-inside: avoid; page-break-inside: avoid; }
 .blank-line > .para-badge { flex-shrink: 0; }
+.mark-number, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
+  display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center;
+  vertical-align: baseline; font: normal 1em/1.15 "Times New Roman", "MS Mincho", serif;
+  font-variant-numeric: tabular-nums; text-indent: 0; white-space: nowrap;
+  color: inherit; background: transparent; border-radius: 0; padding: 0;
+}
+.mark-number { width: 1.6em; min-height: 1.24em; border: .6pt solid currentColor; }
+.mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
+.blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
+  min-height: 0; border: 0; overflow: visible;
+}
+.blank-badge.blank-underline { border-bottom: .6pt solid currentColor; }
+.blank-edge { flex: 0 0 .5em; text-align: center; font-family: "MS Mincho", "ＭＳ 明朝", serif; }
+.blank-value { min-width: 1em; flex: 1; text-align: center; }
+@media print {
+  .mark-number, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) { color: #000; }
+}
 .blank-badge-line { display: flex; flex: 1 1 auto; min-width: 0; width: 100%; max-width: 100%; white-space: pre; }
 /* 段落番号バッジ：桁数によらず正方形にし、2桁の字間を詰める */
 .para-badge {

@@ -39,7 +39,7 @@ assert.equal((compactLetters.match(/class="print-answer-item"/g)||[]).length,3);
 for(const letter of ['Ａ','Ｂ','ｃ'])assert.ok(compactLetters.includes('question-badge">'+letter+'</span>'));
 assert.match(api.renderOptimizedAnswers('{{Ａ}} ((a))\n{{Ｂ}} ((b))',{}),/question-badge">Ｂ<\/span>/);
 
-assert.match(M.render('[[1]] ((1)) (1) 1').html,/blank-badge">1<\/span>/);
+assert.match(M.render('[[1]] ((1)) (1) 1').html,/blank-badge">１<\/span>/);
 assert.match(M.render('[[1]] ((1)) (1) 1').html,/>①<\/span>/);
 assert.match(M.render('(1)').html,/marker-label">1<\/span>/);
 for(const text of ['{{1}}((a)) {{12}}((b))','{{１}}((a)) {{12}}((b))']){
@@ -47,7 +47,7 @@ for(const text of ['{{1}}((a)) {{12}}((b))','{{１}}((a)) {{12}}((b))']){
  assert.equal((html.match(/class="print-answer-item"/g)||[]).length,2);
  assert.match(html,/question-badge">１<\/span>/);assert.match(html,/question-badge">12<\/span>/);
 }
-assert.match(api.renderOptimizedAnswers('[[1]]((a)) [[2]]((b))',{}),/blank-badge">1<\/span>/);
+assert.match(api.renderOptimizedAnswers('[[1]]((a)) [[2]]((b))',{}),/blank-badge">１<\/span>/);
 const sections=[{type:'設問',text:'{{問7}} Parent\n{{{(4)}}} Child\n{{{{1}}}} Grand\n{{問8}} Next'}, {type:'解答',text:'{{問7}} ((2))\n{{問8}} ((1))'}];
 const before=JSON.stringify(sections),renumbered=api.renumberPrintSections(sections);
 assert.equal(JSON.stringify(sections),before);assert.match(renumbered[0].text,/\{\{問1\}\}/);assert.match(renumbered[1].text,/\{\{問1\}\} \(\(2\)\)/);

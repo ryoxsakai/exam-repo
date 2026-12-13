@@ -45,7 +45,7 @@
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style", choice: "label", circled: "label", paragraph: "type label",
-    blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator"
@@ -63,7 +63,7 @@
 
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name) ||
+    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
@@ -118,10 +118,17 @@
             ? (plain ? "sec " + body : "[paragraph type=“sec”]" + body + "[/paragraph]") : null;
         }
         return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
+      case "mark":
+        if (!/^[0-9０-９]{1,3}$/.test(a.label || "")) return null;
+        return plain ? " " : "[[\uE170" + a.label + "]]";
       case "blank":
+        var mode = a.mode === "parentheses" ? "parenthesis" : a.mode || "boxed";
+        if (!/^(boxed|bracket|parenthesis|underline)$/.test(mode)) return null;
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
-        return "[[" + edge + (body || (edge ? " " : "　")) + edge + "]]";
+        // Internal prefixes keep the existing wide/full and literal handling intact.
+        var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173" }[mode];
+        return "[[" + edge + prefix + (body || (edge ? " " : "　")) + edge + "]]";
       case "note":
         if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
         return "##" + (a.id ? a.id + "@" : "") + body + (a.headword ? "|" + a.headword : "") + "::" + a.meaning + "##";
@@ -165,7 +172,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|label=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|(?:label|size|mode)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -210,6 +217,7 @@
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
           var attr = rest.match(/^([a-z]+)="([^"\r\n]*)"(?=\s|$)/);
+          if (!attr && (name === "blank" || name === "mark")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
@@ -357,8 +365,26 @@
   // Only an entire explicit ((choice)) label is interpreted inside a blank.
   // Ordinary (e), prose and other markup stay literal; no recursive rendering.
   function blankLabelHtml(label) {
+    if (/^[0-9０-９]{1,2}$/.test(label)) {
+      var digits = label.normalize("NFKC");
+      return digits.length === 1 ? String.fromCharCode(digits.charCodeAt(0) + 0xFEE0) : digits;
+    }
     var choice = String(label).match(/^[（(]{2}([^()（）]+)[）)]{2}$/);
     return choice ? choiceLabelHtml(choice[1], "choice-inline") : esc(label);
+  }
+
+  function blankHtml(label, suffix) {
+    if (/^\uE170[0-9０-９]{1,3}$/.test(label)) {
+      return '<span class="mark-number">' + blankLabelHtml(label.slice(1)) + '</span>';
+    }
+    var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
+    var cls = "blank-badge" + (suffix || "");
+    if (!mode) return '<span class="' + cls + '">' + blankLabelHtml(label) + '</span>';
+    var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
+    return '<span class="' + cls + ' blank-' + mode + '">' +
+      (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
+      '<span class="blank-value">' + blankLabelHtml(label.slice(1)) + '</span>' +
+      (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
   }
 
   // 画像URLの基準（Worker のベースURL）。![alt](/api/image/KEY) のような相対参照を解決する。
@@ -539,19 +565,25 @@
           afterBlank && !/^[\]）)」』】]/.test(afterBlank);
         if (sentenceBlank) out = out.replace(/(?:&nbsp;|[ \t\u3000])+$/, "") + "&nbsp;&nbsp;";
         else if (!leadLine && out && !/(?:[\s(\[{「『（【]|&nbsp;)$/.test(out)) out += " ";
-        // 先頭が -- のもの（[[--]] [[----]] [[-- --]] [[--A--]] 等）は3倍幅の空欄。
-        // 前後のダッシュのみ除いた中身をラベルとして表示する（空白は保持。
-        // [[-- --]]=半角スペース / [[--　--]]=全角スペース が中に入る）。
-        var paragraphLabel = m[1].match(/^=([^=\[\]\r\n]*)=$/);
-        if (paragraphLabel) {
-          // Inline references keep a compact badge; only a standalone source
-          // line becomes a full-width paragraph blank in render().
-          out += '<span class="blank-badge">' + blankLabelHtml(paragraphLabel[1]) + "</span>";
-        } else if (/^--/.test(m[1])) {
-          var label = m[1].replace(/^-+/, "").replace(/-+$/, "");
-          out += '<span class="blank-badge blank-badge-wide">' + blankLabelHtml(label) + "</span>";
+        var pairMatch = /^\uE170[0-9０-９]+$/.test(m[1]) && rem.slice(m[0].length).match(/^[ \t　]*\[\[([^\]]*)\]\]/);
+        if (pairMatch && !/^[\uE170=-]/.test(pairMatch[1])) {
+          out += '<span class="mark-blank-pair">' + blankHtml(m[1]) + blankHtml(pairMatch[1]) + '</span>';
+          rem = rem.slice(pairMatch[0].length);
         } else {
-          out += '<span class="blank-badge">' + blankLabelHtml(m[1]) + "</span>";
+          // 先頭が -- のもの（[[--]] [[----]] [[-- --]] [[--A--]] 等）は3倍幅の空欄。
+          // 前後のダッシュのみ除いた中身をラベルとして表示する（空白は保持。
+          // [[-- --]]=半角スペース / [[--　--]]=全角スペース が中に入る）。
+          var paragraphLabel = m[1].match(/^=([^=\[\]\r\n]*)=$/);
+          if (paragraphLabel) {
+            // Inline references keep a compact badge; only a standalone source
+            // line becomes a full-width paragraph blank in render().
+            out += blankHtml(paragraphLabel[1]);
+          } else if (/^--/.test(m[1])) {
+            var label = m[1].replace(/^-+/, "").replace(/-+$/, "");
+            out += blankHtml(label, " blank-badge-wide");
+          } else {
+            out += blankHtml(m[1]);
+          }
         }
         rem = rem.slice(m[0].length);
         // 括弧で囲んだ空所 ([[3]]) は閉じ括弧をバッジの直後へ寄せる。
@@ -1174,7 +1206,7 @@
       if (paragraphBlank && (!paragraphBlank[1] || paragraphBlank[1].trim())) {
         html += '<span class="blk blank-line">' +
           (paragraphBlank[1] ? '<span class="para-badge">' + esc(paragraphBlank[1]) + '</span>' : '') +
-          '<span class="blank-badge blank-badge-line">' + blankLabelHtml(paragraphBlank[2]) + '</span></span>';
+          blankHtml(paragraphBlank[2], " blank-badge-line") + '</span>';
         paraStart = true;
         continue;
       }
@@ -1628,7 +1660,7 @@
     }
   }
   global.Markup = {
-    normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
+    blankHtml: blankHtml, normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
     questionBadge: questionBadge,
     mergeLeadSections: mergeLeadSections, extractZenyakuTitle: extractZenyakuTitle,
     setImageBase: setImageBase, fitMarkerLabels: fitMarkerLabels

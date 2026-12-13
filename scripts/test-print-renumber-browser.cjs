@@ -86,7 +86,7 @@ const hook='window.__renumberTest={state,runPrint,renderPrintPreview,isPreparing
       return {blanks:questionSide.flatMap(s=>extract(s.text,'.blank-badge')),answers:extract(secs.find(s=>s.type==='解答')?.text||q.answer_text||'','.question-badge')};
      },{q:order[i],on});
      const blankActual=await page.locator('#print-preview .print-part-q .print-q').nth(i).locator('.blank-badge').allTextContents();
-     assert.deepEqual(blankActual.filter(t=>/^\d+$/.test(t)),blankExpected.blanks,'Partial passage and question-side blank correspondence');
+     assert.deepEqual(blankActual.map(t=>t.normalize("NFKC")).filter(t=>/^\d+$/.test(t)),blankExpected.blanks,'Partial passage and question-side blank correspondence');
      const numericAnswers=await page.locator('#print-preview .print-part-a .print-q').nth(i).locator('.print-field').filter({has:page.locator('.print-field-label',{hasText:/^解答$/})}).locator('.question-badge').allTextContents().then(labels=>labels.map(label=>label.normalize('NFKC')));
      assert.deepEqual(numericAnswers.filter(t=>/^\d+$/.test(t)),blankExpected.answers,'Bare answer labels use the blank correspondence');
     }
@@ -104,7 +104,7 @@ const hook='window.__renumberTest={state,runPrint,renderPrintPreview,isPreparing
     const badges=await page.locator('#print-area .question-badge').allTextContents();
     await page.emulateMedia({media:'print'});
     const color=await page.locator('#print-area .question-badge').first().evaluate(n=>getComputedStyle(n).color);
-    const blanks=await page.locator('#print-area .blank-badge').evaluateAll(nodes=>nodes.filter(n=>/^\d+$/.test(n.textContent)).map(n=>({text:n.textContent,size:parseFloat(getComputedStyle(n).fontSize)*.75})));
+    const blanks=await page.locator('#print-area .blank-badge').evaluateAll(nodes=>nodes.filter(n=>/^\d+$/.test(n.textContent.normalize("NFKC"))).map(n=>({text:n.textContent,size:parseFloat(getComputedStyle(n).fontSize)*.75})));
     const pdf=path.join(evidence,`${width}-${label}-${on?'on':'off'}.pdf`),json=pdf.replace(/\.pdf$/,'.json');
     fs.writeFileSync(json,JSON.stringify({badges:badges.filter(t=>/^問[0-9０-９]+$/.test(t)),color,blanks}));
     fs.writeFileSync(pdf.replace(/\.pdf$/,'.html'),await page.locator('#print-area').innerHTML());

@@ -26,7 +26,7 @@ for page_index, page in enumerate(doc):
             for span in line["spans"]:
                 value = span["text"].replace("\u200b", "").strip()
                 if (re.fullmatch(r"\d+", value) and span["color"] == 0
-                        and re.match(r"(?:Arial|Helvetica|LiberationSans)", span["font"])
+                        and (re.fullmatch(r"[０-９]", value) or re.match(r"(?:Arial|Helvetica|LiberationSans)", span["font"]))
                         and any(abs(span["size"] - b["size"]) < .1 for b in expected.get("blanks", []))):
                     blanks.append(value)
 assert badges == expected["badges"], f"PDF badges differ: {badges} vs {expected['badges']}"

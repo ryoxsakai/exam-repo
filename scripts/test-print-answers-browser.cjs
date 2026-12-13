@@ -74,7 +74,7 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const checkBlanks=async(root,forPrint=false)=>{
     const group=page.locator(root+' .print-answer-group').last();
     assert.equal(await group.locator('.print-answer-item > .blank-badge').count(),12);
-    assert.deepEqual(await group.locator('.print-answer-item > .blank-badge').allTextContents(),Array.from({length:12},(_,i)=>String(i+1)));
+    assert.deepEqual(await group.locator('.print-answer-item > .blank-badge').allTextContents(),Array.from({length:12},(_,i)=>i<9?String.fromCharCode(0xFF11+i):String(i+1)));
     assert.equal((await group.locator('.print-answer-text').nth(9).textContent()).trim(),'①・⑤');
     const geometry=await group.locator('.print-answer-item').evaluateAll(items=>items.map(item=>{
       const b=item.firstElementChild.getBoundingClientRect(),a=item.lastElementChild.getBoundingClientRect(),r=item.getBoundingClientRect();
