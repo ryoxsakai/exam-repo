@@ -958,6 +958,12 @@
   // The typographic quotes are canonical; accept ASCII input from keyboards.
   var SEC_PARAGRAPH_PREFIX = /^\[paragraph[ \t]+type[ \t]*=[ \t]*(?:“sec”|"sec")\]([1-9]\d{0,2})\[\/paragraph\][ \t\u3000]+(?=\S)/;
 
+  // Check logical lines before wrapping. Keep explicit markup and fragments intact.
+  function isBodyTitle(text) {
+    return /\p{L}/u.test(text) && !/[.。．!?！？…\[\]{}|\uE000]|##|\(\(|（（/.test(text)
+      && !/[,，、;；]$|^(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+\))\s/.test(text);
+  }
+
   function render(text, opts) {
     var paraNum = opts && opts.paraNum;
     var footnotes = [];
@@ -1288,6 +1294,12 @@
       }
       if (!speaker && opts && opts.zenyaku) speaker = translatedSpeaker(trimmed, translationLabels);
       if (speaker) noIndent = true;
+      if (opts && opts.bodyTitles && !noIndent && !badgeNum && !choiceCount && isBodyTitle(trimmed)) {
+        // A title remains part of the passage, not a <strong> lead block.
+        html += '<span class="blk body-title"><b>' + inline(trimmed, footnotes) + '</b></span>';
+        paraStart = true;
+        continue;
+      }
       // 字下げ：本文・和訳ではバッジの無い「英字始まり」の段落先頭のみ字下げ
       // （日本語の指示文などは左寄せにする）。それ以外のセクションは英語大文字始まりのみ。
       // 引用符（" ' " '）で始まる段落も、直後が英字なら英文段落とみなし字下げする。
