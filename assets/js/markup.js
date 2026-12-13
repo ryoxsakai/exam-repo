@@ -296,7 +296,11 @@
     });
   }
   function questionBadge(tag) {
-    if (tag.inverse) return '<span class="question-badge question-level-2 question-badge-inverse">' + esc(tag.label) + '</span>';
+    if (tag.inverse) {
+      var label = esc(tag.label);
+      if (/^[0-9]{2}$/.test(tag.label)) label = '<span class="question-badge-two-digits">' + label + '</span>';
+      return '<span class="question-badge question-level-2 question-badge-inverse">' + label + '</span>';
+    }
     return '<span class="question-badge' + questionLevelClass(tag.level) + '\">' + esc(questionLabel(tag.label)) + '</span>';
   }
 
