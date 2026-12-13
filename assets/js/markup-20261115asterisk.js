@@ -47,14 +47,15 @@
     highlight: "color", question: "level", choice: "", circled: "", paragraph: "type",
     blank: "size", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
-    "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: ""
+    "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
+    "word-bank": "columns boxed separator"
   };
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box)$/.test(name);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
-    if (name !== "boxed" && /[\r\n]/.test(body)) return null;
+    if (name !== "boxed" && name !== "word-bank" && /[\r\n]/.test(body)) return null;
     if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
     var pair = function (s) { return s + body + s; };
     switch (name) {
@@ -113,6 +114,17 @@
         var options = ["size", "align", "width", "caption"].filter(function (k) { return a[k]; })
           .map(function (k) { return k + "=" + (k === "caption" ? JSON.stringify(a[k]) : a[k]); });
         return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
+      case "word-bank": {
+        if (parent || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
+        if (a.columns !== undefined && !/^[1-9]\d*$/.test(a.columns)) return null;
+        if (a.boxed !== undefined && !/^(true|false)$/.test(a.boxed)) return null;
+        if (a.separator !== undefined && !/^(slash|comma)$/.test(a.separator)) return null;
+        if (plain) return body;
+        // Canonical order lets the line parser accept only validated attributes.
+        return "[word-bank" + (a.columns ? ' columns="' + a.columns + '"' : "") +
+          (a.boxed === "true" ? ' boxed="true"' : "") +
+          (a.separator ? ' separator="' + a.separator + '"' : "") + "]" + body + "[/word-bank]";
+      }
       case "boxed": return "[boxed]" + body + "[/boxed]";
       default: return null;
     }
@@ -142,7 +154,7 @@
         last = token.lastIndex = close.lastIndex;
         continue;
       }
-      var block = /^(boxed|divider|notes|answer-lines|answer-box)$/.test(name);
+      var block = /^(word-bank|boxed|divider|notes|answer-lines|answer-box)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
       if (block && (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
           !/^[ \t\r]*$/.test(scan.slice(end, lineEnd < 0 ? scan.length : lineEnd)))) { warn(name, start); continue; }
@@ -1001,6 +1013,24 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      var bank = trimmed.match(/^\[word-bank(?: columns="([1-9]\d*)")?( boxed="true")?(?: separator="(slash|comma)")?\]$/);
+      if (bank) {
+        var stop = i + 1;
+        while (stop < lines.length && !/^\s*(?:\[\/?(?:word-bank|boxed|annotation)\b|\{\{|:::)/.test(lines[stop])) stop++;
+        var entries = lines.slice(i + 1, stop).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (entries.length && stop < lines.length && lines[stop].trim() === "[/word-bank]") {
+          var punctuation = bank[3] === "slash" ? " /" : bank[3] === "comma" ? "," : "";
+          html += '<exam-word-bank role="list" aria-label="語群" class="word-bank' +
+            (bank[2] ? ' word-bank-boxed' : '') + '"' + (bank[1] ? ' data-columns="' + bank[1] + '"' : '') + '>' +
+            entries.map(function (entry, n) {
+              return '<span role="listitem">' + inline(entry, footnotes) +
+                (n + 1 < entries.length ? punctuation : "") + '</span>';
+            }).join(" ") + '</exam-word-bank>';
+          i = stop;
+          paraStart = true;
+          continue;
+        }
+      }
       // A boxed insertion unit is inline-marked prose, not another section.
       // Leave an unmatched, empty or nested start visible rather than swallowing text.
       if (trimmed === "[boxed]") {
@@ -1416,9 +1446,58 @@
     var natural = parseFloat(view.getComputedStyle(inner).width);
     if (width > 0 && natural > 0) inner.style.setProperty("--marker-fit-scale", String(width / natural));
   }
+  // Measure natural item widths in the owning document, including booklet frames.
+  // Use each column's widest entry so a long phrase doesn't widen unrelated columns.
+  function fitWordBank(bank) {
+    var view = bank.ownerDocument.defaultView;
+    if (!view || !bank.clientWidth || !bank.children.length) return;
+    var style = view.getComputedStyle(bank);
+    var usable = bank.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    var gap = parseFloat(style.columnGap) || parseFloat(style.fontSize);
+    var widths = Array.from(bank.children, function (item) { return item.offsetWidth; });
+    var count = widths.length, requested = Number(bank.dataset.columns);
+    var limit = Math.min(count, requested || count, Math.max(1, Math.floor(usable / gap) + 1));
+    var best = 1;
+    for (var n = limit; n > 1; n--) {
+      var maxima = Array(n).fill(0);
+      widths.forEach(function (w, i) { maxima[i % n] = Math.max(w, maxima[i % n]); });
+      var required = maxima.reduce(function (sum, w) { return sum + w; }, (n - 1) * gap);
+      if (required > usable) continue;
+      if (best === 1) best = n;
+      if (requested || count % n !== 1) { best = n; break; }
+    }
+    var cols = String(best);
+    if (bank.style.getPropertyValue("--bank-cols") !== cols) bank.style.setProperty("--bank-cols", cols);
+  }
+  if (global.customElements && global.HTMLElement && !global.customElements.get("exam-word-bank")) {
+    class ExamWordBank extends global.HTMLElement {
+      connectedCallback() {
+        var self = this;
+        function connect() {
+          if (!self.isConnected || !self.children.length) return;
+          if (!self.observer && global.ResizeObserver) {
+            self.observer = new global.ResizeObserver(function () { fitWordBank(self); });
+            self.observer.observe(self);
+            Array.from(self.children).forEach(function (item) { self.observer.observe(item); });
+          }
+          fitWordBank(self);
+        }
+        connect();
+        global.requestAnimationFrame(connect);
+      }
+      disconnectedCallback() {
+        if (this.observer) this.observer.disconnect();
+        this.observer = null;
+      }
+    }
+    global.customElements.define("exam-word-bank", ExamWordBank);
+  }
   // Explicitly fit isolated booklet documents, which have a separate registry.
   function fitMarkerLabels(root) {
-    if (root && root.querySelectorAll) root.querySelectorAll(".marker-parentheses-fit").forEach(fitMarker);
+    if (root && root.querySelectorAll) {
+      root.querySelectorAll(".marker-parentheses-fit").forEach(fitMarker);
+      root.querySelectorAll("exam-word-bank").forEach(fitWordBank);
+    }
   }
 
   // Autonomous custom elements connect for every renderer, including cloned

@@ -1713,6 +1713,7 @@
     {"l": "詰め", "t": "詰め [no-indent /]", "b": "[no-indent /]", "a": "", "ls": true},
     {"l": "改行", "t": "改行 [break /]", "b": "[break /]", "a": ""},
     {"l": "区切", "t": "区切 [divider /]", "b": "\n[divider /]\n", "a": ""},
+    {"l": "語群", "t": "記号なしの語群（1行1項目）", "b": "\n[word-bank]\n", "a": "\n[/word-bank]\n"},
     {"l": "枠", "t": "枠 [boxed][/boxed]", "b": "\n[boxed]\n", "a": "\n[/boxed]\n"},
     {"l": "罫線", "t": "罫線 [answer-lines rows=\"3\" /]", "b": "\n[answer-lines rows=\"3\" /]\n", "a": ""},
     {"l": "マス", "t": "マス [answer-box max=\"100\" /]", "b": "\n[answer-box max=\"100\" /]\n", "a": ""},
@@ -1790,6 +1791,8 @@
 
   /* ---- 記法一覧モーダル（記法と見え方を並べて表示） ---- */
   var SYNTAX_EXAMPLES = [
+    { code: '[word-bank]\napply\nbring about\nchoose\ndecide\npermit\nrun\n[/word-bank]', desc: "記号なしの語群（1行1項目・幅に合わせて自動整列）" },
+    { code: '[word-bank columns="3" boxed="true"]\napply\nbring about\nchoose\ndecide\npermit\nrun\n[/word-bank]', desc: "枠付きの語群（最大3列）" },
     { code: '[underlined label="(1)"]word[/underlined]  [underlined style="double"]word[/underlined]  [underlined style="wavy"]word[/underlined]', desc: "番号付き下線・二重下線・波線" },
     { code: '[bold]word[/bold] [italic]word[/italic] [highlight color="blue"]word[/highlight] H[subscript]2[/subscript]O x[superscript]2[/superscript]', desc: "太字・斜字・蛍光・下付き・上付き" },
     { code: '[question]問1[/question] [blank]A[/blank] を選びなさい。\n[choice]1[/choice] first\n[choice]2[/choice] second', desc: "小問・空所・選択肢" },
@@ -1828,7 +1831,7 @@
   function openSyntaxModal() {
     var h = "<h4>角括弧タグ（推奨）</h4><p>旧記法と同じ問題内で併用できます。セクションは従来どおりです。</p>";
     SYNTAX_EXAMPLES.forEach(function (ex, i) {
-      if (i === 7) h += "<h4>従来の記法と表</h4>";
+      if (i === 9) h += "<h4>従来の記法と表</h4>";
       h += '<div style="margin-bottom:16px">' +
         '<div class="exam-section-title">' + esc(ex.desc) + "</div>" +
         '<pre style="margin:0 0 6px;background:var(--grad-chip);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12.5px;white-space:pre-wrap;overflow-x:auto">' + esc(ex.code) + "</pre>" +

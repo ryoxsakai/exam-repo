@@ -13,6 +13,7 @@ on:
       - 'scripts/test-markup-double.cjs'
       - 'scripts/test-boxed-insertions.cjs'
       - 'scripts/test-sec-paragraph.cjs'
+      - 'scripts/test-word-bank.cjs'
       - 'scripts/test-question-hierarchy.cjs'
       - 'scripts/test-question-gothic.cjs'
       - 'scripts/test-paragraph-blanks.cjs'
@@ -57,6 +58,7 @@ jobs:
       - run: node scripts/test-boxed-insertions.cjs
       - run: node scripts/test-square-tags.cjs
       - run: node scripts/test-sec-paragraph.cjs --browser
+      - run: node scripts/test-word-bank.cjs --browser
       - run: node scripts/test-phonetic-underlines.cjs --browser
       - run: node scripts/test-markup-dash.cjs --browser
       - run: node scripts/test-blank-sentence-spacing.cjs --browser
