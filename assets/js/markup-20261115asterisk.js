@@ -982,7 +982,12 @@
   var SEC_PARAGRAPH_PREFIX = /^\[paragraph[ \t]+type[ \t]*=[ \t]*(?:“sec”|"sec")\]([1-9]\d{0,2})\[\/paragraph\][ \t\u3000]+(?=\S)/;
 
   // Check logical lines before wrapping. Keep explicit markup and fragments intact.
-  function isBodyTitle(text) {
+  function isBodyTitle(text, translation) {
+    // An explicit translation heading may itself be a question.
+    if (translation) {
+      if (/^《[^《》]+》$/.test(text) && /\p{L}/u.test(text)) return true;
+      if (/^《|^[「『]|^（[0-9０-９A-Za-z]+）|^.{1,15}[:：]/u.test(text)) return false;
+    }
     return /\p{L}/u.test(text) && !/[.。．!?！？…\[\]{}|\uE000]|##|\(\(|（（/.test(text)
       && !/[,，、;；]$|^(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+\))\s/.test(text);
   }
@@ -1317,7 +1322,7 @@
       }
       if (!speaker && opts && opts.zenyaku) speaker = translatedSpeaker(trimmed, translationLabels);
       if (speaker) noIndent = true;
-      if (opts && opts.bodyTitles && !noIndent && !badgeNum && !choiceCount && isBodyTitle(trimmed)) {
+      if (opts && opts.bodyTitles && !noIndent && !badgeNum && !choiceCount && isBodyTitle(trimmed, opts.zenyaku)) {
         // A title remains part of the passage, not a <strong> lead block.
         html += '<span class="blk body-title"><b>' + inline(trimmed, footnotes) + '</b></span>';
         paraStart = true;
