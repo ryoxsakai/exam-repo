@@ -823,7 +823,7 @@ body.sortlist-dragging-touch .sort-item * {
   letter-spacing: 0;
 }
 .mark-number {
-  flex: none; width: 2.1em; min-height: 1.38em; padding-inline: .45em;
+  flex: none; width: calc(2.8em + 1.2pt); min-height: 1.38em; padding-inline: .9em;
   font-size: .9em; border: .6pt solid currentColor;
 }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
@@ -831,7 +831,7 @@ body.sortlist-dragging-touch .sort-item * {
   min-height: 0; border: 0; overflow: visible;
 }
 .blank-badge.blank-underline { border-bottom: .6pt solid currentColor; }
-.blank-edge { flex: 0 0 1em; text-align: center; }
+.blank-edge { flex: 0 0 .5em; text-align: center; }
 .blank-value { min-width: 1em; flex: 1; text-align: center; }
 @media print {
   .mark-number, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) { color: #000; }
