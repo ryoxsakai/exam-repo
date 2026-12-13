@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level style", choice: "", circled: "", paragraph: "type label",
+    highlight: "color", question: "level style", choice: "label", circled: "label", paragraph: "type label",
     blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
@@ -63,7 +63,8 @@
 
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name) || (name === "paragraph" && "label" in a);
+    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name) ||
+      (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
     if (name !== "boxed" && name !== "word-bank" && /[\r\n]/.test(body)) return null;
@@ -97,6 +98,10 @@
         var n = Number(a.level || 1) + 1;
         return "{".repeat(n) + body + "}".repeat(n);
       case "choice": case "circled":
+        if (single) {
+          if (!a.label || !/^[^\r\n()[\]（）<>"&]{1,24}$/u.test(a.label) || a.label.trim() !== a.label) return null;
+          body = a.label;
+        }
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
       case "paragraph":
@@ -209,7 +214,7 @@
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
           }
-          if (!attr && (name === "insert-slot" || name === "paragraph")) {
+          if (!attr && /^(insert-slot|paragraph|choice|circled)$/.test(name)) {
             var curvedLabel = rest.match(/^label=“([^”\r\n]*)”(?=\s|$)/);
             if (curvedLabel) attr = [curvedLabel[0], "label", curvedLabel[1]];
           }
