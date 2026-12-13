@@ -395,7 +395,7 @@
     var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
     if (!mode) return '<span class="' + cls + '">' + blankLabelHtml(label) + '</span>';
-    var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
+    var pair = mode === "bracket" ? "［］" : mode === "parenthesis" ? "（）" : "";
     return '<span class="' + cls + ' blank-' + mode + '">' +
       (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
       '<span class="blank-value">' + blankLabelHtml(label.slice(1)) + '</span>' +

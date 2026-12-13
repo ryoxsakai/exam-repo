@@ -42,7 +42,7 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+html+'</div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+'</div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
@@ -50,7 +50,21 @@ if(process.argv.includes('--browser')) (async()=>{
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
         assert.ok(widths.length>=2 && widths[0]>0 && widths.every(w=>w===widths[0]), selector+': '+widths);
       }
-      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')']);
+      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['［','］','（','）']);
+      const metrics = await page.evaluate(() => {
+        const style = sel => getComputedStyle(document.querySelector(sel));
+        const mark = style('.mark-number');
+        return {
+          family: style('.question-badge').fontFamily,
+          faces: ['.mark-number','.blank-edge','.blank-value'].map(sel=>[style(sel).fontFamily,style(sel).fontWeight]),
+          ratio: parseFloat(mark.fontSize)/parseFloat(style('.mark-blank-pair').fontSize),
+          padding: [mark.paddingLeft,mark.paddingRight].map(v=>parseFloat(v)/parseFloat(mark.fontSize))
+        };
+      });
+      assert.match(metrics.family,/Kosugi/);
+      for (const face of metrics.faces) assert.deepEqual(face,[metrics.family,'700']);
+      assert.ok(Math.abs(metrics.ratio-.9)<.001);
+      assert.ok(metrics.padding.every(v=>Math.abs(v-.45)<.001));
     }
     console.log('PASS screen and print widths');
   } finally {await browser.close();}
