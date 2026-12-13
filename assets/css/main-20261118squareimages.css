@@ -766,6 +766,8 @@ body.sortlist-dragging-touch .sort-item * {
   box-sizing: border-box; width: 1.15em; height: 1.15em; padding: 0;
   border: 1px solid #000; background: #fff; color: #000;
   font-size: .95em; line-height: 1; text-align: center;
+  /* Align the frame independently of the smaller two-digit text baseline. */
+  vertical-align: middle;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .question-badge-outline > .question-badge-two-digits,
