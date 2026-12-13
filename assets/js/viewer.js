@@ -7,9 +7,36 @@
 
   var SECTION_ICONS = { "問題": "fa-circle-question", "解答": "fa-circle-check", "解説": "fa-comment-dots" };
 
-  // 大問の表示用文字列。label があればそれを、無ければ question_number を返す（「大問」+これ）
-  function qLabel(q) {
-    return (q && q.label != null && String(q.label).trim()) ? String(q.label) : String(q && q.question_number);
+  // 獨協医科は分割登録した枝問を原本の見出しで表示する。
+  // 保存済みラベルを優先し、選択・印刷・お気に入りのキーには内部番号を使う。
+  var dokkyoSeven = ["1A", "1B", "2A", "2B", "2C", "3", "4"];
+  var dokkyoSix = ["1A", "1B", "2A", "2B", "3", "4"];
+  function qLabel(q, exam) {
+    if (q.label != null && String(q.label).trim()) return String(q.label).trim();
+    var ctx = exam || q._ctx || q;
+    var number = q.question_number;
+    if (ctx.university_name === "獨協医科") {
+      var year = Number(ctx.year);
+      if (ctx.schedule === "後期" && (year === 2025 || year === 2026)) {
+        // 後期の登録は 2A・3・4。欠けた大問を詰めない。
+        if (Number(number) === 2) return "2A";
+      } else if (ctx.schedule === "前期" ||
+                 (ctx.schedule === "1日目" && (year === 2017 || (year >= 2021 && year <= 2025)))) {
+        if (year >= 2015 && year <= 2022) return dokkyoSeven[number - 1] || String(number);
+        if (year >= 2023 && year <= 2026) return dokkyoSix[number - 1] || String(number);
+      }
+    }
+    return String(number);
+  }
+
+  function normalizeQuestionLabel(value) {
+    return String(value).normalize("NFKC").replace(/\s+/g, "").replace(/^大問/, "").toUpperCase();
+  }
+
+  function matchesQuestionLabel(row, input) {
+    if (row.university_name !== "獨協医科" && /^\d+$/.test(input)) return Number(row.question_number) === Number(input);
+    var label = normalizeQuestionLabel(qLabel(row));
+    return label === input || (/^\d+$/.test(input) && label.replace(/[A-Z]$/, "") === input);
   }
 
   // problem_text を実際に表示・印刷・分析で使うセクション一覧へ（「リード文」は直後のセクションへ統合済み）。
@@ -532,7 +559,7 @@
       universityName: el("sm-university").value,
       year: el("sm-year").value,
       schedule: el("sm-schedule").value,
-      qnum: el("sm-qnum").value.trim(),
+      qnum: normalizeQuestionLabel(el("sm-qnum").value),
       category: el("sm-category").value,
       wordsMin: el("sm-words-min") ? el("sm-words-min").value.trim() : "",
       wordsMax: el("sm-words-max") ? el("sm-words-max").value.trim() : "",
@@ -594,8 +621,8 @@
       });
       // 大問番号フィルタ（クライアント側）
       if (state.filter.qnum) {
-        var qn = Number(state.filter.qnum);
-        rows = rows.filter(function (r) { return r.question_number === qn; });
+        var qn = normalizeQuestionLabel(state.filter.qnum);
+        rows = rows.filter(function (r) { return matchesQuestionLabel(r, qn); });
       }
       // 語数・語彙レベルの付与・絞り込み（種別=長文 のとき）
       if (needWords) {
@@ -1506,7 +1533,7 @@
     el("fav-add-name").value = "";
     el("fav-add-create").hidden = true;
     el("fav-add-new-folder").setAttribute("aria-expanded", "false");
-    el("fav-add-summary").textContent = "大問" + qnum;
+    el("fav-add-summary").textContent = "大問" + (state.nav.label || qnum);
     el("fav-add-status").textContent = "フォルダを読み込み中…";
     UI.openModal(el("favorite-add-modal"));
     updateFavoriteAddControls();
@@ -1811,7 +1838,7 @@
           (exam.questions || []).forEach(function (question) {
             var category = question.category || "";
             if (category === "長文" && question.zenyaku_title) category += "：" + question.zenyaku_title;
-            var label = question.label || String(question.question_number);
+            var label = qLabel(question, {university_name: index.university && index.university.name, year: exam.year, schedule: exam.schedule});
             html += '<button type="button" class="tree-row tree-row-q" data-eid="' + esc(exam.id) +
               '" data-q="' + esc(question.question_number) + '"><i class="fa-solid fa-file-lines tree-ic"></i>' +
               '<span class="tree-label">大問' + esc(label) +
@@ -1932,7 +1959,9 @@
     var title = ex.year + "年 " + ex.university_name + " " + ex.schedule;
     if (qnum != null) {
       var titleQ = (ex.questions || []).filter(function (q) { return q.question_number === qnum; })[0];
-      title += " 大問" + qLabel(titleQ || { question_number: qnum });
+      var displayLabel = qLabel(titleQ || { question_number: qnum }, ex);
+      if (Number(state.nav.examId) === Number(ex.id) && state.nav.qnum === qnum) state.nav.label = displayLabel;
+      title += " 大問" + displayLabel;
     }
     el("exam-modal-title").textContent = title;
 
@@ -1966,7 +1995,7 @@
       sections.forEach(function (sec) {
         if (sec.text.trim()) fields.push(renderField(sec.type, SECTION_ICONS[sec.type] || "fa-circle-question", sec.text, sec.metricText, q.problem_text));
       });
-      var head = showQHead ? '<div class="modal-qhead">大問' + esc(qLabel(q)) + "</div>" : "";
+      var head = showQHead ? '<div class="modal-qhead">大問' + esc(qLabel(q, ex)) + "</div>" : "";
       body += head + '<div class="exam-section">' + fields.join('<hr class="exam-hr exam-field-sep">') + "</div>";
     });
     el("exam-modal-body").innerHTML = body || '<div class="empty">大問が登録されていません。</div>';
