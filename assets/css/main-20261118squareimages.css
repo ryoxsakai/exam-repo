@@ -953,6 +953,27 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
 .footnote-number { color: var(--blue); font-weight: 700; }
 sup.footnote-number { font-size: .68em; vertical-align: super; }
 
+exam-word-bank.word-bank {
+  display: grid;
+  grid-template-columns: repeat(var(--bank-cols, 1), max-content);
+  column-gap: 1em;
+  row-gap: .18em;
+  justify-content: start;
+  margin: .45em 0;
+  text-indent: 0;
+  text-align: left;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+exam-word-bank.word-bank > span { width: max-content; white-space: nowrap; text-indent: 0; }
+exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .7em; }
+@media print {
+  exam-word-bank.word-bank { overflow: visible; }
+}
 /* exam-shared:markup:end */
 
 .exam-section-title {
