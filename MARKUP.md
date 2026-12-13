@@ -109,6 +109,23 @@
 The preceding sentence ends here. [insert-slot label=“a”/] The next sentence begins here.
 ```
 
+### 音節の下に丸数字を置く発音・強勢問題
+
+`[pronunciation]` 内で `[syllable label="1"]fa[/syllable]` のように、音節と選択肢番号を対にします。各項目は改行で区切るか続けて記述します。
+
+```text
+[pronunciation]
+[syllable label="1"]fa[/syllable]
+[syllable label="2"]ci[/syllable]
+[syllable label="3"]li[/syllable]
+[syllable label="4"]ties[/syllable]
+[/pronunciation]
+```
+
+- 上段にはハイフンを自動表示し、下段では対応する丸数字（1〜50）をそれぞれの音節の真下に中央揃えにします。区切りのハイフンや丸数字を中身に直接入力しません。
+- 原本と同じ行に置くときは、マーク番号・下線付きの単語の後ろに半角スペースを置いて開始タグを入力します。閲覧・通常印刷・冊子印刷では単語と丸数字の組を途中で分割しません。
+- 音節・番号は原本の順に入力し、正答を示す装飾は問題面に加えません。従来の下線、マーク番号、一般の選択肢はそのまま使います。単語集計には音節表示を重複して含めません。
+
 ## 語群
 
 独立した記号なしの語群は `[word-bank]` で囲みます。標準の改行形式と、開始タグから終了タグまでを1行にまとめる簡略形式があります。どちらも語群の前後で改行し、設問文と行を分けます。

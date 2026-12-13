@@ -48,7 +48,7 @@
     blank: "size mode", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
-    "word-bank": "columns boxed separator"
+    "word-bank": "columns boxed separator", pronunciation: "", syllable: "label"
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
   // literal in existing blocks, including spaces and punctuation inside phrases.
@@ -61,13 +61,22 @@
     return words.length ? "\n" + words.join("\n") + "\n" : "";
   }
 
+  function pronunciationParts(body) {
+    var syllables = [], rest = body.trim(), match;
+    while (rest && (match = /^\[syllable label="([1-9]|[1-4]\d|50)"\]([\p{L}\p{M}]+)\[\/syllable\]/u.exec(rest))) {
+      syllables.push({ label: match[1], text: match[2] });
+      rest = rest.slice(match[0].length).trimStart();
+    }
+    return !rest && syllables.length ? syllables : null;
+  }
+
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
-    if (name !== "boxed" && name !== "word-bank" && /[\r\n]/.test(body)) return null;
+    if (name !== "boxed" && name !== "word-bank" && name !== "pronunciation" && /[\r\n]/.test(body)) return null;
     if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
     var pair = function (s) { return s + body + s; };
     switch (name) {
@@ -167,6 +176,17 @@
           (a.boxed === "true" ? ' boxed="true"' : "") +
           (a.separator ? ' separator="' + a.separator + '"' : "") + "]" + body + "[/word-bank]";
       }
+      case "syllable":
+        return parent === "pronunciation" && /^(?:[1-9]|[1-4]\d|50)$/.test(a.label || "") &&
+          /^[\p{L}\p{M}]+$/u.test(body) ? '[syllable label="' + a.label + '"]' + body + '[/syllable]' : null;
+      case "pronunciation": {
+        var syllables = pronunciationParts(body);
+        if (parent || !syllables) return null;
+        // This is a second, split showing of the word, not separate vocabulary.
+        return plain ? " " : "[pronunciation]" + syllables.map(function (s) {
+          return '[syllable label="' + s.label + '"]' + s.text + '[/syllable]';
+        }).join("") + "[/pronunciation]";
+      }
       case "boxed": return "[boxed]" + body + "[/boxed]";
       default: return null;
     }
@@ -226,7 +246,7 @@
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
           }
-          if (!attr && /^(insert-slot|paragraph|choice|circled)$/.test(name)) {
+          if (!attr && /^(insert-slot|paragraph|choice|circled|syllable)$/.test(name)) {
             var curvedLabel = rest.match(/^label=“([^”\r\n]*)”(?=\s|$)/);
             if (curvedLabel) attr = [curvedLabel[0], "label", curvedLabel[1]];
           }
@@ -542,6 +562,18 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
+      if (rem.indexOf("[pronunciation]") === 0 &&
+          (m = rem.match(/^\[pronunciation\]([^\r\n]*?)\[\/pronunciation\]/))) {
+        var sound = pronunciationParts(m[1]);
+        if (sound) {
+          out += '<span class="exam-pronunciation">' + sound.map(function (part, i) {
+            return (i ? '<span class="exam-pronunciation-dash">-</span>' : '') +
+              '<span class="exam-pronunciation-unit"><span>' + esc(part.text) + '</span>' +
+              choiceLabelHtml(part.label, "choice-inline") + '</span>';
+          }).join("") + '</span>';
+          rem = rem.slice(m[0].length); continue;
+        }
+      }
       if (rem.indexOf("[question-inverse]") === 0 || rem.indexOf("[question-outline]") === 0) {
         var styledQuestion = questionTag(rem);
         if (styledQuestion) {
