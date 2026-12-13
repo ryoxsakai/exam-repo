@@ -2207,14 +2207,22 @@
     if (/##[A-Za-z0-9_-]{1,64}@[^:#]+::|^[ \t]*##->|^[ \t]*:::注釈[ \t]*\r?$/m.test(String(text || ""))) {
       return Markup.render(text, options).html;
     }
+    if (Markup.normalizeTags && /\[question[ \t]/.test(text)) text = Markup.normalizeTags(text);
     var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
     var entries = [], preamble = [], current = null;
     var labelPattern = "((?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+)";
     var marker = new RegExp("^\\s*\\{\\{" + labelPattern + "\\}\\}[ \\t　]*(.*)$");
     var inlineBoundary = new RegExp("[ \\t　]+(?=\\{\\{" + labelPattern + "\\}\\})", "g");
+    var outlined = new RegExp("^\\s*\\[question-outline\\]\\{\\{" + labelPattern + "\\}\\}\\[\\/question-outline\\][ \\t　]*(.*)$");
+    function matchAnswerMarker(line) {
+      var boxed = line.match(outlined);
+      if (!boxed) return line.match(marker);
+      boxed.outline = true;
+      return boxed;
+    }
     // Standalone blank-number answers use the same layout. Keep blanks inside
     // {{question}} answers in their existing body rather than splitting them.
-    var blankAnswers = !lines.some(function (line) { return marker.test(line); }) &&
+    var blankAnswers = !lines.some(function (line) { return matchAnswerMarker(line); }) &&
       lines.some(function (line) { return /^\s*\[\[/.test(line); });
     if (blankAnswers) {
       labelPattern = labelPattern.replace("(", "(\uE170?");
@@ -2222,11 +2230,11 @@
       inlineBoundary = new RegExp("(\\S)[ \\t　]*(?=\\[\\[" + labelPattern + "\\]\\])", "g");
     }
     lines = lines.reduce(function (result, line) {
-      if (!marker.test(line)) return result.concat(line);
+      if (!matchAnswerMarker(line)) return result.concat(line);
       var parts = line.replace(inlineBoundary, blankAnswers ? "$1\n" : "\n").split("\n");
       // Compact answer lists may share a line. Sentence references to other questions stay inline.
       var compactList = parts.length > 1 && parts.every(function (part) {
-        var match = part.match(marker), body = match && match[2].trim();
+        var match = matchAnswerMarker(part), body = match && match[2].trim();
         // Without an explicit full-width separator, only compact answer tokens
         // are unambiguous. Prose may refer to another question without punctuation.
         return body && body.length <= 80 && (/^(?:[A-Za-z]|[0-9０-９]+)$/.test(body) ||
@@ -2235,10 +2243,10 @@
             // Full-width spaces are the stored separator for answer entries. Keep
       // ordinary sentence references (separated by an ASCII space) inline.
       var mixedList = parts.length > 1 && (blankAnswers ? /　+\[\[/.test(line) : /　+\{\{/.test(line)) && parts.every(function (part, i) {
-        var match = part.match(marker);
+        var match = matchAnswerMarker(part);
         if (!match || !match[2].trim()) return false;
         if (!i) return true;
-        var previous = parts[i - 1].match(marker);
+        var previous = matchAnswerMarker(parts[i - 1]);
         var number = Number(match[1].replace(/^[問\uE170]/, ""));
         var prevNumber = Number(previous[1].replace(/^[問\uE170]/, ""));
         return number === prevNumber + 1;
@@ -2246,15 +2254,18 @@
       return result.concat(compactList || mixedList ? parts : line);
     }, []);
     lines.forEach(function (line) {
-      var match = line.match(marker);
+      var match = matchAnswerMarker(line);
       if (match) {
-        current = { label: match[1], lines: [match[2]] }; entries.push(current);
+        current = { label: match[1], outline: match.outline, lines: [match[2]] }; entries.push(current);
       } else if (current) current.lines.push(line);
       else preamble.push(line);
     });
     // Ambiguous headings or incomplete entries retain the original rendering.
     if (!entries.length || entries.some(function (entry) {
-      return !entry.lines.join("\n").trim() || entry.lines.some(function (line) { return /^\s*\{\{/.test(line); });
+      return !entry.lines.join("\n").trim() || entry.lines.some(function (line) {
+        // An outlined parent may intentionally carry explicit level-2/3 children.
+        return (entry.outline ? /^\s*\{\{(?!\{)/ : /^\s*\{\{/).test(line);
+      });
     })) return Markup.render(text, options).html;
     var prefix = preamble.join("\n").trim();
     var html = prefix ? Markup.render(prefix, options).html : "";
@@ -2265,7 +2276,7 @@
       if (long && groupOpen) { html += "</div>"; groupOpen = false; }
       if (!groupOpen) { html += '<div class="print-answer-group">'; groupOpen = true; }
       html += '<div class="print-answer-item' + (long ? ' print-answer-long' : '') + '">' +
-        (blankAnswers ? Markup.blankHtml(entry.label) : Markup.questionBadge({label: entry.label, level: 1})) +
+        (blankAnswers ? Markup.blankHtml(entry.label) : Markup.questionBadge({label: entry.label, level: 1, outline: entry.outline})) +
         '<div class="print-answer-text">' + Markup.render(body, options).html + '</div></div>';
       if (long) { html += '</div>'; groupOpen = false; }
     });
@@ -2424,7 +2435,7 @@
       protectedText(sec.text, function (text) {
         // 範囲説明は番号の定義ではない。旧形式の統合済みリード文でも、
         // [[49]]〜[[71]] の終点が2番を消費しないよう、採番時だけ退避する。
-        text = text.replace(referenceRanges, "\u0005").replace(parenRanges, "$1\u0005");
+        text = text.replace(/\[\/?question-outline\]/g, "").replace(referenceRanges, "\u0005").replace(parenRanges, "$1\u0005");
         text.split("\n").forEach(function (line) {
           // 行中の {{問7}} 等も参照。実際の小問見出しの出現順だけで採番する。
           var m = line.match(/^\s*(?:@@)?(?:\*\*)?(?:\{\{\s*(?:問\s*)?(\d+)\s*\}\}|問\s*(\d+)(?![\dA-Za-z])|[（(](\d+)[）)]|(\d+)[.．、：:](?=\s|[^\d]))/);
