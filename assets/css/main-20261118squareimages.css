@@ -1577,3 +1577,17 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 @media print {
   .exam-boxed-passage { border-color: #000; }
 }
+
+/* A fixed label column with ordinary, paginatable inline text. */
+.exam-doc .blk.sec-paragraph {
+  --sec-label-column: 4.4em;
+  padding-left: var(--sec-label-column);
+  text-indent: calc(-1 * var(--sec-label-column));
+}
+.exam-doc .sec-paragraph-label {
+  display: inline-block;
+  width: var(--sec-label-column);
+  white-space: nowrap;
+  text-indent: 0;
+  text-align: left;
+}

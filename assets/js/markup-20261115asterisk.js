@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level", choice: "", circled: "", paragraph: "",
+    highlight: "color", question: "level", choice: "", circled: "", paragraph: "type",
     blank: "size", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: ""
@@ -81,7 +81,12 @@
       case "choice": case "circled":
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
-      case "paragraph": return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
+      case "paragraph":
+        if (a.type) {
+          return a.type === "sec" && /^[1-9]\d{0,2}$/.test(body)
+            ? (plain ? "sec " + body : "[paragraph type=“sec”]" + body + "[/paragraph]") : null;
+        }
+        return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
       case "blank":
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
@@ -117,7 +122,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+[a-z]+="[^"\r\n]*")*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -153,6 +158,10 @@
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
           var attr = rest.match(/^([a-z]+)="([^"\r\n]*)"(?=\s|$)/);
+          if (!attr && name === "paragraph") {
+            var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
+            if (curvedType) attr = [curvedType[0], "type", "sec"];
+          }
           if (!attr || !tagRules[name].split(" ").includes(attr[1]) || attr[1] in attrs) { bad = true; break; }
           attrs[attr[1]] = attr[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
           rest = rest.slice(attr[0].length).trim();
@@ -889,6 +898,9 @@
     return h + '</div>';
   }
 
+  // The typographic quotes are canonical; accept ASCII input from keyboards.
+  var SEC_PARAGRAPH_PREFIX = /^\[paragraph[ \t]+type[ \t]*=[ \t]*(?:“sec”|"sec")\]([1-9]\d{0,2})\[\/paragraph\][ \t\u3000]+(?=\S)/;
+
   function render(text, opts) {
     var paraNum = opts && opts.paraNum;
     var footnotes = [];
@@ -1008,6 +1020,15 @@
             continue;
           }
         }
+      }
+      // Keep the label in a fixed hanging column, without turning it into a
+      // section boundary or preventing the paragraph from flowing across pages.
+      var secParagraph = trimmed.match(SEC_PARAGRAPH_PREFIX);
+      if (secParagraph) {
+        html += '<span class="blk sec-paragraph"><strong class="sec-paragraph-label">sec ' +
+          esc(secParagraph[1]) + "</strong>" + inline(trimmed.slice(secParagraph[0].length), footnotes) + "</span>";
+        paraStart = false;
+        continue;
       }
       // Standalone print metadata. Literal/annotation blocks are already protected.
       var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)\]$/);
