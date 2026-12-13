@@ -54,6 +54,7 @@ jobs:
       - run: NODE_PATH=./panel/node_modules node scripts/test-exam-panel.cjs --browser
       - run: node scripts/test-markup-double.cjs --browser
       - run: node scripts/test-boxed-insertions.cjs
+      - run: node scripts/test-square-tags.cjs
       - run: node scripts/test-phonetic-underlines.cjs --browser
       - run: node scripts/test-markup-dash.cjs --browser
       - run: node scripts/test-blank-sentence-spacing.cjs --browser

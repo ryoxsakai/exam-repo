@@ -1,3 +1,4 @@
+import Markup from "../assets/js/markup.js";
 import { refreshSchema, newFamily, rotate, revoke, activeFamily } from "./oauth-refresh";
 import { safeRefreshUniversityIndexForExam } from "./university-index";
 
@@ -269,7 +270,7 @@ function removeAnnotationText(text: string) {
 }
 
 function markedSectionRange(text: string, marker: string) {
-  const scan = annotationSyntax(text).text;
+  const scan = annotationSyntax(text).text.replace(/^[ \t]*\[annotation\][ \t]*\r?\n[\s\S]*?^[ \t]*\[\/annotation\][ \t]*(?=\r?$)/gm, blankNotation);
   const heading = `{{${marker}}}`;
   const start = scan.search(new RegExp("(?<!\\{)" + heading.replace(/[{}]/g, "\\$&") + "(?!})"));
   if (start < 0) return null;
@@ -288,7 +289,7 @@ function extractMarkedSection(value: unknown, marker: string) {
 }
 
 function extractDelimitedSections(value: unknown, delimiter: string) {
-  const text = String(value ?? "");
+  const text = Markup.normalizeTags(value);
   const scan = annotationSyntax(text).text;
   const sections: string[] = [];
   let position = 0;
@@ -315,11 +316,12 @@ function optionalNonNegativeInteger(value: unknown, name: string) {
 }
 
 export function cleanPassageText(value: unknown) {
-  return removeAnnotationText(String(value ?? ""))
+  return removeAnnotationText(Markup.normalizeTags(value, null, true))
     .replace(/!\[[^\]]*\]\([^)\s]+\)(?:\{[^}\n]*\})?/g, " ")
     .replace(/(?<!\{)(?:\{\{\{\{[^{}\n]*\}\}\}\}|\{\{\{[^{}\n]*\}\}\}|\{\{[^{}\n]*\}\})(?!})/g, " ")
     .replace(/^\s*\[[^\[\]]+\]\s?/gm, "")
     .replace(/##([^:#]+)::[^#]+##/g, (_match, word: string) => word.replace(/^[A-Za-z0-9_-]{1,64}@(?=.)/, "").split("|")[0].replace(/\^/g, ""))
+    .replace(/::([^:]+)::(?::[a-z]+)?/g, "$1")
     .replace(/!!!![\s\S]*?!!!!/g, " ")
     .replace(/\|\|\|\|([\s\S]+?)\|\|\|\|/g, "$1")
     .replace(/^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/gm, " ")
@@ -433,7 +435,7 @@ function countPattern(value: string, pattern: RegExp) {
 }
 
 function analyzeQuestionFormatRecord(row: Record<string, unknown>) {
-  const problemText = String(row.problem_text ?? "");
+  const problemText = Markup.normalizeTags(row.problem_text);
   const trailingSection = problemText.search(/\{\{(?:全訳|解答|解説)\}\}/);
   const taskText = trailingSection >= 0 ? problemText.slice(0, trailingSection) : problemText;
   const questionSection = extractMarkedSection(taskText, "設問");
@@ -1115,9 +1117,10 @@ function hasUnbalancedChoiceMarkers(text: string) {
 }
 
 function validateQuestionRecord(row: Record<string, unknown>) {
-  const problemText = String(row.problem_text ?? "");
-  const answerText = String(row.answer_text ?? "");
-  const commentaryText = String(row.commentary_text ?? "");
+  const tagWarnings: Array<{tag: string, offset: number}> = [];
+  const problemText: string = Markup.normalizeTags(row.problem_text, tagWarnings);
+  const answerText: string = Markup.normalizeTags(row.answer_text, tagWarnings);
+  const commentaryText: string = Markup.normalizeTags(row.commentary_text, tagWarnings);
   const problemSyntax = annotationSyntax(problemText).text;
   const answerSyntax = annotationSyntax(answerText).text;
   const category = String(row.category ?? "");
@@ -1127,6 +1130,7 @@ function validateQuestionRecord(row: Record<string, unknown>) {
     issues.push({ code, severity, message });
   };
 
+  for (const w of tagWarnings) add("invalid_tag", "error", "[" + w.tag + "] の属性・位置・閉じタグを確認してください。");
   if (!problemText.trim()) add("missing_problem_text", "error", "問題本文が空です。");
   if (!answerText.trim()) add("missing_answer", "error", "解答が登録されていません。");
   if (!commentaryText.trim()) add("missing_commentary", "warning", "解説が登録されていません。");
@@ -1225,7 +1229,7 @@ function replaceMarkedSection(value: unknown, marker: string, replacement: strin
 
 function detectCorrectionAuditIssues(text: string, targetField: CorrectionTargetField): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  const syntax = annotationSyntax(text).text;
+  const syntax = annotationSyntax(Markup.normalizeTags(text)).text;
   const add = (code: string, severity: ValidationIssue["severity"], message: string) => issues.push({ code, severity, message });
   if (/�|Ã|Â|â€™|â€œ|â€|ï¬/u.test(text)) add("ocr_mojibake", "error", "文字化けの可能性がある文字列を検出しました。");
   if (/[ﬁﬂﬀﬃﬄ]/u.test(text)) add("ocr_ligature", "warning", "OCR由来の可能性がある合字を検出しました。");

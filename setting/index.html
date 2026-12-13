@@ -275,13 +275,13 @@
     <section data-panel="ingestcfg" class="panel">
       <div class="card">
         <div class="card-head"><h3><i class="fa-solid fa-wand-magic-sparkles ic"></i> 追加プロンプト（AI変換ルール）</h3></div>
-        <p class="hint">PDF取り込みの自動解析に、独自の変換ルールを追記できます。記法（空所 [[ ]]・選択肢 (())・語注 ##語::訳##・下付き ~~x~~ など）に沿った指示を書くと精度が上がります。設定は <strong>Worker（D1）に保存され全端末で共有</strong>されます。</p>
+        <p class="hint">PDF取り込みの自動解析に、独自の変換ルールを追記できます。記法（空所 [blank]・選択肢 [choice]・語注 [note] など）に沿った指示を書くと精度が上がります。設定は <strong>Worker（D1）に保存され全端末で共有</strong>されます。</p>
         <label class="field" style="margin-top:10px">
           <span class="field-label">追加の指示</span>
           <textarea id="cfg-ingest-prompt" rows="10" placeholder="例：
-- ①②③ は ((1))((2))((3)) に、a. b. c. は ((a))((b))((c)) に変換する
-- 下線部に付く小問番号 (1) は ~~(1)~~ で下付きにする
-- 語注は ##語::訳##。位置指定は ##id@語::訳## と単独行 ##-&gt;id##。自由注は :::注釈 と ::: で囲む
+- 選択肢は [choice]1[/choice] の形で1項目ずつ改行する
+- 下線番号は [underlined label=&quot;(1)&quot;]語句[/underlined] とする
+- 語注は [note meaning=&quot;訳&quot;]語[/note] とする
 - 全訳は省略せず「全訳」セクションに含める"></textarea>
         </label>
         <div class="toolbar" style="margin-top:12px">
@@ -600,9 +600,9 @@
   <script src="../assets/js/auth.js?v=20260706a"></script>
   <script src="../assets/js/api.js?v=20261015busy"></script>
   <script src="../assets/js/ui.js?v=20260726a"></script>
-  <script src="../assets/js/markup-20261115asterisk.js?v=20261213boxedinsertions"></script>
+  <script src="../assets/js/markup-20261115asterisk.js?v=20261213squaretags"></script>
   <script src="../assets/js/corpus.js?v=20260613j"></script>
   <script src="../assets/js/difficulty.js?v=20260923a"></script>
-  <script src="../assets/js/settings.js?publication=20261120editorialnote"></script>
+  <script src="../assets/js/settings.js?publication=20261213squaretags"></script>
 </body>
 </html>

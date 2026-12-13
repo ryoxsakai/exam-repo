@@ -2284,6 +2284,7 @@
 
   // Shared display-only transformations for the viewer and optional print settings.
   function renderDisplayContent(label, text, opts, dialogueSource) {
+    if (Markup.normalizeTags) text = Markup.normalizeTags(text);
     if (opts && opts.optimizeChoices && ["問題", "設問"].indexOf(label) >= 0) {
       text = mapOutsideFreeNotes(text, function (part) {
         return part.split("\n").map(function (line) {
@@ -2387,6 +2388,7 @@
   // 印刷用のコピーだけを変換する。問題面で定義された番号を両面で共有し、
   // 段落番号 [N]・選択肢 ((N))・URL・語注・出典の数字は触らない。
   function renumberPrintSections(sections) {
+    if (Markup.normalizeTags) sections = sections.map(function (s) { return Object.assign({}, s, { text: Markup.normalizeTags(s.text) }); });
     var namedQuestions = {}, questions = {}, blanks = {}, plainLabels = {};
     var namedCount = 0, questionCount = 0, blankCount = 0;
     function protectedText(text, transform) {
