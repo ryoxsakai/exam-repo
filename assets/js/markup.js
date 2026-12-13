@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level", choice: "", circled: "", paragraph: "type",
+    highlight: "color", question: "level", choice: "", circled: "", paragraph: "type label",
     blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
@@ -63,7 +63,7 @@
 
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name);
+    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name) || (name === "paragraph" && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
     if (name !== "boxed" && name !== "word-bank" && /[\r\n]/.test(body)) return null;
@@ -96,6 +96,14 @@
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
       case "paragraph":
+        if ("label" in a) {
+          if ("type" in a) {
+            return a.type === "sec" && /^[1-9]\d{0,2}$/.test(a.label)
+              ? (plain ? "sec " + a.label : "[paragraph type=“sec”]" + a.label + "[/paragraph]") : null;
+          }
+          return /^[A-Za-z0-9]{1,3}$/.test(a.label)
+            ? (plain ? " " : '[paragraph label="' + a.label + '"]') : null;
+        }
         if (a.type) {
           return a.type === "sec" && /^[1-9]\d{0,2}$/.test(body)
             ? (plain ? "sec " + body : "[paragraph type=“sec”]" + body + "[/paragraph]") : null;
@@ -181,7 +189,7 @@
           : /^[ \t]*$/.test(before) && /\[\/word-bank\][ \t\r]*$/.test(after));
         if (!alone && !compact) { warn(name, start); continue; }
       }
-      var body = "", attrs = Object.create(null), bad = false;
+      var body = "", attrs = Object.create(null), bad = false, single = !!match[4];
       if (match[1]) {
         var top = stack[stack.length - 1];
         if (!top || top.name !== name || raw !== "[/" + name + "]") { warn(name, start); continue; }
@@ -197,7 +205,7 @@
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
           }
-          if (!attr && name === "insert-slot") {
+          if (!attr && (name === "insert-slot" || name === "paragraph")) {
             var curvedLabel = rest.match(/^label=“([^”\r\n]*)”(?=\s|$)/);
             if (curvedLabel) attr = [curvedLabel[0], "label", curvedLabel[1]];
           }
@@ -207,14 +215,20 @@
         }
         out += source.slice(last, start);
         last = end;
-        if (!match[4]) {
+        if (name === "paragraph" && "label" in attrs) {
+          // A labelled paragraph prefix is complete without a closing tag.
+          single = true;
+          if (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
+              !/^[ \t\u3000]+[^ \t\u3000\r\n]/.test(source.slice(end))) bad = true;
+        }
+        if (!single) {
           stack.push({ name: name, attrs: attrs, start: start, pos: out.length, bad: bad });
           continue;
         }
       }
       var parent = stack.length && stack[stack.length - 1].name;
       if (parent === "blank" && name !== "circled") bad = true;
-      var value = bad || parent === name ? null : compileTag(name, attrs, body, !!match[4], parent, plain);
+      var value = bad || parent === name ? null : compileTag(name, attrs, body, single, parent, plain);
       if (value == null) { warn(name, start); value = source.slice(start, end); }
       out += value;
       last = end;
@@ -1088,6 +1102,13 @@
       if (secParagraph) {
         html += '<span class="blk sec-paragraph"><strong class="sec-paragraph-label">sec ' +
           esc(secParagraph[1]) + "</strong>" + inline(trimmed.slice(secParagraph[0].length), footnotes) + "</span>";
+        paraStart = false;
+        continue;
+      }
+      var ordinaryParagraph = trimmed.match(/^\[paragraph label="([A-Za-z0-9]{1,3})"\][ \t\u3000]+(?=\S)/);
+      if (ordinaryParagraph) {
+        html += '<span class="blk labelled-paragraph"><span class="paragraph-label-column"><span class="para-badge">' +
+          esc(ordinaryParagraph[1]) + '</span></span>' + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
         paraStart = false;
         continue;
       }

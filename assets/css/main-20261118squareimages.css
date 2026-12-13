@@ -1633,3 +1633,18 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 @media print {
   .insert-slot { border-color: #000; color: #000; }
 }
+
+/* Numbered paragraphs use the same hanging layout as sec labels. */
+.exam-doc .blk.labelled-paragraph {
+  --paragraph-label-column: 2.65em;
+  padding-left: var(--paragraph-label-column);
+  text-indent: calc(-1 * var(--paragraph-label-column));
+}
+.exam-doc .paragraph-label-column {
+  display: inline-block;
+  width: var(--paragraph-label-column);
+  text-indent: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+.exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
