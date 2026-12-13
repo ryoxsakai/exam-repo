@@ -422,6 +422,19 @@
       (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
   }
 
+  // A closing delimiter or punctuation immediately after a blank belongs to
+  // the same line as the box, even in an English paragraph or a print column.
+  function blankTail(rem) {
+    return rem.match(/^([ \t\u3000]*)([)）\]］】」』〉》”’.,;:!?。、，．；：！？]+)(?!\d)/);
+  }
+  function withBlankTail(html, tail) {
+    if (!tail) return html;
+    var punctuation = tail[2].replace(/[)）]+/g, function (closers) {
+      return '<span class="blank-close">' + closers + '</span>';
+    });
+    return '<span class="blank-with-tail">' + html + esc(tail[1]) + punctuation + '</span>';
+  }
+
   // 画像URLの基準（Worker のベースURL）。![alt](/api/image/KEY) のような相対参照を解決する。
   var imageBase = "";
   function resolveImg(u) {
@@ -594,9 +607,10 @@
       // 括弧付き空所は1つのまとまりにし、前後の空白を均等なCSS余白へ置き換える。
       // 行の両端揃えでも、空所と括弧の間だけが広がらないようにする。
       if ((m = rem.match(/^([（(])[ \t\u3000]*(\[\[[^\]\r\n]*\]\])[ \t\u3000]*([）)])/))) {
-        out += '<span class="blank-parentheses">' + esc(m[1]) +
-               inline(m[2], footnotes, true) + esc(m[3]) + "</span>";
-        rem = rem.slice(m[0].length); continue;
+        var parenTail = blankTail(rem.slice(m[0].length));
+        out += withBlankTail('<span class="blank-parentheses">' + esc(m[1]) +
+               inline(m[2], footnotes, true) + esc(m[3]) + "</span>", parenTail);
+        rem = rem.slice(m[0].length + (parenTail ? parenTail[0].length : 0)); continue;
       }
 
       // [[N]] 空所
@@ -612,9 +626,10 @@
           afterBlank && !/^[\]）)」』】]/.test(afterBlank);
         if (sentenceBlank) out = out.replace(/(?:&nbsp;|[ \t\u3000])+$/, "") + "&nbsp;&nbsp;";
         else if (!leadLine && out && !/(?:[\s(\[{「『（【]|&nbsp;)$/.test(out)) out += " ";
+        var badge;
         var pairMatch = /^\uE170[0-9０-９]+$/.test(m[1]) && rem.slice(m[0].length).match(/^[ \t　]*\[\[([^\]]*)\]\]/);
         if (pairMatch && !/^[\uE170=-]/.test(pairMatch[1])) {
-          out += '<span class="mark-blank-pair">' + blankHtml(m[1]) + blankHtml(pairMatch[1]) + '</span>';
+          badge = '<span class="mark-blank-pair">' + blankHtml(m[1]) + blankHtml(pairMatch[1]) + '</span>';
           rem = rem.slice(pairMatch[0].length);
         } else {
           // 先頭が -- のもの（[[--]] [[----]] [[-- --]] [[--A--]] 等）は3倍幅の空欄。
@@ -624,22 +639,22 @@
           if (paragraphLabel) {
             // Inline references keep a compact badge; only a standalone source
             // line becomes a full-width paragraph blank in render().
-            out += blankHtml(paragraphLabel[1]);
+            badge = blankHtml(paragraphLabel[1]);
           } else if (/^--/.test(m[1])) {
             var label = m[1].replace(/^-+/, "").replace(/-+$/, "");
-            out += blankHtml(label, " blank-badge-wide");
+            badge = blankHtml(label, " blank-badge-wide");
           } else {
-            out += blankHtml(m[1]);
+            badge = blankHtml(m[1]);
           }
         }
         rem = rem.slice(m[0].length);
-        // 括弧で囲んだ空所 ([[3]]) は閉じ括弧をバッジの直後へ寄せる。
-        if (sentenceBlank) {
+        var tail = blankTail(rem);
+        out += withBlankTail(badge, tail);
+        if (tail) {
+          rem = rem.slice(tail[0].length);
+        } else if (sentenceBlank) {
           out += "&nbsp;&nbsp;";
           rem = rem.replace(/^[ \t\u3000]+/, "");
-        } else if (rem[0] === ")" || rem[0] === "）") {
-          out += '<span class="blank-close">' + rem[0] + "</span>";
-          rem = rem.slice(1);
         } else if (!leadLine && rem.length && !/^[\s.,;:!?\]）」』】。、！？]/.test(rem)) out += " ";
         continue;
       }
