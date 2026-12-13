@@ -762,6 +762,7 @@ body.sortlist-dragging-touch .sort-item * {
 /* Inline references keep natural spacing; only leading question headings get a gap. */
 .question-block-header > .question-badge { margin-right: 1em; }
 /* Outlined child labels keep the existing badge typeface and hierarchy. */
+.question-badge.question-badge-outline,
 .question-badge.question-badge-inverse {
   display: inline-flex; align-items: center; justify-content: center;
   box-sizing: border-box; width: 1.15em; height: 1.15em; padding: 0;
@@ -769,7 +770,10 @@ body.sortlist-dragging-touch .sort-item * {
   font-size: .95em; line-height: 1; text-align: center;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+.question-badge-outline > .question-badge-two-digits,
 .question-badge-inverse > .question-badge-two-digits { font-size: .84em; }
+.question-badge-outline.question-badge-outline-wide { width: auto; min-width: 1.15em; padding-inline: .16em; }
+.exam-doc .lead-line .question-badge-outline,
 .exam-doc .lead-line .question-badge-inverse { margin-inline: .12em; }
 /* Hierarchy keeps the existing indentation; body text stays full-size. */
 .question-subgroup { margin-left: 1em; min-width: 0; break-inside: auto; }
@@ -1362,6 +1366,8 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
     background: none !important; background-image: none !important;
     color: inherit !important; border: 0 !important;
   }
+  #print-area .question-badge.question-badge-outline,
+  #print-area.print-out.print-grayscale .question-badge.question-badge-outline,
   #print-area .question-badge.question-badge-inverse,
   #print-area.print-out.print-grayscale .question-badge.question-badge-inverse {
     border: 1px solid #000 !important;
