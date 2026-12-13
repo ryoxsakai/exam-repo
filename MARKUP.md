@@ -17,8 +17,8 @@
 
 {{設問}}
 [question]問1[/question] 空所[blank]A[/blank]に入る語を選びなさい。
-[choice]1[/choice] arteries
-[choice]2[/choice] nerves
+[choice label="1" /] arteries
+[choice label="2" /] nerves
 
 [question]問2[/question] 下線部(1)を日本語に訳しなさい。
 [answer-lines rows="1" /]
@@ -60,14 +60,16 @@
 | 子設問 | `[question level="2"](1)[/question]` | `{{{(1)}}}` |
 | 黒地に白抜きの子設問番号 | `[question level="2" style="inverse"]1[/question]` | 新設 |
 | 孫設問 | `[question level="3"](a)[/question]` | `{{{{(a)}}}}` |
-| 選択肢 | `[choice]1[/choice] 本文` | `((1)) 本文` |
-| 丸文字 | `[circled]a[/circled]` | 行中の `((a))` |
+| 選択肢 | `[choice label="1" /] 本文` | `[choice]1[/choice] 本文`、`((1)) 本文` |
+| 丸文字（指示文中の選択肢参照など） | `[circled label="a" /]` | `[circled]a[/circled]`、行中の `((a))` |
 | 段落番号 | `[paragraph label=“1” /] 英文` | `[paragraph]1[/paragraph]`、`[1]` |
 | sec番号付き段落 | `[paragraph type=“sec” label=“1” /] 英文` | `[paragraph type=“sec”]1[/paragraph]`、`@@**sec 1**　　英文` |
 
-行頭の小問には右に1emの余白が付きます。子・孫はそれぞれ1em・2em字下げし、行中の参照では階層を変えません。選択肢は原則1行1項目。行頭に丸文字だけを置く場合は `[circled]` を使います。通常の括弧、話者名、字数・語数は機械的に変換しません。
+行頭の小問には右に1emの余白が付きます。子・孫はそれぞれ1em・2em字下げし、行中の参照では階層を変えません。選択肢は原則1行1項目。行頭に丸文字だけを置く場合は `[circled label="a" /]` を使います。通常の括弧、話者名、字数・語数は機械的に変換しません。
 
 新しい `label` 形式は行頭に置き、タグの直後に空白を一つ置いて本文を続けます。末尾を ` /]` で閉じ、別の閉じタグは不要です。半角引用符の `label="1"` も使えます。通常の段落ラベルは半角英数字1〜3文字、`type=“sec”` は1〜999の整数です。段落ラベル欄の幅は種類ごとに一定なので、番号の桁数にかかわらず本文の先頭行・折り返し行が揃います。**sec 1** などの番号ラベルだけ従来どおり太字です。閲覧・通常印刷・冊子印刷で同じ配置を使います。旧記法も読み取れます。セクション区切りや設問中の参照は変更しません。
+
+選択肢のラベルと行中の丸文字は、閉じタグ不要の `[choice label="a" /]`・`[circled label="a" /]` を推奨します。空白なしの `/]` と曲がった引用符（`label=“a”`）も読み取れます。旧記法と同じ丸文字を表示し、表示時に選択肢の内容や順序は変わりません。
 
 黒地に白抜きは `level="2" style="inverse"` を指定し、中は括弧なしの半角数字（1〜2桁）にします。行頭では従来の子設問と同じ字下げ、指示文の行中では字下げせず同じ番号を表示します。解答欄番号の白地に黒枠、既存の番号書体、指定なしの設問タグの表示は変更しません。閲覧・通常印刷・冊子印刷で使えます。
 
@@ -80,7 +82,7 @@
 | 3倍幅 | `[blank size="wide"]A[/blank]` | `[[--A--]]` |
 | 3倍幅・無記名 | `[blank size="wide" /]` | `[[-- --]]` |
 | 段落脱落 | `[blank size="full"]A[/blank]` | `[[=A=]]` |
-| 丸文字入り | `[blank][circled]e[/circled][/blank]` | `[[((e))]]` |
+| 丸文字入り | `[blank][circled label="e" /][/blank]` | `[[((e))]]` |
 
 段落脱落は前後に空行を置き、単独行で本文幅いっぱいに表示します。同じタグをリード文や設問の行中に置くと通常幅の参照になります。短い語句や1文の挿入には通常の空所を使います。本文と参照先は同じラベルに揃えます。
 
@@ -183,7 +185,7 @@ thrive
 
 ```text
 [boxed]
-[circled]A[/circled] This is the missing sentence.
+[circled label="A" /] This is the missing sentence.
 [/boxed]
 
 [image src="/api/image/a.png" alt="図1" size="medium" align="right" caption="年度別の推移" /]
