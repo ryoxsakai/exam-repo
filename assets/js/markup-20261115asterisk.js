@@ -50,6 +50,17 @@
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator"
   };
+  // Only compact banks infer a delimiter. One complete line per entry remains
+  // literal in existing blocks, including spaces and punctuation inside phrases.
+  function expandCompactBank(body) {
+    var text = body.trim();
+    var splitOn = /[,，]/.test(text) ? /[,，]/ :
+      /[/／]/.test(text) ? /[/／]/ :
+      text.includes("　") ? /　+/ : /[ \t]+/;
+    var words = text.split(splitOn).map(function (s) { return s.trim(); }).filter(Boolean);
+    return words.length ? "\n" + words.join("\n") + "\n" : "";
+  }
+
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name);
@@ -117,6 +128,7 @@
           .map(function (k) { return k + "=" + (k === "caption" ? JSON.stringify(a[k]) : a[k]); });
         return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
       case "word-bank": {
+        if (!/[\r\n]/.test(body)) body = expandCompactBank(body);
         if (parent || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
         if (a.columns !== undefined && !/^[1-9]\d*$/.test(a.columns)) return null;
         if (a.boxed !== undefined && !/^(true|false)$/.test(a.boxed)) return null;
@@ -158,8 +170,17 @@
       }
       var block = /^(word-bank|boxed|divider|notes|answer-lines|answer-box)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
-      if (block && (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
-          !/^[ \t\r]*$/.test(scan.slice(end, lineEnd < 0 ? scan.length : lineEnd)))) { warn(name, start); continue; }
+      if (block) {
+        var before = scan.slice(scan.lastIndexOf("\n", start) + 1, start);
+        var after = scan.slice(end, lineEnd < 0 ? scan.length : lineEnd);
+        var alone = /^[ \t]*$/.test(before) && /^[ \t\r]*$/.test(after);
+        // The compact form still occupies a whole line. Never consume prose
+        // beside a bank, or attach a partial line to the following block.
+        var compact = name === "word-bank" && (match[1]
+          ? /^[ \t]*\[word-bank(?:[ \t]|\])/.test(before) && /^[ \t\r]*$/.test(after)
+          : /^[ \t]*$/.test(before) && /\[\/word-bank\][ \t\r]*$/.test(after));
+        if (!alone && !compact) { warn(name, start); continue; }
+      }
       var body = "", attrs = Object.create(null), bad = false;
       if (match[1]) {
         var top = stack[stack.length - 1];
