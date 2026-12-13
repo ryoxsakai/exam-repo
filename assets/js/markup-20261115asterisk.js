@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level style", choice: "label", circled: "label", paragraph: "type label",
+    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
     blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
@@ -91,12 +91,16 @@
         return pair("::") + (a.color ? ":" + a.color : "");
       case "question":
         if (!/^[123]$/.test(a.level || "1") || /[{}]/.test(body)) return null;
+        if ("badge" in a && (!/^(outline|plain)$/.test(a.badge) || "style" in a)) return null;
         if ("style" in a) {
           if (a.level !== "2" || a.style !== "inverse" || !/^[0-9]{1,2}$/.test(body)) return null;
           return plain ? "{{{" + body + "}}}" : "[question-inverse]" + body + "[/question-inverse]";
         }
         var n = Number(a.level || 1) + 1;
-        return "{".repeat(n) + body + "}".repeat(n);
+        var heading = "{".repeat(n) + body + "}".repeat(n);
+        if (a.badge !== "outline") return heading;
+        if (!/^[^\[\]<>{}\r\n]{1,24}$/.test(body) || body.trim() !== body) return null;
+        return plain ? heading : "[question-outline]" + heading + "[/question-outline]";
       case "choice": case "circled":
         if (single) {
           if (!a.label || !/^[^\r\n()[\]（）<>"&]{1,24}$/u.test(a.label) || a.label.trim() !== a.label) return null;
@@ -268,6 +272,10 @@
   function questionTag(text) {
     var inverse = String(text).match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\]/);
     if (inverse) return { raw: inverse[0], label: inverse[1], level: 2, inverse: true };
+    var outline = String(text).match(/^\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/);
+    if (outline && outline[1].length === outline[3].length) {
+      return { raw: outline[0], label: outline[2], level: outline[1].length - 1, outline: true };
+    }
     var match = String(text).match(/^(\{{2,4})([^{}\n]+)(\}{2,4})(?!})/);
     if (!match || match[1].length !== match[3].length) return null;
     return { raw: match[0], label: match[2], level: match[1].length - 1 };
@@ -300,6 +308,13 @@
       var label = esc(tag.label);
       if (/^[0-9]{2}$/.test(tag.label)) label = '<span class="question-badge-two-digits">' + label + '</span>';
       return '<span class="question-badge question-level-2 question-badge-inverse">' + label + '</span>';
+    }
+    if (tag.outline) {
+      var compact = /^[A-Za-z0-9]{1}$|^[0-9]{2}$/.test(tag.label);
+      var label = esc(compact ? tag.label : questionLabel(tag.label));
+      if (/^[0-9]{2}$/.test(tag.label)) label = '<span class="question-badge-two-digits">' + label + '</span>';
+      return '<span class="question-badge' + questionLevelClass(tag.level) +
+        ' question-badge-outline' + (compact ? '' : ' question-badge-outline-wide') + '">' + label + '</span>';
     }
     return '<span class="question-badge' + questionLevelClass(tag.level) + '\">' + esc(questionLabel(tag.label)) + '</span>';
   }
@@ -501,11 +516,11 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
-      if (rem.indexOf("[question-inverse]") === 0) {
-        var inverseQuestion = questionTag(rem);
-        if (inverseQuestion && inverseQuestion.inverse) {
-          out += questionBadge(inverseQuestion);
-          rem = rem.slice(inverseQuestion.raw.length); continue;
+      if (rem.indexOf("[question-inverse]") === 0 || rem.indexOf("[question-outline]") === 0) {
+        var styledQuestion = questionTag(rem);
+        if (styledQuestion) {
+          out += questionBadge(styledQuestion);
+          rem = rem.slice(styledQuestion.raw.length); continue;
         }
       }
       if ((m = rem.match(/^\[(subscript|circled|underlined-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
@@ -1017,6 +1032,7 @@
     function protectLinks(input) {
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
+      if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
       var depth = 1, pos = link.index + link[0].length, quote = "", angle = false;
       for (; pos < input.length && input[pos] !== "\n"; pos++) {
         if (input[pos] === "\\") { pos++; continue; }
@@ -1399,6 +1415,10 @@
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
     var t = withoutAnnotationText(normalizeTags(text, null, true));
+    // mergeLeadSections may already have normalized these display-only wrappers.
+    t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
+    t = t.replace(/\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/g,
+      function (raw, open, label, close) { return open.length === close.length ? " " : raw; });
     t = t.replace(/\[underlined-label\][^\[\]]+\[\/underlined-label\]/g, " ");
     t = t.replace(/(?<!\{)(?:\{\{\{\{[^{}\n]*\}\}\}\}|\{\{\{[^{}\n]*\}\}\}|\{\{[^{}\n]*\}\})(?!})/g, " ");           // 問見出し
     t = t.replace(/\[\[[^\]]*\]\]/g, " ");          // 空所
