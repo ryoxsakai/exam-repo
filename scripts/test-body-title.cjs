@@ -14,3 +14,15 @@ for (const line of ['Hello.', 'Really?”', 'Go!', '本文。', 'なぜ？', '�
   assert.doesNotMatch(body(line), /body-title/, line);
 }
 console.log('PASS body titles');
+
+const translation = text => M.render(text, {paraNum:true, bodyTitles:true, zenyaku:true}).html;
+for (const title of ['《人はなぜ眠るのか？》', 'PART 1', 'Part A', '生命の起源']) {
+  assert.ok(translation(title+'\n次の段落です。').includes(
+    '<span class="blk body-title"><b>'+title+'</b></span><span class="blk indent">次の段落です。'));
+}
+for (const line of ['通常の訳文。', '誰ですか？', '訳の途中、', '「こんにちは」', '先生：こんにちは',
+  '（1）訳文', '《見出し》続きの訳文', '[no-indent /] 左寄せ', '[paragraph label="1" /] 訳文', '[[A]]']) {
+  assert.doesNotMatch(translation(line), /body-title/, line);
+}
+assert.equal(M.extractZenyakuTitle('{{全訳}}\n《人はなぜ眠るのか？》\n訳文。'), '人はなぜ眠るのか？');
+console.log('PASS translation titles');
