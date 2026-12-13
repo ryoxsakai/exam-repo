@@ -799,8 +799,9 @@ body.sortlist-dragging-touch .sort-item * {
 /* 中身が空でもテキストのベースラインを確保し、文字入りと縦位置を揃える
    （ゼロ幅スペース。空の inline-flex はベースラインが下端になり上に浮くため） */
 .blank-badge::before { content: "\200B"; }
-/* 空所の直後に続く閉じ括弧の字面を、バッジの枠へ寄せる */
-.blank-close { display: inline-block; margin-left: -.3em; }
+/* 空所と後続の句読点を一体で折り返し、閉じ括弧は枠から離す。 */
+.blank-with-tail { display: inline-block; white-space: nowrap; text-indent: 0; }
+.blank-close { display: inline-block; margin-inline-start: .18em; }
 /* 括弧と空所の間は左右同じ小さな間隔で固定し、両端揃えの影響を受けない。 */
 .blank-parentheses { display: inline-block; white-space: nowrap; text-indent: 0; }
 .exam-doc .blank-parentheses > .blank-badge { margin: 0 .12em; }
