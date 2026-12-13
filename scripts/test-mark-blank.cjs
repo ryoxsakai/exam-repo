@@ -50,7 +50,7 @@ if(process.argv.includes('--browser')) (async()=>{
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
         assert.ok(widths.length>=2 && widths[0]>0 && widths.every(w=>w===widths[0]), selector+': '+widths);
       }
-      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['［','］','（','）']);
+      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')']);
       const metrics = await page.evaluate(() => {
         const style = sel => getComputedStyle(document.querySelector(sel));
         const mark = style('.mark-number');
@@ -58,13 +58,15 @@ if(process.argv.includes('--browser')) (async()=>{
           family: style('.question-badge').fontFamily,
           faces: ['.mark-number','.blank-edge','.blank-value'].map(sel=>[style(sel).fontFamily,style(sel).fontWeight]),
           ratio: parseFloat(mark.fontSize)/parseFloat(style('.mark-blank-pair').fontSize),
+          innerWidth: (parseFloat(mark.width)-parseFloat(mark.borderLeftWidth)-parseFloat(mark.borderRightWidth))/parseFloat(mark.fontSize),
           padding: [mark.paddingLeft,mark.paddingRight].map(v=>parseFloat(v)/parseFloat(mark.fontSize))
         };
       });
       assert.match(metrics.family,/Kosugi/);
       for (const face of metrics.faces) assert.deepEqual(face,[metrics.family,'700']);
       assert.ok(Math.abs(metrics.ratio-.9)<.001);
-      assert.ok(metrics.padding.every(v=>Math.abs(v-.45)<.001));
+      assert.ok(metrics.padding.every(v=>Math.abs(v-.9)<.001));
+      assert.ok(Math.abs(metrics.innerWidth-2.8)<.05);
     }
     console.log('PASS screen and print widths');
   } finally {await browser.close();}
