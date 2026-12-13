@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level", choice: "", circled: "", paragraph: "type label",
+    highlight: "color", question: "level style", choice: "", circled: "", paragraph: "type label",
     blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
@@ -90,6 +90,10 @@
         return pair("::") + (a.color ? ":" + a.color : "");
       case "question":
         if (!/^[123]$/.test(a.level || "1") || /[{}]/.test(body)) return null;
+        if ("style" in a) {
+          if (a.level !== "2" || a.style !== "inverse" || !/^[0-9]{1,2}$/.test(body)) return null;
+          return plain ? "{{{" + body + "}}}" : "[question-inverse]" + body + "[/question-inverse]";
+        }
         var n = Number(a.level || 1) + 1;
         return "{".repeat(n) + body + "}".repeat(n);
       case "choice": case "circled":
@@ -257,6 +261,8 @@
   // Braces encode hierarchy, not the numbering convention inside the label.
   // Match a complete balanced token before the legacy double-brace form.
   function questionTag(text) {
+    var inverse = String(text).match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\]/);
+    if (inverse) return { raw: inverse[0], label: inverse[1], level: 2, inverse: true };
     var match = String(text).match(/^(\{{2,4})([^{}\n]+)(\}{2,4})(?!})/);
     if (!match || match[1].length !== match[3].length) return null;
     return { raw: match[0], label: match[2], level: match[1].length - 1 };
@@ -285,6 +291,7 @@
     });
   }
   function questionBadge(tag) {
+    if (tag.inverse) return '<span class="question-badge question-level-2 question-badge-inverse">' + esc(tag.label) + '</span>';
     return '<span class="question-badge' + questionLevelClass(tag.level) + '\">' + esc(questionLabel(tag.label)) + '</span>';
   }
 
@@ -485,6 +492,13 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
+      if (rem.indexOf("[question-inverse]") === 0) {
+        var inverseQuestion = questionTag(rem);
+        if (inverseQuestion && inverseQuestion.inverse) {
+          out += questionBadge(inverseQuestion);
+          rem = rem.slice(inverseQuestion.raw.length); continue;
+        }
+      }
       if ((m = rem.match(/^\[(subscript|circled|underlined-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
         out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
           m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
