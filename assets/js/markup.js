@@ -40,6 +40,144 @@
     // or note call standalone when its literal prefix/suffix is hidden.
     return source.replace(literalPattern(true), function (literal) { return literal.replace(/[^\r\n]/g, "\uFFFC"); });
   }
+  // Compile only complete, allow-listed tags. Never rewrite stored question data.
+  // The editor, reader, print pipeline and Worker share this grammar.
+  var tagRules = {
+    underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
+    highlight: "color", question: "level", choice: "", circled: "", paragraph: "",
+    blank: "size", note: "id headword meaning", notes: "ref", source: "",
+    "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
+    "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: ""
+  };
+  function compileTag(name, a, body, single, parent, plain) {
+    var id = /^[A-Za-z0-9_-]{1,64}$/;
+    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box)$/.test(name);
+    if (name !== "blank" && single !== alone) return null;
+    if (!single && !body && name !== "blank") return null;
+    if (name !== "boxed" && /[\r\n]/.test(body)) return null;
+    if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
+    var pair = function (s) { return s + body + s; };
+    switch (name) {
+      case "bold": return pair("**");
+      case "italic": return pair("||||");
+      case "superscript": return pair("^^");
+      case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
+      case "source": return pair("!!!!");
+      case "underlined":
+        if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
+        if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
+        var label = a.label || "";
+        if (label && !/^[（(][^()（）]+[）)]$/.test(label)) {
+          label = plain ? "" : "[underlined-label]" + label + "[/underlined-label]";
+        }
+        return label + pair(a.style === "double" ? "==" : a.style === "wavy" ? "~~" : "__");
+      case "highlight":
+        if (a.color && !/^(yellow|blue|red|purple|pink|green|aqua)$/.test(a.color)) return null;
+        return pair("::") + (a.color ? ":" + a.color : "");
+      case "question":
+        if (!/^[123]$/.test(a.level || "1") || /[{}]/.test(body)) return null;
+        var n = Number(a.level || 1) + 1;
+        return "{".repeat(n) + body + "}".repeat(n);
+      case "choice": case "circled":
+        if (/[()（）\[\]]/.test(body)) return null;
+        return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
+      case "paragraph": return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
+      case "blank":
+        if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
+        var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
+        return "[[" + edge + (body || (edge ? " " : "　")) + edge + "]]";
+      case "note":
+        if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
+        return "##" + (a.id ? a.id + "@" : "") + body + (a.headword ? "|" + a.headword : "") + "::" + a.meaning + "##";
+      case "notes":
+        if (!a.ref || !a.ref.split(",").every(function (s) { return id.test(s.trim()); })) return null;
+        return "##->" + a.ref + "##";
+      case "no-indent": return "@@";
+      case "break": return "<br>";
+      case "divider": return "----";
+      case "answer-lines": return /^(?:[1-9]\d?|100)$/.test(a.rows) ? "[answer-lines::" + a.rows + "]" : null;
+      case "answer-box":
+        var valid = function (v) { return /^[1-9]\d{0,2}$/.test(v) && +v <= 400; };
+        if (!valid(a.max) || (a.min && (!valid(a.min) || +a.min > +a.max))) return null;
+        return "[answer-box::" + (a.min ? a.min + "-" : "") + a.max + "]";
+      case "image":
+        if (!a.src || /[\s()<>"]/.test(a.src) || /^(?!https?:)[a-z][\w+.-]*:/i.test(a.src) || /[\[\]]/.test(a.alt || "")) return null;
+        if (a.size && !/^(large|medium|small|full)$/.test(a.size)) return null;
+        if (a.align && !/^(left|right|center)$/.test(a.align)) return null;
+        if (a.width && !/^(?:[1-9]\d?|100)%$/.test(a.width)) return null;
+        var options = ["size", "align", "width", "caption"].filter(function (k) { return a[k]; })
+          .map(function (k) { return k + "=" + (k === "caption" ? JSON.stringify(a[k]) : a[k]); });
+        return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
+      case "boxed": return "[boxed]" + body + "[/boxed]";
+      default: return null;
+    }
+  }
+
+  function normalizeTags(input, warnings, plain) {
+    var source = String(input == null ? "" : input);
+    if (!/\[\/?[a-z]{3}/.test(source)) return source;
+    var scan = maskedNotation(source);
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+[a-z]+="[^"\r\n]*")*)[ \t]*(\/?)\]/g;
+    var stack = [], out = "", last = 0, match;
+    function warn(name, at) {
+      if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
+    }
+    while ((match = token.exec(scan))) {
+      var name = match[2], start = match.index, end = token.lastIndex;
+      if (!Object.prototype.hasOwnProperty.call(tagRules, name)) continue;
+      var raw = source.slice(start, end);
+      if (source[start - 1] === "[" && source[end] === "]") continue;
+      if ((source[start - 1] === "!" && source[end] === "(") || source[end] === "(" && !match[1] && !match[4] && !match[3] && !source.includes("[/" + name + "]", end)) continue;
+      if (name === "annotation" && raw === "[annotation]" && /^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start))) {
+        var close = /^[ \t]*\[\/annotation\][ \t]*(?=\r?$)/gm;
+        close.lastIndex = end;
+        var found = close.exec(source);
+        if (!found || !/^[ \t]*\r?\n/.test(source.slice(end))) { warn(name, start); continue; }
+        out += source.slice(last, start) + ":::注釈" + source.slice(end, found.index) + ":::";
+        last = token.lastIndex = close.lastIndex;
+        continue;
+      }
+      var block = /^(boxed|divider|notes|answer-lines|answer-box)$/.test(name);
+      var lineEnd = block ? scan.indexOf("\n", end) : -1;
+      if (block && (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
+          !/^[ \t\r]*$/.test(scan.slice(end, lineEnd < 0 ? scan.length : lineEnd)))) { warn(name, start); continue; }
+      var body = "", attrs = Object.create(null), bad = false;
+      if (match[1]) {
+        var top = stack[stack.length - 1];
+        if (!top || top.name !== name || raw !== "[/" + name + "]") { warn(name, start); continue; }
+        stack.pop();
+        body = out.slice(top.pos) + source.slice(last, start);
+        out = out.slice(0, top.pos);
+        start = top.start; attrs = top.attrs; bad = top.bad;
+      } else {
+        var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
+        while (rest) {
+          var attr = rest.match(/^([a-z]+)="([^"\r\n]*)"(?=\s|$)/);
+          if (!attr || !tagRules[name].split(" ").includes(attr[1]) || attr[1] in attrs) { bad = true; break; }
+          attrs[attr[1]] = attr[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+          rest = rest.slice(attr[0].length).trim();
+        }
+        out += source.slice(last, start);
+        last = end;
+        if (!match[4]) {
+          stack.push({ name: name, attrs: attrs, start: start, pos: out.length, bad: bad });
+          continue;
+        }
+      }
+      var parent = stack.length && stack[stack.length - 1].name;
+      if (parent === "blank" && name !== "circled") bad = true;
+      var value = bad || parent === name ? null : compileTag(name, attrs, body, !!match[4], parent, plain);
+      if (value == null) { warn(name, start); value = source.slice(start, end); }
+      out += value;
+      last = end;
+    }
+    if (stack.length) {
+      stack.forEach(function (t) { warn(t.name, t.start); });
+      return out.slice(0, stack[0].pos) + source.slice(stack[0].start);
+    }
+    return out + source.slice(last);
+  }
+
   function withoutAnnotationText(source) {
     var ranges = [], pattern = literalPattern(true), match;
     while ((match = pattern.exec(source))) {
@@ -156,11 +294,11 @@
 
 
   // Optional image attributes are stored verbatim with the image in the DB.
-  var IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)\)(?:\{((?:size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*")(?:\s+(?:size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*"))*)\})?/;
+  var IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)\)(?:\{((?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*")(?:\s+(?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*"))*)\})?/;
   var IMAGE_START_PATTERN = new RegExp("^" + IMAGE_PATTERN.source);
   function imageAttributes(raw) {
     var attrs = {}, token;
-    var re = /(size|align)=(\w+)|caption="((?:\\.|[^"\\\r\n])*)"/g;
+    var re = /(size|align|width)=(\w+%?)|caption="((?:\\.|[^"\\\r\n])*)"/g;
     while ((token = re.exec(raw || ""))) {
       if (token[1]) attrs[token[1]] = token[2];
       else attrs.caption = token[3].replace(/\\(["\\])/g, "$1");
@@ -285,6 +423,12 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
+      if ((m = rem.match(/^\[(subscript|circled|underlined-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
+        out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
+          m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
+          '<sub class="underline-marker">' + markerLabelHtml(m[2]) + '</sub>';
+        rem = rem.slice(m[0].length); continue;
+      }
       // 括弧付き空所は1つのまとまりにし、前後の空白を均等なCSS余白へ置き換える。
       // 行の両端揃えでも、空所と括弧の間だけが広がらないようにする。
       if ((m = rem.match(/^([（(])[ \t\u3000]*(\[\[[^\]\r\n]*\]\])[ \t\u3000]*([）)])/))) {
@@ -377,7 +521,7 @@
       // ![説明](URL){size=medium align=right caption="図1"}
       if ((m = rem.match(IMAGE_START_PATTERN))) {
         var attrs = imageAttributes(m[3]);
-        var img = '<img class="exam-img" src="' + esc(resolveImg(m[2])) + '" alt="' + esc(m[1]) +
+        var img = '<img class="exam-img"' + (attrs.width ? ' style="width:' + attrs.width + '"' : '') + ' src="' + esc(resolveImg(m[2])) + '" alt="' + esc(m[1]) +
                   '"' + (m[1] ? ' title="' + esc(m[1]) + '"' : "") + ">";
         if (m[3]) {
           var size = attrs.size || (attrs.align === 'left' || attrs.align === 'right' ? 'medium' : 'auto');
@@ -750,7 +894,7 @@
     var footnotes = [];
     footnotes.namedNotes = Object.create(null);
     footnotes.warnings = [];
-    var source = String(text == null ? "" : text);
+    var source = normalizeTags(text, footnotes.warnings);
     // 発音問題の単語は t__oe__ のように語末まで下線が続く。
     // 通常の裸小文字ラベルと区別するため、明示オプションか原本の指示文で判定する。
     footnotes.phoneticWords = !!(opts && opts.phoneticWords) || /下線部の発音/.test(source);
@@ -1111,7 +1255,8 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(String(text == null ? "" : text));
+    var t = withoutAnnotationText(normalizeTags(text, null, true));
+    t = t.replace(/\[underlined-label\][^\[\]]+\[\/underlined-label\]/g, " ");
     t = t.replace(/(?<!\{)(?:\{\{\{\{[^{}\n]*\}\}\}\}|\{\{\{[^{}\n]*\}\}\}|\{\{[^{}\n]*\}\})(?!})/g, " ");           // 問見出し
     t = t.replace(/\[\[[^\]]*\]\]/g, " ");          // 空所
     t = t.replace(/^\s*\[[^\[\]]+\]\s?/gm, "");     // 段落番号 [1]（行頭・単角括弧）
@@ -1146,7 +1291,7 @@
   function parseSections(text) {
     var sections = [];
     var lines = (text || "").split("\n");
-    var structural = maskedNotation(text || "").split("\n");
+    var structural = maskedNotation(text || "").replace(/^[ \t]*\[annotation\][ \t]*\r?\n[\s\S]*?^[ \t]*\[\/annotation\][ \t]*(?=\r?$)/gm, function (s) { return s.replace(/[^\r\n]/g, " "); }).split("\n");
     var curType = "問題", curLines = [];
     for (var i = 0; i < lines.length; i++) {
       var m = structural[i].trim().match(/^\{\{([^0-9A-Za-z{}]+)\}\}$/);
@@ -1172,7 +1317,7 @@
     var out = [], pendingLead = [];
     (sections || []).forEach(function (sec) {
       if (sec.type === "リード文") {
-        var t = (sec.text || "").trim();
+        var t = normalizeTags(sec.text).trim();
         if (t) pendingLead.push(t);
         return;
       }
@@ -1291,9 +1436,10 @@
     }
   }
   global.Markup = {
-    render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
+    normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
     questionBadge: questionBadge,
     mergeLeadSections: mergeLeadSections, extractZenyakuTitle: extractZenyakuTitle,
     setImageBase: setImageBase, fitMarkerLabels: fitMarkerLabels
   };
-})(window);
+  if (typeof module !== "undefined" && module.exports) module.exports = global.Markup;
+})(typeof window === "undefined" ? {} : window);

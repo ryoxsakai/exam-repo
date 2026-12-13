@@ -19,7 +19,7 @@ assert.match(render('![図](a.png){caption="a } b \\"quoted\\" & <script>" align
 assert.match(render('![図](a.png){size=invalid}'), /\{size=invalid\}/);
 assert.equal((render('![a](a.png){size=small}\n![b](b.png){caption="B"}').match(/role="figure"/g)||[]).length, 2);
 const source = fs.readFileSync(path.join(root,'worker/mcp.ts'), 'utf8');
-const clean = source.slice(source.indexOf('function cleanPassageText'), source.indexOf('function englishWords'));
+const clean = source.slice(source.indexOf('function blankNotation'), source.indexOf('function markedSectionRange')) + source.slice(source.indexOf('function cleanPassageText'), source.indexOf('function englishWords'));
 // Compile the real helper, including typed callbacks, rather than stripping one annotation.
 const {transformSync} = require('../panel/node_modules/esbuild');
 vm.runInContext(transformSync(clean, {loader:'ts', target:'es2022'}).code, context);

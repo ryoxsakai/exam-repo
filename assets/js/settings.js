@@ -707,6 +707,18 @@
     };
   }
 
+  function checkTags(questions) {
+    for (var q of questions) {
+      var warnings = [], text = q.problemText || "";
+      Markup.normalizeTags(text, warnings);
+      if (warnings.length) {
+        var w = warnings[0], line = text.slice(0, w.offset).split("\n").length;
+        toast("大問" + q.questionNumber + "（" + line + "行目）の [" + w.tag + "] の属性・位置・閉じタグを確認してください", "err");
+        return false;
+      }
+    }
+    return true;
+  }
   function registerIngest() {
     readIngFromDom();
     var uni = (state.ing.universityName || "").trim();
@@ -716,6 +728,7 @@
     var questions = state.ing.questions.map(ingSectionsToQuestion);
     if (!questions.length) { toast("登録する大問がありません", "err"); return; }
 
+    if (!checkTags(questions)) return;
     el("ing-register").disabled = true;
     Api.createExam({ universityName: uni, year: year, schedule: sched, questions: questions }).then(function () {
       toast("登録しました（" + questions.length + " 大問）", "ok");
@@ -1673,29 +1686,36 @@
   }
   // 記法ボタン定義（ラベルは最小限の表記）
   var MK_DEFS = [
-    { l: "問",   t: "見出しバッジ {{ }}",       b: "{{", a: "}}" },
-    { l: "子問", t: "子見出し {{{ }}}", b: "{{{", a: "}}}" },
-    { l: "孫問", t: "孫見出し {{{{ }}}}", b: "{{{{", a: "}}}}" },
-    { l: "空所", t: "空所 [[1]]",              b: "[[", a: "]]" },
-    { l: "広空所", t: "3倍幅の空欄 [[-- --]]",   b: "[[-- --]]", a: "" },
-    { l: "1行空所", t: "脱落段落用 [[=A=]]（単独行に置く）", b: "[[=", a: "=]]" },
-    { l: "選択", t: "選択肢 ((A)) 本文",        b: "((", a: "))" },
-    { l: "蛍光", t: "ハイライト ::語::",        b: "::", a: "::" },
-    { l: "色",   t: "色付きハイライト ::語:::色", b: "::", a: ":::yellow" },
-    { l: "二重", t: "二重下線 ==語==", b: "==", a: "==" },
-    { l: "下線", t: "下線 __語__",              b: "__", a: "__" },
-    { l: "太字", t: "太字 **語**",              b: "**", a: "**" },
-    { l: "語注", t: "語注 ##語::訳##",          b: "##", a: "::訳##" },
-    { l: "指定語注", t: "名前付き語注 ##id@語::訳##（同じセクション内で使う）", b: "##note1@", a: "::訳##" },
-    { l: "注配置", t: "名前付き語注をここに表示（IDを書き換える）", b: "\n##->note1##\n", a: "" },
-    { l: "自由注", t: "原文の記号・説明文を保つ自由注釈（入れ子記法なし）", b: "\n:::注釈\n", a: "\n:::\n" },
-    { l: "段落", t: "段落番号 [1]（本文・和訳の段落先頭に置く）", b: "[", a: "]", ls: true },
-    { l: "斜",   t: "斜字 ||||語||||",          b: "||||", a: "||||" },
-    { l: "出典", t: "出典 !!!!出典!!!!（右寄せ・グレー）", b: "!!!!", a: "!!!!" },
-    { l: "波線", t: "波線 ~~語~~",             b: "~~", a: "~~" },
-    { l: "上付", t: "上付き ^^x^^",             b: "^^", a: "^^" },
-    { l: "詰め", t: "字下げなし @@ （段落先頭のインデント抑制）", b: "@@", a: "" },
-    { l: "区切", t: "区切り線 ----",            b: "\n----\n", a: "" },
+    {"l": "問", "t": "問 [question][/question]", "b": "[question]", "a": "[/question]"},
+    {"l": "子問", "t": "子問 [question level=\"2\"][/question]", "b": "[question level=\"2\"]", "a": "[/question]"},
+    {"l": "孫問", "t": "孫問 [question level=\"3\"][/question]", "b": "[question level=\"3\"]", "a": "[/question]"},
+    {"l": "空所", "t": "空所 [blank][/blank]", "b": "[blank]", "a": "[/blank]"},
+    {"l": "広空所", "t": "広空所 [blank size=\"wide\"][/blank]", "b": "[blank size=\"wide\"]", "a": "[/blank]"},
+    {"l": "1行空所", "t": "1行空所 [blank size=\"full\"][/blank]", "b": "[blank size=\"full\"]", "a": "[/blank]"},
+    {"l": "選択", "t": "選択 [choice][/choice]", "b": "[choice]", "a": "[/choice]"},
+    {"l": "丸文字", "t": "丸文字 [circled][/circled]", "b": "[circled]", "a": "[/circled]"},
+    {"l": "蛍光", "t": "蛍光 [highlight][/highlight]", "b": "[highlight]", "a": "[/highlight]"},
+    {"l": "色", "t": "色 [highlight color=\"yellow\"][/highlight]", "b": "[highlight color=\"yellow\"]", "a": "[/highlight]"},
+    {"l": "二重", "t": "二重 [underlined style=\"double\"][/underlined]", "b": "[underlined style=\"double\"]", "a": "[/underlined]"},
+    {"l": "下線", "t": "下線 [underlined][/underlined]", "b": "[underlined]", "a": "[/underlined]"},
+    {"l": "番号付", "t": "番号付 [underlined label=\"(1)\"][/underlined]", "b": "[underlined label=\"(1)\"]", "a": "[/underlined]"},
+    {"l": "太字", "t": "太字 [bold][/bold]", "b": "[bold]", "a": "[/bold]"},
+    {"l": "語注", "t": "語注 [note meaning=\"訳\"][/note]", "b": "[note meaning=\"訳\"]", "a": "[/note]"},
+    {"l": "指定語注", "t": "指定語注 [note id=\"note1\" meaning=\"訳\"][/note]", "b": "[note id=\"note1\" meaning=\"訳\"]", "a": "[/note]"},
+    {"l": "注配置", "t": "注配置 [notes ref=\"note1\" /]", "b": "\n[notes ref=\"note1\" /]\n", "a": ""},
+    {"l": "自由注", "t": "自由注 [annotation][/annotation]", "b": "\n[annotation]\n", "a": "\n[/annotation]\n"},
+    {"l": "段落", "t": "段落 [paragraph][/paragraph]", "b": "[paragraph]", "a": "[/paragraph]", "ls": true},
+    {"l": "斜", "t": "斜 [italic][/italic]", "b": "[italic]", "a": "[/italic]"},
+    {"l": "出典", "t": "出典 [source][/source]", "b": "[source]", "a": "[/source]"},
+    {"l": "波線", "t": "波線 [underlined style=\"wavy\"][/underlined]", "b": "[underlined style=\"wavy\"]", "a": "[/underlined]"},
+    {"l": "上付", "t": "上付 [superscript][/superscript]", "b": "[superscript]", "a": "[/superscript]"},
+    {"l": "下付", "t": "下付 [subscript][/subscript]", "b": "[subscript]", "a": "[/subscript]"},
+    {"l": "詰め", "t": "詰め [no-indent /]", "b": "[no-indent /]", "a": "", "ls": true},
+    {"l": "改行", "t": "改行 [break /]", "b": "[break /]", "a": ""},
+    {"l": "区切", "t": "区切 [divider /]", "b": "\n[divider /]\n", "a": ""},
+    {"l": "枠", "t": "枠 [boxed][/boxed]", "b": "\n[boxed]\n", "a": "\n[/boxed]\n"},
+    {"l": "罫線", "t": "罫線 [answer-lines rows=\"3\" /]", "b": "\n[answer-lines rows=\"3\" /]\n", "a": ""},
+    {"l": "マス", "t": "マス [answer-box max=\"100\" /]", "b": "\n[answer-box max=\"100\" /]\n", "a": ""},
     { l: "表",   t: "表（Markdown記法。| でセル区切り）", b: "\n| 見出し1 | 見出し2 |\n| --- | --- |\n| 　 | 　 |\n| 　 | 　 |\n", a: "" }
   ];
   function markupBar(i) {
@@ -1708,7 +1728,7 @@
     h += "</div>";
     return h;
   }
-  // 画像ファイルを選択→R2へアップロード→記法 ![図](/api/image/..) を ta に挿入
+  // 画像ファイルを選択→R2へアップロード→記法 [image … /] を ta に挿入
   function pickImageInto(ta, onDone) {
     if (!Store.getWorkerUrl()) { toast("Worker URL が未設定です（接続設定タブ）", "err"); return; }
     var inp = document.createElement("input");
@@ -1718,7 +1738,7 @@
       if (!f) return;
       toast("画像をアップロード中…", "ok");
       Api.uploadImage(f).then(function (r) {
-        insertMarkup(ta, "![図](" + r.path + ")", "");
+        insertMarkup(ta, '[image src="' + r.path + '" alt="図" /]', "");
         if (onDone) onDone(ta.value);
         toast("画像を挿入しました", "ok");
       }).catch(function (e) { toast(e.message || "アップロードに失敗しました", "err"); });
@@ -1770,6 +1790,13 @@
 
   /* ---- 記法一覧モーダル（記法と見え方を並べて表示） ---- */
   var SYNTAX_EXAMPLES = [
+    { code: '[underlined label="(1)"]word[/underlined]  [underlined style="double"]word[/underlined]  [underlined style="wavy"]word[/underlined]', desc: "番号付き下線・二重下線・波線" },
+    { code: '[bold]word[/bold] [italic]word[/italic] [highlight color="blue"]word[/highlight] H[subscript]2[/subscript]O x[superscript]2[/superscript]', desc: "太字・斜字・蛍光・下付き・上付き" },
+    { code: '[question]問1[/question] [blank]A[/blank] を選びなさい。\n[choice]1[/choice] first\n[choice]2[/choice] second', desc: "小問・空所・選択肢" },
+    { code: '[blank /] [blank size="wide" /] [blank][circled]e[/circled][/blank]\n\n[blank size="full"]A[/blank]', desc: "通常・広い空所・丸文字入り・段落脱落" },
+    { code: '[paragraph]1[/paragraph] [note id="a" headword="capillary" meaning="毛細血管"]capillaries[/note]\n[notes ref="a" /]', desc: "段落番号・語注と表示位置" },
+    { code: '[boxed]\nInsert this sentence here.  \n[/boxed]\n[annotation]\n※ 原文の注記\n[/annotation]', desc: "四角枠と自由注（開始と終了は単独行）" },
+    { code: '[answer-lines rows="3" /]\n[answer-box min="80" max="100" /]', desc: "記述欄（問題の印刷時のみ表示）" },
     { code: "{{問1}} 次の文を読みなさい。", desc: "大問見出し（行頭）" },
     { code: "{{問1}} 親の設問\n{{{(1)}}} 子の設問\n{{{{(a)}}}} 孫の設問", desc: "設問の階層（括弧2個=親、3個=子、4個=孫）。番号は原文どおり保持" },
     { code: "Fill in [[1]] and [[A]].", desc: "空所バッジ" },
@@ -1799,8 +1826,9 @@
     { code: '![図](/api/image/sample.png){size=medium align=right caption="図1 年齢別の割合"}', desc: "画像（写真・グラフ）。末尾のタグに size=large/medium/small/full、align=left/right/center、caption=説明 を指定（各項目省略可）。左右回り込みはモバイルで全幅表示。記法ボタンの「画像」からアップロードすると自動挿入。外部URLも可: ![説明](https://...)" }
   ];
   function openSyntaxModal() {
-    var h = "";
-    SYNTAX_EXAMPLES.forEach(function (ex) {
+    var h = "<h4>角括弧タグ（推奨）</h4><p>旧記法と同じ問題内で併用できます。セクションは従来どおりです。</p>";
+    SYNTAX_EXAMPLES.forEach(function (ex, i) {
+      if (i === 7) h += "<h4>従来の記法と表</h4>";
       h += '<div style="margin-bottom:16px">' +
         '<div class="exam-section-title">' + esc(ex.desc) + "</div>" +
         '<pre style="margin:0 0 6px;background:var(--grad-chip);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12.5px;white-space:pre-wrap;overflow-x:auto">' + esc(ex.code) + "</pre>" +
@@ -1905,6 +1933,7 @@
   function saveReg() {
     var data = collectReg();
     if (!data.year || !data.universityName || !data.schedule) { toast("年度・大学名・方式を選択してください", "err"); return; }
+    if (!checkTags(data.questions)) return;
     var wasEditing = !!state.reg.editingExamId;
     var p = wasEditing ? Api.updateExam(state.reg.editingExamId, data) : Api.createExam(data);
     p.then(function (res) {
