@@ -764,11 +764,12 @@ body.sortlist-dragging-touch .sort-item * {
 /* Outlined child labels keep the existing badge typeface and hierarchy. */
 .question-badge.question-badge-inverse {
   display: inline-flex; align-items: center; justify-content: center;
-  box-sizing: border-box; min-width: 1.15em; height: 1.15em; padding: 0 .12em;
+  box-sizing: border-box; width: 1.15em; height: 1.15em; padding: 0;
   border: 1px solid #000; background: #fff; color: #000;
   font-size: .95em; line-height: 1; text-align: center;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+.question-badge-inverse > .question-badge-two-digits { font-size: .84em; }
 .exam-doc .lead-line .question-badge-inverse { margin-inline: .12em; }
 /* Hierarchy keeps the existing indentation; body text stays full-size. */
 .question-subgroup { margin-left: 1em; min-width: 0; break-inside: auto; }
