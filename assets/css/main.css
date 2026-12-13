@@ -1612,3 +1612,24 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   text-indent: 0;
   text-align: left;
 }
+
+/* A...D positions where a sentence may be inserted; not a paragraph badge. */
+.insert-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.35em;
+  height: 1.35em;
+  border: 1.5px solid currentColor;
+  border-radius: 0;
+  font-size: .88em;
+  line-height: 1;
+  margin-inline: .12em;
+  vertical-align: .03em;
+  text-indent: 0;
+  white-space: nowrap;
+}
+@media print {
+  .insert-slot { border-color: #000; color: #000; }
+}

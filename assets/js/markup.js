@@ -45,14 +45,14 @@
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level", choice: "", circled: "", paragraph: "type",
-    blank: "size", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator"
   };
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box)$/.test(name);
+    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|insert-slot)$/.test(name);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
     if (name !== "boxed" && name !== "word-bank" && /[\r\n]/.test(body)) return null;
@@ -64,6 +64,8 @@
       case "superscript": return pair("^^");
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
       case "source": return pair("!!!!");
+      case "insert-slot":
+        return /^[A-Za-z0-9]$/.test(a.label || "") ? (plain ? " " : '[insert-slot label="' + a.label + '"/]') : null;
       case "underlined":
         if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
         if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
@@ -134,7 +136,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|label=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -173,6 +175,10 @@
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
+          }
+          if (!attr && name === "insert-slot") {
+            var curvedLabel = rest.match(/^label=“([^”\r\n]*)”(?=\s|$)/);
+            if (curvedLabel) attr = [curvedLabel[0], "label", curvedLabel[1]];
           }
           if (!attr || !tagRules[name].split(" ").includes(attr[1]) || attr[1] in attrs) { bad = true; break; }
           attrs[attr[1]] = attr[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -448,6 +454,10 @@
         out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
           m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
           '<sub class="underline-marker">' + markerLabelHtml(m[2]) + '</sub>';
+        rem = rem.slice(m[0].length); continue;
+      }
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9])"\/\]/))) {
+        out += '<span class="insert-slot">' + esc(m[1]) + "</span>";
         rem = rem.slice(m[0].length); continue;
       }
       // 括弧付き空所は1つのまとまりにし、前後の空白を均等なCSS余白へ置き換える。
