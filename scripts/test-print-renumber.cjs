@@ -37,7 +37,7 @@ assert.equal(questionBlanks[3].text,'{{問1}} {{1}}((2))\n{{問2}} {{2}}((3))\n{
 assert.equal(questionBlanks[4].text,'[[2]], {{2}} and (1)〜(3).');
 const partialBlankExam={questions:[{question_number:1,problem_text:'{{本文}}\nOnly [[68]].\n{{設問}}\n{{問7}} [[66]]\n{{問8}} [[68]]\n{{問9}} [[70]]',answer_text:'{{66}} A\n{{68}} B\n{{70}} C'}]};
 const partialBefore=JSON.stringify(partialBlankExam),partialHtml=ctx.testPrint.buildPrintHtml(partialBlankExam,{renumber:true});
-assert(partialHtml.includes('Only <span class="blank-badge">2</span>'));
+assert(partialHtml.includes('Only <span class="blank-badge">２</span>'));
 for(const type of ['本文','設問','問題','リード文'])ctx.Store.setPrintSection(type,false);
 const partialAnswers=ctx.testPrint.buildPrintHtml(partialBlankExam,{renumber:true});
 assert(!partialAnswers.includes('print-part-q'));
@@ -209,7 +209,7 @@ const renderedText = html => html.replace(/<[^>]*>/g, '');
 assert(renderedText(kitasatoHtml).includes('(1)〜(8)の空欄'));
 assert(!renderedText(kitasatoHtml).includes('(35)〜(42)'));
 assert(kitasatoHtml.includes('①〜⑩'));
-assert(kitasatoHtml.includes('blank-badge blank-badge-wide">8</span>'));
+assert(kitasatoHtml.includes('blank-badge blank-badge-wide">８</span>'));
 assert(renderedText(ctx.testPrint.buildPrintHtml(kitasatoExam,{renumber:false})).includes('(35)〜(42)'));
 assert.equal(ctx.testPrint.buildPrintHtml(kitasatoExam,{renumber:true}),kitasatoHtml);
 assert.equal(JSON.stringify(kitasatoExam),kitasatoBefore);
@@ -239,7 +239,7 @@ assert.equal(renumber([{type:'問題',text:'(35)〜(42)を解け。'}])[0].text,
 const rangedQuestion={exam_id:50,question_number:7,problem_text:rangeSections.map(s=>'{{'+s.type+'}}\n'+s.text).join('\n'),answer_text:'Duplicate legacy answer must not appear'};
 const rangedExam={questions:[rangedQuestion]},rangedBefore=JSON.stringify(rangedExam);
 const rangedHtml=ctx.testPrint.buildPrintHtml(rangedExam,{renumber:true});
-assert(/Fill <span class="blank-badge">1<\/span>\s*〜\s*<span class="blank-badge">23<\/span>/.test(rangedHtml));
+assert(/Fill <span class="blank-badge">１<\/span>\s*〜\s*<span class="blank-badge">23<\/span>/.test(rangedHtml));
 assert(rangedHtml.includes('question-badge">23</span>'));
 assert(!rangedHtml.includes('Duplicate legacy answer'));
 assert(ctx.testPrint.buildPrintHtml(rangedExam,{renumber:false}).includes('question-badge">71</span>'));
@@ -258,7 +258,7 @@ const rangedFolder={kind:'favFolder',questions:[rangedQuestion,rangedSecond],ite
 const rangedFolderBefore=JSON.stringify(rangedFolder),rangedFolderHtml=ctx.testPrint.buildPrintHtml(rangedFolder,{renumber:true});
 assert.equal((rangedFolderHtml.match(/print-section-head">Range group one/g)||[]).length,2);
 assert.equal((rangedFolderHtml.match(/print-section-head">Range group two/g)||[]).length,2);
-assert(/Fill <span class="blank-badge">1<\/span>\s*〜\s*<span class="blank-badge">3<\/span>/.test(rangedFolderHtml));
+assert(/Fill <span class="blank-badge">１<\/span>\s*〜\s*<span class="blank-badge">３<\/span>/.test(rangedFolderHtml));
 assert(rangedFolderHtml.includes('question-badge">１</span><span class="qtext">A <span class="question-badge">２</span> B <span class="question-badge">３</span> C'));
 assert.equal(JSON.stringify(rangedFolder),rangedFolderBefore);
 const trailingLegacy={questions:[{question_number:1,problem_text:'{{本文}}\nBody [[66]].\n{{リード文}}\nTrailing [[66]] instructions.',answer_text:'{{66}} A',commentary_text:'{{66}} Explanation.'}]};

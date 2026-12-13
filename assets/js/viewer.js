@@ -2225,6 +2225,7 @@
     var blankAnswers = !lines.some(function (line) { return matchAnswerMarker(line); }) &&
       lines.some(function (line) { return /^\s*\[\[/.test(line); });
     if (blankAnswers) {
+      labelPattern = labelPattern.replace("(", "(\uE170?");
       marker = new RegExp("^\\s*\\[\\[" + labelPattern + "\\]\\][ \\t　]*(.*)$");
       inlineBoundary = new RegExp("(\\S)[ \\t　]*(?=\\[\\[" + labelPattern + "\\]\\])", "g");
     }
@@ -2246,8 +2247,8 @@
         if (!match || !match[2].trim()) return false;
         if (!i) return true;
         var previous = matchAnswerMarker(parts[i - 1]);
-        var number = Number(match[1].replace(/^問/, ""));
-        var prevNumber = Number(previous[1].replace(/^問/, ""));
+        var number = Number(match[1].replace(/^[問\uE170]/, ""));
+        var prevNumber = Number(previous[1].replace(/^[問\uE170]/, ""));
         return number === prevNumber + 1;
       });
       return result.concat(compactList || mixedList ? parts : line);
@@ -2275,7 +2276,7 @@
       if (long && groupOpen) { html += "</div>"; groupOpen = false; }
       if (!groupOpen) { html += '<div class="print-answer-group">'; groupOpen = true; }
       html += '<div class="print-answer-item' + (long ? ' print-answer-long' : '') + '">' +
-        (blankAnswers ? '<span class="blank-badge">' + esc(entry.label) + '</span>' : Markup.questionBadge({label: entry.label, level: 1, outline: entry.outline})) +
+        (blankAnswers ? Markup.blankHtml(entry.label) : Markup.questionBadge({label: entry.label, level: 1, outline: entry.outline})) +
         '<div class="print-answer-text">' + Markup.render(body, options).html + '</div></div>';
       if (long) { html += '</div>'; groupOpen = false; }
     });
@@ -2689,7 +2690,7 @@
   var PRINT_LH = { "1": 1.3, "2": 1.6, "3": 1.9, "4": 2.3, "5": 2.8 };
 
   // 本文以外と、ベースラインが上げ下げされた小さいインライン要素は数えない。
-  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
+  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .mark-number, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
 
   // リード文（「以下の英文を読み、問いに答えよ。」等の指示文）は英文本体の行では
   // ないため、行番号の対象から外す。Markup.mergeLeadSections がセクション種別

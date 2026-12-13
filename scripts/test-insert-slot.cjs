@@ -8,7 +8,7 @@ for(const opts of [{paraNum:true},{paraNum:true,answerLines:'print'}]) {
  assert.match(r.html,/<span class="para-badge">2<\/span>/);
  assert.match(r.html,/<span class="insert-slot">a<\/span>/);
  assert.match(r.html,/<span class="insert-slot">b<\/span>/);
- assert.match(r.html,/<span class="blank-badge">3<\/span>/);
+ assert.match(r.html,/<span class="blank-badge">３<\/span>/);
  assert.match(r.html,/class="choice-inline/);
  assert.doesNotMatch(r.html,/label=“a”/);
 }

@@ -74,7 +74,7 @@ assert.equal(api.renumberPrintSections([{type:'本文',text:'[[=71=]] [[=49=]] [
 const stored='{{リード文}}\n'+sections[0].text+'\n{{本文}}\n'+sections[1].text+'\n{{設問}}\n'+sections[2].text;
 const exam={questions:[{question_number:1,problem_text:stored,answer_text:sections[3].text,commentary_text:sections[4].text}]};
 const before=JSON.stringify(exam), printed=api.buildPrintHtml(exam,{renumber:true,optimizeAnswers:true});
-assert.match(printed,/blank-badge-line">1<\/span>/);
+assert.match(printed,/blank-badge-line">１<\/span>/);
 assert.equal(JSON.stringify(exam),before);
 assert.match(api.buildPrintHtml(exam,{renumber:false}),/blank-badge-line">66<\/span>/);
 assert.doesNotMatch(api.renderOptimizedAnswers('[[=A=]] ((1))\n[[=B=]] ((2))',{}),/blank-badge-line/);
