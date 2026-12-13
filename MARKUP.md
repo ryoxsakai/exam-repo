@@ -11,7 +11,7 @@
 次の英文を読み、設問に答えなさい。
 
 {{本文}}
-[paragraph]1[/paragraph] [note id="a" headword="capillary" meaning="毛細血管"]Capillaries[/note] are [underlined label="(1)"]tiny blood vessels[/underlined].  They connect [blank]A[/blank] and veins.
+[paragraph label=“1” /] [note id="a" headword="capillary" meaning="毛細血管"]Capillaries[/note] are [underlined label="(1)"]tiny blood vessels[/underlined].  They connect [blank]A[/blank] and veins.
 
 [notes ref="a" /]
 
@@ -61,12 +61,12 @@
 | 孫設問 | `[question level="3"](a)[/question]` | `{{{{(a)}}}}` |
 | 選択肢 | `[choice]1[/choice] 本文` | `((1)) 本文` |
 | 丸文字 | `[circled]a[/circled]` | 行中の `((a))` |
-| 段落番号 | `[paragraph]1[/paragraph]` | `[1]` |
-| sec番号付き段落 | `[paragraph type=“sec”]1[/paragraph] 英文` | `@@**sec 1**　　英文` |
+| 段落番号 | `[paragraph label=“1” /] 英文` | `[paragraph]1[/paragraph]`、`[1]` |
+| sec番号付き段落 | `[paragraph type=“sec” label=“1” /] 英文` | `[paragraph type=“sec”]1[/paragraph]`、`@@**sec 1**　　英文` |
 
-行頭の小問には右に1emの余白が付きます。子・孫はそれぞれ1em・2em字下げし、行中の参照では階層を変えません。選択肢は原則1行1項目。行頭に丸文字だけを置く場合は `[circled]` を使います。段落番号は1〜2文字です。通常の括弧、話者名、字数・語数は機械的に変換しません。
+行頭の小問には右に1emの余白が付きます。子・孫はそれぞれ1em・2em字下げし、行中の参照では階層を変えません。選択肢は原則1行1項目。行頭に丸文字だけを置く場合は `[circled]` を使います。通常の括弧、話者名、字数・語数は機械的に変換しません。
 
-日大2日目などの `type=“sec”` は、行頭の段落ラベル専用です。 表示は番号ラベル（**sec 1**、**sec 10** など）だけを太字にし、本文の太さは変えません。閲覧・通常印刷・冊子印刷で同じ配置を使います。閉じタグの直後に空白を一つ置くと、「sec 1」「sec 10」の次から本文が同じ位置に揃い、折り返しも揃います。半角引用符の `type="sec"` も入力可能です。セクションの分割や設問内の参照には使いません。
+新しい `label` 形式は行頭に置き、タグの直後に空白を一つ置いて本文を続けます。末尾を ` /]` で閉じ、別の閉じタグは不要です。半角引用符の `label="1"` も使えます。通常の段落ラベルは半角英数字1〜3文字、`type=“sec”` は1〜999の整数です。段落ラベル欄の幅は種類ごとに一定なので、番号の桁数にかかわらず本文の先頭行・折り返し行が揃います。**sec 1** などの番号ラベルだけ従来どおり太字です。閲覧・通常印刷・冊子印刷で同じ配置を使います。旧記法も読み取れます。セクション区切りや設問中の参照は変更しません。
 
 ## 空所
 
