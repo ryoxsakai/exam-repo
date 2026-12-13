@@ -54,8 +54,11 @@ if(process.argv.includes('--browser')) (async()=>{
       const metrics = await page.evaluate(() => {
         const style = sel => getComputedStyle(document.querySelector(sel));
         const mark = style('.mark-number');
+        const stroke = el => parseFloat(style(el).webkitTextStrokeWidth);
         return {
           family: style('.question-badge').fontFamily,
+          stroke: stroke(".mark-number") / parseFloat(mark.fontSize),
+          otherStrokes: [".question-badge",".blank-edge",".blank-value"].map(stroke),
           faces: ['.mark-number','.blank-edge','.blank-value'].map(sel=>[style(sel).fontFamily,style(sel).fontWeight]),
           ratio: parseFloat(mark.fontSize)/parseFloat(style('.mark-blank-pair').fontSize),
           innerWidth: (parseFloat(mark.width)-parseFloat(mark.borderLeftWidth)-parseFloat(mark.borderRightWidth))/parseFloat(mark.fontSize),
@@ -63,6 +66,8 @@ if(process.argv.includes('--browser')) (async()=>{
         };
       });
       assert.match(metrics.family,/Kosugi/);
+      assert.ok(Math.abs(metrics.stroke-.018)<.001);
+      assert.deepEqual(metrics.otherStrokes,[0,0,0]);
       for (const face of metrics.faces) assert.deepEqual(face,[metrics.family,'700']);
       assert.ok(Math.abs(metrics.ratio-.9)<.001);
       assert.ok(metrics.padding.every(v=>Math.abs(v-.9)<.001));
