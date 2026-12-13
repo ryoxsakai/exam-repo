@@ -91,7 +91,25 @@ The preceding sentence ends here. [insert-slot label=“a”/] The next sentence
 
 ## 語群
 
-独立した記号なしの語群は `[word-bank]` で囲みます。開始・終了タグはそれぞれ単独行に置き、**1行に1項目**を入力します。語句の中の空白やカンマは項目を分けません。空行は無視し、語順・大文字小文字・同じ語の繰り返しを保ちます。
+独立した記号なしの語群は `[word-bank]` で囲みます。標準の改行形式と、開始タグから終了タグまでを1行にまとめる簡略形式があります。どちらも語群の前後で改行し、設問文と行を分けます。
+
+### 1行で入力する場合
+
+```text
+[word-bank]apply approve impair[/word-bank]
+[word-bank]apply　approve　impair[/word-bank]
+[word-bank]apply, approve, impair[/word-bank]
+[word-bank]apply / approve / impair[/word-bank]
+```
+
+どの例も同じ3項目です。1行では **カンマ（半角・全角）→ スラッシュ（半角・全角）→ 全角スペース → 半角スペース** の順に、見つかった最初の種類だけで区切ります。前後の余白と空の項目は除きます。
+
+- 熟語は `[word-bank]bring about, take over, give up[/word-bank]` のように入力すると3項目です。半角スペースだけで区切ると6項目になります。
+- 入力に使った区切り文字は紙面に出ません。表示にも区切りを付ける場合は `[word-bank separator="slash"]apply, approve, impair[/word-bank]` のように指定します。
+
+### 1行に1項目ずつ入力する場合（標準）
+
+開始・終了タグをそれぞれ単独行に置くと、改行だけで項目を分けます。項目内の空白やカンマ、スラッシュを保ちたい場合もこの形式を使います。空行は無視し、語順・大文字小文字・同じ語の繰り返しを保ちます。
 
 ```text
 [word-bank]
@@ -105,6 +123,8 @@ regard
 thrive
 [/word-bank]
 ```
+
+### 両形式に共通の設定
 
 | 開始タグ | 紙面での表示 |
 |---|---|
