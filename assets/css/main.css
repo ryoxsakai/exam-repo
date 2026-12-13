@@ -999,6 +999,19 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
 .footnote-number { color: var(--blue); font-weight: 700; }
 sup.footnote-number { font-size: .68em; vertical-align: super; }
 
+/* One atomic pronunciation run, shared by screen, normal print and booklets. */
+.exam-pronunciation {
+  display: inline-flex; align-items: flex-start; vertical-align: baseline;
+  white-space: nowrap; text-align: center; text-indent: 0; line-height: 1.15;
+  break-inside: avoid;
+}
+.exam-pronunciation-unit { display: inline-grid; justify-items: center; align-content: start; }
+.exam-pronunciation-unit > .choice-inline { margin: 0; }
+.exam-pronunciation-dash { flex: none; }
+@media print {
+  .exam-pronunciation-unit > .choice-inline { color: #000; }
+}
+
 exam-word-bank.word-bank {
   display: grid;
   grid-template-columns: repeat(var(--bank-cols, 1), max-content);
