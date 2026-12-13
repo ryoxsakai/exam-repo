@@ -1559,3 +1559,21 @@ sup.footnote-number { font-size: .68em; vertical-align: super; }
 .exam-doc .marker-parentheses-fit .marker-label { display: inline; min-width: 0; text-decoration: none; }
 .exam-doc .marker-fit-open, .exam-doc .marker-fit-close { margin: 0; }
 /* exam-shared:markers:end */
+
+/* Boxed sentence-insertion text: keep each source unit intact on paper. */
+.exam-boxed-passage {
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 0;
+  padding: .35em .6em;
+  margin: .3em 0 .55em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-indent: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  .exam-boxed-passage { border-color: #000; }
+}

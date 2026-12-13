@@ -845,6 +845,26 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      // A boxed insertion unit is inline-marked prose, not another section.
+      // Leave an unmatched, empty or nested start visible rather than swallowing text.
+      if (trimmed === "[boxed]") {
+        var boxEnd = i + 1;
+        while (boxEnd < lines.length && !/^\[\/?boxed\]$/.test(lines[boxEnd].trim())) boxEnd++;
+        if (boxEnd < lines.length && lines[boxEnd].trim() === "[/boxed]") {
+          var boxLines = lines.slice(i + 1, boxEnd);
+          if (boxLines.some(function (row) { return row.trim(); })) {
+            html += '<div class="exam-boxed-passage">' +
+              boxLines.map(function (row) {
+                var text = row.trim(), badge = text.match(/^\[([A-Z])\]$/);
+                return badge ? '<span class="para-badge">' + esc(badge[1]) + "</span>" : inline(text, footnotes);
+              }).join("<br>") +
+              "</div>";
+            i = boxEnd;
+            paraStart = true;
+            continue;
+          }
+        }
+      }
       // Standalone print metadata. Literal/annotation blocks are already protected.
       var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)\]$/);
       if (requestedLines) {
