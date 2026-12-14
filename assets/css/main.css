@@ -923,6 +923,8 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
 .hl-yellow { background: #fef08a; } .hl-blue { background: #bfdbfe; } .hl-red { background: #fecaca; }
 .hl-purple { background: #e9d5ff; } .hl-pink { background: #fbcfe8; } .hl-green { background: #bbf7d0; } .hl-aqua { background: #a5f3fc; }
 .exam-doc u { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+/* Only use an emergency break when an underlined word cannot fit. */
+.exam-doc :is(u,.double-underline,.wavy-underline) { overflow-wrap: anywhere; }
 .exam-hr { border: 0; height: 1px; background: linear-gradient(to right, transparent, var(--line), transparent); margin: 16px 0; }
 
 /* 表（Markdown 記法）— 枠線のみ。太字・背景・色は付けない */
@@ -1877,6 +1879,15 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   text-align: left;
 }
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
+.exam-doc .blk:is(.labelled-paragraph,.sec-paragraph).paragraph-no-hang {
+  padding-left: 0;
+  text-indent: 0;
+}
+.exam-doc .paragraph-no-hang :is(.paragraph-label-column,.sec-paragraph-label) {
+  width: auto;
+  margin-inline-end: .65em;
+}
+.exam-doc .blk.paragraph-first-indent { text-indent: 1.5em; }
 
 /* Tagged tables use the existing alignment and choice renderer. */
 .exam-column .exam-table-tagged { width: 100%; table-layout: fixed; }

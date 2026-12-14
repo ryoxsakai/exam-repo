@@ -1,0 +1,64 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+global.window = {};
+require('../assets/js/markup.js');
+const M = window.Markup;
+const copy = 'Alpha beta gamma delta epsilon eta theta kappa lambda. '.repeat(7).trim();
+const lines = [
+  '[paragraph label="7" /] ',
+  '[paragraph label="7" indent="true" /] ',
+  '[paragraph label=“7” indent=“false” /] ',
+  '[paragraph indent="true" /] ',
+  '[paragraph indent="false" /] ',
+  '[paragraph type="sec" label="7" indent="false" /] ',
+  '[paragraph type="sec" label="7" indent="true" /] ',
+].map(prefix => prefix + copy);
+const arrangement = '(These/words/should/remain/individually/readable/while/a/long/sequence/wraps)';
+const underlined = M.render('[underlined]' + arrangement + '[/underlined]').html;
+assert.equal(underlined.match(/<wbr>/g).length, arrangement.split("/").length - 1);
+assert(underlined.replace(/<wbr>/g, '').includes(arrangement));
+assert(!M.render('[underlined]https://example.org/alpha/beta[/underlined]').html.includes('<wbr>'));
+assert.equal(M.render(lines[0]).html, M.render(lines[1]).html);
+for (const line of lines) assert.deepEqual(M.render(line).warnings, []);
+assert(M.render('[paragraph indent="no" /] Body').warnings.length);
+assert(M.render('Before [paragraph indent="false" /] Body').warnings.length);
+assert.equal(M.strip(lines[2]).trim(), copy);
+assert.equal(fs.readFileSync('assets/js/markup.js','utf8'),fs.readFileSync('assets/js/markup-20261115asterisk.js','utf8'));
+assert.equal(fs.readFileSync('assets/css/main.css','utf8'),fs.readFileSync('assets/css/main-20261118squareimages.css','utf8'));
+console.log('PASS: valid/invalid attributes, canonical/legacy equivalence, safe slash break opportunities');
+if (!process.argv.includes('--browser')) process.exit();
+(async () => {
+  const { chromium } = require('../panel/node_modules/playwright');
+  const browser = await chromium.launch(process.env.PANEL_CHROMIUM ? {executablePath:process.env.PANEL_CHROMIUM} : {});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:850}});
+    for (const media of ['screen','print']) for (const width of [240, 330, 610]) {
+      await page.emulateMedia({media});
+      const real = process.env.EXAM_WRAP_CHECK ? M.render(process.env.EXAM_WRAP_CHECK).html : '';
+      await page.setContent('<style>' + fs.readFileSync('assets/css/main.css','utf8') +
+        '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+
+        lines.map(l=>M.render(l).html).join('')+underlined+real+
+        M.render('[underlined]'+'w'.repeat(120)+'[/underlined]').html+'</div></div>');
+      const geometry = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
+        const box=row.getBoundingClientRect();
+        const range=document.createRange(); range.selectNodeContents(row.lastChild);
+        return Array.from(range.getClientRects(), r=>({x:r.left-box.left,right:r.right-box.right,y:r.top}));
+      }));
+      const near=(a,b)=>Math.abs(a-b)<1;
+      assert(geometry.every(g=>g.every(r=>r.x>=-1 && r.right<1)),JSON.stringify({width,media,geometry}));
+      const [d,yes,no,bare,flush,secNo,secYes]=geometry;
+      for (const row of [d,yes,secYes]) assert(row[0].x>35 && near(row[0].x,row[1].x));
+      for (const row of [no,bare,secNo]) assert(row[0].x>10 && near(row[1].x,0),JSON.stringify({media,width,row}));
+      assert(near(flush[0].x,0) && near(flush[1].x,0));
+      const spans = await page.locator('u').evaluateAll(nodes=>nodes.map(n=>({
+        lines:new Set(Array.from(n.getClientRects(), r=>r.top)).size,
+        underline:getComputedStyle(n).textDecorationLine
+      })));
+      assert(spans.every(s=>s.underline==='underline'));
+      if (width <= 330) assert(spans.every(s=>s.lines>1), JSON.stringify(spans));
+      assert(spans.at(-1).lines>1);
+      if (media==='print') assert((await page.pdf({format:'A4'})).length>1000);
+    }
+  } finally { await browser.close(); }
+  console.log('PASS: narrow mobile, wide desktop, print PDF, original sample (when supplied), and emergency wrap');
+})().catch(err=>{console.error(err);process.exitCode=1;});

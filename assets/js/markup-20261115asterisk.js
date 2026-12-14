@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
+    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-grid": "type labels count columns rows style position",
@@ -168,7 +168,8 @@
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
-      (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
+      (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
+      (name === "paragraph" && "indent" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
     if (!/^(boxed|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
@@ -217,14 +218,19 @@
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
       case "paragraph":
+        if ("indent" in a && !/^(true|false)$/.test(a.indent)) return null;
+        var indentAttr = "indent" in a ? ' indent="' + a.indent + '"' : "";
         if ("label" in a) {
           if ("type" in a) {
             return a.type === "sec" && /^[1-9]\d{0,2}$/.test(a.label)
-              ? (plain ? "sec " + a.label : "[paragraph type=“sec”]" + a.label + "[/paragraph]") : null;
+              ? (plain ? "sec " + a.label : (indentAttr
+                ? '[paragraph type="sec" label="' + a.label + '"' + indentAttr + ']'
+                : "[paragraph type=“sec”]" + a.label + "[/paragraph]")) : null;
           }
           return /^[A-Za-z0-9]{1,3}$/.test(a.label)
-            ? (plain ? " " : '[paragraph label="' + a.label + '"]') : null;
+            ? (plain ? " " : '[paragraph label="' + a.label + '"' + indentAttr + ']') : null;
         }
+        if ("indent" in a) return !a.type && !body ? (plain ? " " : '[paragraph' + indentAttr + ']') : null;
         if (a.type) {
           return a.type === "sec" && /^[1-9]\d{0,2}$/.test(body)
             ? (plain ? "sec " + body : "[paragraph type=“sec”]" + body + "[/paragraph]") : null;
@@ -320,7 +326,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|(?:label|size|mode)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -369,6 +375,10 @@
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
+            else {
+              var curvedIndent = rest.match(/^indent=“(true|false)”(?=\s|$)/);
+              if (curvedIndent) attr = [curvedIndent[0], "indent", curvedIndent[1]];
+            }
           }
           if (!attr && /^(insert-slot|paragraph|choice|circled|syllable)$/.test(name)) {
             var curvedLabel = rest.match(/^label=“([^”\r\n]*)”(?=\s|$)/);
@@ -380,8 +390,8 @@
         }
         out += source.slice(last, start);
         last = end;
-        if (name === "paragraph" && "label" in attrs) {
-          // A labelled paragraph prefix is complete without a closing tag.
+        if (name === "paragraph" && ("label" in attrs || "indent" in attrs)) {
+          // An explicit paragraph prefix is complete without a closing tag.
           single = true;
           if (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
               !/^[ \t\u3000]+[^ \t\u3000\r\n]/.test(source.slice(end))) bad = true;
@@ -903,7 +913,11 @@
       }
       // __下線__
       if ((m = rem.match(/^__([^_]+)__/))) {
-        out += "<u>" + inline(m[1], footnotes, leadLine) + "</u>";
+        // Slash-separated rearrangement words may wrap at token boundaries
+        // without changing the stored text or introducing printable spaces.
+        var arrangement = /^[(（][A-Za-z]+(?:\/[A-Za-z]+){2,}[)）]$/.test(m[1]);
+        out += "<u>" + (arrangement ? m[1].split("/").map(esc).join("/<wbr>") :
+          inline(m[1], footnotes, leadLine)) + "</u>";
         rem = rem.slice(m[0].length); continue;
       }
       // Angle-bracket labels stay distinct from (1); only underline-adjacent labels are subscript.
@@ -1500,6 +1514,23 @@
       }
       // Keep the label in a fixed hanging column, without turning it into a
       // section boundary or preventing the paragraph from flowing across pages.
+      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="([A-Za-z0-9]{1,3})")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
+      if (explicitParagraph) {
+        var label = explicitParagraph[2], hanging = explicitParagraph[3] === "true";
+        var paragraphBody = inline(trimmed.slice(explicitParagraph[0].length), footnotes);
+        var modifier = hanging ? "" : " paragraph-no-hang";
+        if (explicitParagraph[1]) {
+          html += '<span class="blk sec-paragraph' + modifier + '"><strong class="sec-paragraph-label">sec ' +
+            esc(label) + '</strong>' + paragraphBody + '</span>';
+        } else if (label) {
+          html += '<span class="blk labelled-paragraph' + modifier + '"><span class="paragraph-label-column"><span class="para-badge">' +
+            esc(label) + '</span></span>' + paragraphBody + '</span>';
+        } else {
+          html += '<span class="blk' + (hanging ? " paragraph-first-indent" : "") + '">' + paragraphBody + '</span>';
+        }
+        paraStart = false;
+        continue;
+      }
       var secParagraph = trimmed.match(SEC_PARAGRAPH_PREFIX);
       if (secParagraph) {
         html += '<span class="blk sec-paragraph"><strong class="sec-paragraph-label">sec ' +
