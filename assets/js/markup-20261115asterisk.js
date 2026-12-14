@@ -126,7 +126,7 @@
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
       case "source": return pair("!!!!");
       case "insert-slot":
-        if (!/^[A-Za-z0-9]$/.test(a.label || "")) return null;
+        if (!/^[A-Za-z0-9Ⅰ-ⅿ]$/.test(a.label || "")) return null;
         if ("mode" in a && a.mode !== "parenthesis") return null;
         if ("circled" in a && (!a.mode || a.circled !== "true" || !/^[1-9]$/.test(a.label))) return null;
         return plain ? " " : '[insert-slot label="' + a.label + '"' +
@@ -677,12 +677,13 @@
       }
       // Keep position labels independent of blank renumbering, but use the
       // same unsplittable parenthesis layout for passages and references.
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9])" mode="parenthesis"( circled="true")?\/\]/))) {
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])" mode="parenthesis"( circled="true")?\/\]/))) {
         out += blankHtml("\uE172" + (m[2] ? "((" + m[1] + "))" : m[1]), " insert-slot-parenthesis");
         rem = rem.slice(m[0].length); continue;
       }
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9])"\/\]/))) {
-        out += '<span class="insert-slot">' + esc(m[1]) + "</span>";
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])"\/\]/))) {
+        var slotClass = /^[Ⅰ-ⅿ]$/.test(m[1]) ? "insert-slot insert-slot-roman" : "insert-slot";
+        out += '<span class="' + slotClass + '">' + esc(m[1]) + "</span>";
         rem = rem.slice(m[0].length); continue;
       }
       // 括弧付き空所は1つのまとまりにし、前後の空白を均等なCSS余白へ置き換える。
