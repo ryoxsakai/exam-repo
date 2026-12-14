@@ -97,6 +97,7 @@ if (process.env.RUN_BROWSER === '1') {
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('#print-area .print-writing-line').count(),92);
       const sizes = await page.locator('[data-print-answer-box="print"]').first().evaluate(el => ({
+        usesFullWidth: Math.abs(el.getBoundingClientRect().width - el.parentElement.clientWidth) < 1,
         rows:[...el.querySelectorAll('.print-answer-box-row')].map(row => row.children.length),
         square:[...el.querySelectorAll('.print-answer-box-cell')].every(cell=> {
           const r=cell.getBoundingClientRect(); return Math.abs(r.width-r.height)<1 && r.width>10;
@@ -104,6 +105,7 @@ if (process.env.RUN_BROWSER === '1') {
       }));
       assert.deepEqual(sizes.rows,[20,20,20,20,20]);
       assert(sizes.square,'Each cell is square on paper');
+      assert(sizes.usesFullWidth,'Manuscript box fills available print width');
       // Native print fragments the same DOM. A non-first row can start the
       // next sheet, but adjacent rows must share one stroke on the same sheet.
       const nativeRows=await page.locator('#print-area .print-answer-box-row').evaluateAll(rows => {
@@ -126,6 +128,8 @@ if (process.env.RUN_BROWSER === '1') {
         };
         return {
           count: last.children.length, stepCount: step.length,
+          fullWidth: Math.abs(first.getBoundingClientRect().width - first.closest('[data-print-answer-box]').parentElement.clientWidth) < 1,
+          square: Math.abs(first.firstElementChild.getBoundingClientRect().width - first.firstElementChild.getBoundingClientRect().height) < 1,
           reference: border(ruled, 'Top'),
           ruledInside: border(ruled.children[1], 'Top'),
           gridHorizontal: border(first.children[5], 'Bottom'),
@@ -137,6 +141,7 @@ if (process.env.RUN_BROWSER === '1') {
       };
       function checkBorders(result) {
         assert.equal(result.count, 10);
+        assert(result.fullWidth && result.square, 'Grid fills width and keeps square cells');
         assert.equal(result.stepCount, 10);
         assert.notEqual(result.reference[0], '0px');
         assert.equal(result.reference[2], 'rgb(0, 0, 0)');
