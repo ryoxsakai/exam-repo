@@ -798,6 +798,11 @@ body.sortlist-dragging-touch .sort-item * {
 .exam-commentary-label { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
 .exam-commentary-body { margin-inline-start: var(--commentary-gutter); min-height: 1lh; min-width: 0; }
 .exam-commentary-body > .blk.indent { text-indent: 0; }
+.exam-commentary-entry.exam-commentary-pair { --commentary-gutter: 6.6em; }
+.exam-commentary-pair > .exam-commentary-label {
+  display: inline-flex; width: 5.8em; align-items: baseline; justify-content: space-between;
+  white-space: nowrap; text-indent: 0;
+}
 .exam-commentary-body > .blk { overflow-wrap: anywhere; }
 @media print {
   .exam-commentary-body { orphans: 2; widows: 2; }
