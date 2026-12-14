@@ -86,6 +86,45 @@ module.exports = async function checkRuledLines(browser) {
       assert.equal(check.cells,field.includes('box') ? 60 : 0);
       assert.ok(check.stroke > 0, 'Internal rules survive serialization of booklet PDF markup');
     }
+    // A transformed 5x border can split in a Chromium print column,
+    // even when the digits and the mark's bounding box still fit.
+    await page.setViewportSize({width:1280,height:1250});
+    const gap = await page.evaluate(async () => {
+      const area = document.getElementById('print-area');
+      area.innerHTML = '<div style="height:850px">Passage</div>' +
+        '<div class="print-answer-group"><div class="print-answer-item">' + Markup.blankHtml('\uE17013') +
+        '<div class="print-answer-text">A</div></div></div>';
+      const frame = await PrintBooklet.prepare(area, {pageNumbers:true});
+      frame.style.left = '0';
+      frame.style.zIndex = '1000';
+      const mark = frame.contentDocument.querySelector('.mark-number');
+      const edge = mark.closest('.pagedjs_page_content').getBoundingClientRect();
+      // Position within two marker heights of the column end, independently of local fonts.
+      const item = mark.closest('.print-answer-group');
+      item.style.marginTop = (parseFloat(frame.contentWindow.getComputedStyle(item).marginTop) +
+        edge.bottom - mark.getBoundingClientRect().bottom - 26) + 'px';
+      return edge.bottom - mark.getBoundingClientRect().bottom;
+    });
+    assert.ok(gap > 0 && gap < 45, 'The mark sits just inside the page boundary');
+    const shot = await page.frameLocator('iframe[title="冊子印刷用ドキュメント"]').locator('.mark-number').screenshot();
+    const strokes = await page.evaluate(async data => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + data;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      const w = canvas.width = img.width, h = canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const px = ctx.getImageData(0, 0, w, h).data;
+      return [0,h-3].map(start => {
+        let count = 0;
+        for (let x = 0; x < w; x++) {
+          if ([0,1,2].some(y => px[4 * ((start + y) * w + x)] < 200)) count++;
+        }
+        return count / w;
+      });
+    }, shot.toString('base64'));
+    assert.ok(strokes.every(ratio => ratio > .85), 'Both horizontal strokes survive at a page edge');
     console.log('PASS: booklet preserves short ruled fields and paginates long fields without replaying text');
   } finally { await page.close(); }
 };
