@@ -46,6 +46,7 @@ module.exports = async function checkRuledLines(browser) {
       '<span class="blk body-title"><b>Title</b></span>',
       '<div class="question-block-header"><span class="question-badge">Title</span></div>',
       '<span class="blk"><span class="blank-badge">Title</span></span>',
+      '<span class="blk"><span class="mark-number">Title</span></span>',
       '<div class="exam-commentary-entry"><div class="exam-commentary-label">Title</div><div class="exam-commentary-body"></div></div>'
     ]) {
       const check = await page.evaluate(async label => {

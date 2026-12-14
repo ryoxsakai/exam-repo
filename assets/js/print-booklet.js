@@ -98,6 +98,7 @@
         ".exam-doc .body-title",
         ".question-block-header:has(> .question-badge:only-child)",
         ".exam-doc .blk:has(> .blank-badge:only-child)",
+        ".exam-doc .blk:has(> .mark-number:only-child)",
         ".exam-commentary-entry:has(> .exam-commentary-body:empty)"
       ].join(", ");
       source.querySelectorAll(labelSelectors).forEach(function (row) {

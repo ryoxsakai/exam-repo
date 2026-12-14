@@ -1316,6 +1316,7 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   #print-area:not(.booklet-source) .exam-doc .body-title,
   #print-area:not(.booklet-source) .question-block-header:has(> .question-badge:only-child),
   #print-area:not(.booklet-source) .exam-doc .blk:has(> .blank-badge:only-child),
+  #print-area:not(.booklet-source) .exam-doc .blk:has(> .mark-number:only-child),
   #print-area:not(.booklet-source) .exam-commentary-entry:has(> .exam-commentary-body:empty) {
     break-after: avoid;
     page-break-after: avoid;
