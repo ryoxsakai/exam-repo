@@ -64,6 +64,23 @@ module.exports = async function checkRuledLines(browser) {
       assert.deepEqual(check.pages, ['Before', 'LabelTitleFirst text'], label);
       assert.ok(check.original);
     }
+    // A final child label with break-after:avoid must not pull a previous
+    // multi-page question back from its start when the next question wraps.
+    for (const unit of ['print-q', 'print-field']) {
+      const check = await page.evaluate(async unit => {
+        const area = document.getElementById('print-area');
+        area.innerHTML = '<div class="print-part print-part-q"><div class="' + unit + '">' +
+          '<div style="height:960px">First</div><div style="height:840px;break-inside:avoid">Second</div>' +
+          '<div class="question-subgroup"><div class="question-block-header question-level-2">Last</div></div>' +
+          '</div><div class="' + unit + '" style="break-inside:avoid;height:260px">Next</div></div>';
+        const before = area.innerHTML;
+        const frame = await PrintBooklet.prepare(area, {pageNumbers:true});
+        const pages = Array.from(frame.contentDocument.querySelectorAll('.pagedjs_page_content'));
+        return {original:before === area.innerHTML, pages:pages.map(p => p.textContent.trim())};
+      }, unit);
+      assert.ok(check.original);
+      assert.deepEqual(check.pages, ['First', 'SecondLast', 'Next'], unit);
+    }
     // Repeated inline separators at a page break must resume after the
     // correct preceding sibling, even when a paragraph spans several pages.
     const repeated = await page.evaluate(async () => {

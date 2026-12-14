@@ -107,6 +107,17 @@
       });
       var Paged = frame.contentWindow.PagedModule;
       Paged.registerHandlers(class BookletHeadings extends Paged.Handler {
+        // Paged.js can carry a nested label's break-after:avoid over to
+        // the next question or field. Moving a split previous sibling then
+        // restarts that entire question. Keep real heading and forced breaks.
+        afterParsed(root) {
+          root.querySelectorAll('.print-q + .print-q, .print-field + .print-field').forEach(function (next) {
+            var prev = next.previousElementSibling;
+            if (next.dataset.previousBreakAfter === "avoid" && prev.dataset.breakAfter !== "avoid") {
+              next.removeAttribute("data-previous-break-after");
+            }
+          });
+        }
         // Paged.js 0.4 resolves an overflowing text node by substring. In
         // sequences of circled choices, identical separators share a parent.
         // Use the preceding inline's source reference to disambiguate them.
