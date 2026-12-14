@@ -78,6 +78,33 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const flowText=require('node:child_process').execFileSync('pdftotext',['-layout','/tmp/exam-booklet-flow.pdf','-'],{encoding:'utf8'});
   for(let i=0;i<350;i++)assert.ok(new RegExp('FLOWTOKEN'+i+'\\b').test(flowText),'Missing flowing text '+i);
 
+  // Exercise the same commentary in a narrow viewer, a print preview and a paginated booklet.
+  const layouts=await page.evaluate(async()=>{
+    const text=['[mark label="21" /] 第2段落に根拠がある。',
+      '[blank mode="commentary" label="ア" /]','[heading]選択肢の検討[/heading]',
+      '[choice label="1" /] '+ '本文と因果関係が逆になっている。'.repeat(3),
+      '[choice label="2" /] 本文の記述と一致する。'].join('\n');
+    const html=__answersTest.printField('解説',text,{});
+    function check(root){
+      const rows=[...root.querySelectorAll('.exam-commentary-entry')];
+      const choices=[...root.querySelectorAll('.answer-choice-text')];
+      const rect=e=>e.getBoundingClientRect();
+      return rows.length===2 && choices.length===2 && rows.every(row=>
+        rect(row.querySelector('.exam-commentary-label')).right<rect(row.querySelector('.exam-commentary-body')).left) &&
+        Math.abs(rect(choices[0]).left-rect(choices[1]).left)<1 &&
+        root.querySelector('.exam-commentary-heading').textContent==='選択肢の検討' &&
+        !root.querySelector('.blank-answer-separator');
+    }
+    const host=document.createElement('div');host.className='print-doc';host.innerHTML=html;
+    document.body.appendChild(host);
+    const results=[300,680].map(width=>{host.style.width=width+'px';return check(host);});
+    host.remove();
+    const area=document.querySelector('#print-area');
+    area.innerHTML='<div class="print-doc"><div class="print-part print-part-a">'+html+'</div></div>';
+    const frame=await PrintBooklet.prepare(area,{answerLeft:false,pageNumbers:false});
+    return [...results,check(frame.contentDocument.querySelector('.pagedjs_pages'))];
+  });
+  assert.deepEqual(layouts,[true,true,true]);
   for(const cover of [false,true])for(const qPages of [0,1,2,3])for(const multi of [false,true])for(const numbered of [false,true])for(const left of [false,true]){
     const rendered=await page.evaluate(async({cover,qPages,multi,numbered,left})=>{
       const area=document.querySelector('#print-area');

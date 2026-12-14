@@ -140,12 +140,13 @@
           body = a.label;
         }
         var mode = a.mode === "parentheses" ? "parenthesis" : a.mode || "boxed";
-        if (!/^(boxed|bracket|parenthesis|underline|answer)$/.test(mode)) return null;
+        if (!/^(boxed|bracket|parenthesis|underline|answer|commentary)$/.test(mode)) return null;
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
         if (mode === "answer" && (!body.trim() || (a.size && a.size !== "normal"))) return null;
+        if (mode === "commentary" && (!/^[\p{L}\p{N}]{1,3}$/u.test(body) || (a.size && a.size !== "normal"))) return null;
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
         // Internal prefixes keep the existing wide/full and literal handling intact.
-        var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173", answer: "\uE174" }[mode];
+        var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173", answer: "\uE174", commentary: "\uE175" }[mode];
         return "[[" + edge + prefix + (body || (edge ? " " : "　")) + edge + "]]";
       case "note":
         if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
@@ -416,6 +417,9 @@
   function blankHtml(label, suffix) {
     if (/^\uE170[0-9０-９]{1,3}$/.test(label)) {
       return '<span class="mark-number">' + blankLabelHtml(label.slice(1)) + '</span>';
+    }
+    if (label[0] === "\uE175") {
+      return '<span class="blank-commentary">' + blankLabelHtml(label.slice(1)) + '</span>';
     }
     if (label[0] === "\uE174") {
       return '<span class="blank-answer"><span class="blank-answer-label">' +
@@ -1194,6 +1198,16 @@
     function closeCommentaryEntry() {
       if (commentaryOpen) { html += "</div></div>"; commentaryOpen = false; }
     }
+    function startCommentaryEntry(badge, level, rest) {
+      closeCommentaryEntry();
+      closeQuestionGroups(1);
+      html += '<div class="exam-commentary-entry exam-commentary-level-' + level + '">' +
+        '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
+      commentaryOpen = true;
+      if (rest) html += '<span class="blk">' + inline(rest, footnotes) + '</span>';
+      else while (i + 1 < lines.length && !lines[i + 1].trim()) i++;
+      paraStart = !rest;
+    }
     var placements = [];
     function noteList(notes) {
       if (!notes.length) return "";
@@ -1302,6 +1316,22 @@
       }
       if (trimmed === "----") { closeCommentaryEntry(); closeQuestionGroups(1); html += '<hr class="exam-hr">'; paraStart = true; continue; }
 
+      if (opts && opts.commentary) {
+        // A heading stays in the current entry. A divider starts a full-width section.
+        var subheading = trimmed.match(/^\[heading\]([^\[\]]+)\[\/heading\]$/);
+        if (subheading && subheading[1].trim()) {
+          html += '<div class="exam-commentary-heading" role="heading" aria-level="4">' +
+            inline(subheading[1].trim(), footnotes) + '</div>';
+          paraStart = true;
+          continue;
+        }
+        // A mark immediately followed by a passage blank is a paired reference.
+        var ref = trimmed.match(/^\[\[(\uE170[0-9０-９]{1,3}|\uE175[\p{L}\p{N}]{1,3})\]\](?:\s+(.*))?$/u);
+        if (ref && !(ref[1][0] === "\uE170" && /^\[\[/.test(ref[2] || ""))) {
+          startCommentaryEntry(blankHtml(ref[1]), 1, ref[2] || "");
+          continue;
+        }
+      }
       // A paragraph omission occupies one complete line of its current column,
       // including nested questions. Keep the stored token and following paragraph
       // intact; inline mentions are handled as ordinary-sized references above.
@@ -1379,13 +1409,7 @@
         // A short number/letter is a label. A phrase heading like "Writing
         // Question" is not a number and keeps the ordinary full-width layout.
         if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {
-          closeQuestionGroups(1);
-          html += '<div class="exam-commentary-entry exam-commentary-level-' + qm.level + '">' +
-            '<div class="exam-commentary-label">' + questionBadge(qm) + '</div><div class="exam-commentary-body">';
-          commentaryOpen = true;
-          if (rest) html += '<span class="blk">' + inline(rest, footnotes) + '</span>';
-          else while (i + 1 < lines.length && !lines[i + 1].trim()) i++;
-          paraStart = !rest;
+          startCommentaryEntry(questionBadge(qm), qm.level, rest);
           continue;
         }
         closeQuestionGroups(qm.level);
@@ -1570,6 +1594,7 @@
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
     var t = withoutAnnotationText(normalizeTags(text, null, true));
+    t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
     t = t.replace(/\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/g,

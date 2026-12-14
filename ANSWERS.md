@@ -1,5 +1,7 @@
 # 解答の登録・表記ルール
 
+解説の登録・修正では [COMMENTARY.md](COMMENTARY.md) で番号の役割、段落、選択肢の書き方を確認する。
+
 対象は `{{解答}}` と解答専用欄。問題面の記入欄は [UNIVRULES.md](UNIVRULES.md)、タグの構文は [MARKUP.md](MARKUP.md) を参照する。大学別の指示や原本の解答条件を優先する。
 
 ## 空所と正答

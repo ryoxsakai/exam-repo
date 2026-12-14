@@ -838,12 +838,26 @@ body.sortlist-dragging-touch .sort-item * {
   font-variant-numeric: tabular-nums; text-indent: 0; white-space: nowrap;
   color: inherit; background: transparent; border-radius: 0; padding: 0;
 }
-.question-badge, .mark-number, .blank-answer-label, .blank-edge, :is(.blank-bracket,.blank-parenthesis) > .blank-value {
+.question-badge, .mark-number, .blank-answer-label, .blank-commentary, .exam-commentary-heading, .blank-edge, :is(.blank-bracket,.blank-parenthesis) > .blank-value {
   font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
   font-weight: 700; font-synthesis: weight; font-variant-numeric: tabular-nums; font-variant-east-asian: normal;
   font-feature-settings: "palt" 0, "pkna" 0;
   letter-spacing: 0;
 }
+.blank-commentary {
+  display: inline-block; min-width: 2em; font-size: .9em; text-align: center;
+  white-space: nowrap; text-indent: 0;
+}
+.exam-commentary-heading {
+  margin-block: .45em .12em; text-indent: 0; overflow-wrap: anywhere;
+  break-after: avoid; page-break-after: avoid;
+}
+.exam-commentary-heading:first-child { margin-block-start: 0; }
+.exam-commentary-body > .answer-choice {
+  display: grid; grid-template-columns: 1.25em minmax(0, 1fr);
+  column-gap: .35em; padding-inline-start: 0;
+}
+.exam-commentary-body > .answer-choice > .answer-choice-label { justify-self: center; }
 .blank-answer {
   display: inline-flex; flex: none; align-items: baseline; white-space: nowrap;
   text-indent: 0; vertical-align: baseline;

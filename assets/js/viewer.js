@@ -2496,8 +2496,8 @@
         var labels = [];
         function label(value) { labels.push(value); return "\u0003" + (labels.length - 1) + "\u0004"; }
         // Answer labels follow only an actual renumbered blank, never a coincident question number.
-        text = text.replace(/\[\[\uE174(\d+)\]\]/g, function (_, n) {
-          return label("[[\uE174" + number(blanks, n) + "]]");
+        text = text.replace(/\[\[([\uE174\uE175])(\d+)\]\]/g, function (_, kind, n) {
+          return label("[[" + kind + number(blanks, n) + "]]");
         });
         // Equal-delimited paragraph blanks share the normal blank number map,
         // but must retain both delimiters (malformed tokens are not rewritten).
@@ -2696,7 +2696,7 @@
   var PRINT_LH = { "1": 1.3, "2": 1.6, "3": 1.9, "4": 2.3, "5": 2.8 };
 
   // 本文以外と、ベースラインが上げ下げされた小さいインライン要素は数えない。
-  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .mark-number, .blank-answer, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
+  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .mark-number, .blank-commentary, .blank-answer, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
 
   // リード文（「以下の英文を読み、問いに答えよ。」等の指示文）は英文本体の行では
   // ないため、行番号の対象から外す。Markup.mergeLeadSections がセクション種別
