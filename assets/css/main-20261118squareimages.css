@@ -1304,11 +1304,11 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 .print-q-head { font-family: var(--sans); font-weight: 700; font-size: 16px; color: var(--emerald-dark); margin-bottom: 10px; }
 .print-field { margin-bottom: 14px; }
 /* 手書き1行8mm。横罫線は背景印刷の設定に依存しない実線にする。 */
+.print-writing-space, .print-answer-grid { --answer-space-outline: 1pt solid #000; }
 .print-writing-space {
   box-sizing: border-box;
   width: 100%;
   margin: 5mm 0;
-  --answer-space-outline: 1pt solid #000;
   border: var(--answer-space-outline);
   border-radius: 0;
   break-inside: avoid;
@@ -1381,6 +1381,12 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   page-break-inside: avoid;
 }
 .answer-grid-cell { display: flex; min-width: 0; border: .5pt solid #000; }
+/* Match ruled and manuscript outlines without changing the inner rules.
+   The bottom edge also follows the step above an incomplete final row. */
+.print-answer-grid[data-style="box"] .answer-grid-cell[data-grid-edge~="top"] { border-top: var(--answer-space-outline); }
+.print-answer-grid[data-style="box"] .answer-grid-cell[data-grid-edge~="bottom"] { border-bottom: var(--answer-space-outline); }
+.print-answer-grid[data-style="box"] .answer-grid-cell:first-child { border-left: var(--answer-space-outline); }
+.print-answer-grid[data-style="box"] .answer-grid-cell:last-child { border-right: var(--answer-space-outline); }
 .print-answer-grid[data-position="top"] .answer-grid-cell { flex-direction: column; }
 .answer-grid-label {
   display: grid;

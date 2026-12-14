@@ -10,7 +10,34 @@ const M = require('../assets/js/markup.js');
 const symbol = '[answer-grid type="symbol" labels="1-4" /]';
 const word = '[answer-grid type="word" labels="ア-オ" /]';
 const sentence = '[answer-grid type="sentence" labels="1-14" rows="2" style="line" /]';
-const sample = [symbol, word, sentence].join('\n');
+const reference = "[answer-lines::1]";
+const sample = [symbol, word, sentence, reference].join('\n');
+function readBorders(scope) {
+  // CSS border widths are snapped to device pixels. Zoom only after laying
+  // out the fixture to distinguish .5pt and 1pt on DPR=1.
+  const view = scope.ownerDocument.defaultView;
+  const grids = [...scope.querySelectorAll('.print-answer-grid')].filter(grid=>grid.querySelector('.answer-grid-cell'));
+  const ref = scope.querySelector('.print-writing-space');
+  for (const el of [...grids, ref]) el.style.zoom = '3';
+  const width = (el, side) => parseFloat(view.getComputedStyle(el)['border'+side+'Width']);
+  const symbolCells = grids.find(grid=>grid.dataset.type==='symbol').querySelectorAll('.answer-grid-cell');
+  const wordCells = grids.find(grid=>grid.dataset.type==='word').querySelectorAll('.answer-grid-cell');
+  const lineCell = grids.find(grid=>grid.dataset.style==='line').querySelector('.answer-grid-cell');
+  const label = symbolCells[0].querySelector('.answer-grid-label');
+  const data = {
+    sameOutline: [[symbolCells[0],'Top'], [symbolCells[0],'Left'], [symbolCells[3],'Right'],
+      [wordCells[2],'Bottom'], [wordCells[4],'Right'], [wordCells[4],'Bottom']]
+      .every(([el, side])=>width(el,side)===width(ref,side) && width(el,side)>0),
+    thinInside: width(wordCells[1],'Bottom')===width(label,'Bottom') &&
+      width(label,'Bottom')>0 && width(label,'Bottom')<width(ref,'Bottom') &&
+      width(symbolCells[1],'Left')===width(label,'Bottom'),
+    lineUnframed: width(lineCell,'Top')===0 && width(lineCell,'Left')===0 &&
+      width(lineCell.querySelector('.answer-grid-rule'),'Bottom')===width(label,'Bottom')
+  };
+  for (const el of [...grids, ref]) el.style.removeProperty('zoom');
+  return data;
+}
+const expectedBorders = {sameOutline:true, thinInside:true, lineUnframed:true};
 const print = text => M.render(text, {answerLines:'print'}).html;
 assert.equal(M.normalizeTags(sample), sample);
 assert(!M.render(sample).html.includes('answer-grid'));
@@ -60,6 +87,7 @@ assert(print('[answer-lines rows="3" /]\n[answer-box max="20" /]').includes('pri
       row.scrollWidth>row.clientWidth+1]));
     assert.deepEqual(sizes.slice(0,3),[[4,9,false],[3,11,false],[2,11,false]]);
     assert(sizes.slice(3).every(([n,h,overflow])=>n===1&&h===30&&!overflow));
+    assert.deepEqual(await page.locator('#print-area').evaluate(readBorders), expectedBorders);
     const pdf=await page.pdf({format:'A4',printBackground:true});
     assert.equal(pdf.subarray(0,4).toString(),'%PDF');
     await page.emulateMedia({media:'screen'});
@@ -72,6 +100,8 @@ assert(print('[answer-lines rows="3" /]\n[answer-box max="20" /]').includes('pri
     });
     assert(book.filter(p=>p.length).length>=2);
     assert.deepEqual(book.flat(),[...Array.from('1234アイウエオ',v=>[v,1]),...Array.from({length:14},(_,i)=>[String(i+1),2])]);
+    const frame=page.frames().find(f=>f.parentFrame()===page.mainFrame());
+    assert.deepEqual(await frame.locator('body').evaluate(readBorders),expectedBorders);
     console.log('Answer grid validation, print layout and booklet pagination passed.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1});
