@@ -106,6 +106,26 @@
       });
       var Paged = frame.contentWindow.PagedModule;
       Paged.registerHandlers(class BookletHeadings extends Paged.Handler {
+        // Paged.js 0.4 resolves an overflowing text node by substring. In
+        // sequences of circled choices, identical separators share a parent.
+        // Use the preceding inline's source reference to disambiguate them.
+        onBreakToken(token, range) {
+          if (!token || !token.node || !range || token.node.nodeType !== 3) return;
+          var part = range.startContainer, offset = range.startOffset;
+          if (part.nodeType === 1) { part = part.childNodes[offset]; offset = 0; }
+          if (!part || part.nodeType !== 3 || !part.data.trim()) return;
+          var prev = part.previousSibling, parent = token.node.parentElement;
+          if (!prev || !prev.dataset || !prev.dataset.ref || !parent ||
+              !parent.dataset.ref || part.parentElement.dataset.ref !== parent.dataset.ref) return;
+          var ref = prev.dataset.ref;
+          if (token.node.previousSibling && token.node.previousSibling.dataset &&
+              token.node.previousSibling.dataset.ref === ref) return;
+          var anchor = Array.from(parent.children).find(function (el) { return el.dataset.ref === ref; });
+          var original = anchor && anchor.nextSibling;
+          if (!original || original.nodeType !== 3 || !original.data.endsWith(part.data)) return;
+          token.node = original;
+          token.offset = original.data.length - part.data.length + offset;
+        }
         onOverflow(range, page) {
           if (!range) return;
           var heads = page.querySelectorAll(".print-section-head, .print-q-head, .print-field-label, [data-booklet-heading]");

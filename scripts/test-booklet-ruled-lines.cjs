@@ -63,6 +63,26 @@ module.exports = async function checkRuledLines(browser) {
       assert.deepEqual(check.pages, ['Before', 'LabelTitleFirst text'], label);
       assert.ok(check.original);
     }
+    // Repeated inline separators at a page break must resume after the
+    // correct preceding sibling, even when a paragraph spans several pages.
+    const repeated = await page.evaluate(async () => {
+      const area = document.getElementById('print-area');
+      let text = '';
+      for (let i = 1; i <= 14; ++i) {
+        text += '<div>';
+        for (let j = 1; j <= 10; ++j) text += '<span>[' + i + '.' + j + ']</span> → 追加の解説文と次の項目への参照です。';
+        text += '</div>';
+      }
+      area.innerHTML = '<div class="print-field"><div class="exam-doc"><div class="blk">' + text + '</div></div></div>';
+      const before = area.innerHTML, expected = area.textContent.replace(/\s/g, '');
+      const frame = await PrintBooklet.prepare(area, {pageNumbers:true});
+      const pages = Array.from(frame.contentDocument.querySelectorAll('.pagedjs_page_content'));
+      const actual = pages.map(p => p.textContent).join('').replace(/\s/g, '');
+      return { count:pages.length, original:before === area.innerHTML, matches:expected === actual };
+    });
+    assert.ok(repeated.count > 1);
+    assert.ok(repeated.original);
+    assert.ok(repeated.matches, 'repeated inline separators are not replayed');
     for (const rows of [4, 45]) {
       const data = await page.evaluate(async rows => {
         const area = document.getElementById('print-area');
