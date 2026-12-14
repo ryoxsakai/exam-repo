@@ -1978,13 +1978,13 @@
     });
     var finish = function () {
       if (hasBody && state.corpus) { ensureLongLevels(); }
-      renderExamBody(questions, qnum == null && questions.length > 1);
+      renderExamBody(questions, qnum == null && questions.length > 1, ex);
     };
     finish();
   }
 
   // 表示モーダルの本文 HTML を組み立てて反映（＋下部ショートカット）
-  function renderExamBody(questions, showQHead) {
+  function renderExamBody(questions, showQHead, ex) {
     var body = "";
     questions.forEach(function (q) {
       var fields = [];
