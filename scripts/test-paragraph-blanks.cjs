@@ -8,6 +8,27 @@ ctx.window=ctx; vm.createContext(ctx);
 for (const file of ['store','markup']) vm.runInContext(read('assets/js/'+file+'.js'),ctx);
 vm.runInContext(read('assets/js/viewer.js').replace('document.addEventListener("DOMContentLoaded", init);','window.blankTest={renumberPrintSections,buildPrintHtml,renderOptimizedAnswers};'),ctx);
 const M=ctx.Markup, api=ctx.blankTest;
+// Numeric references before bracketed word sets are not links.
+const sub = '[subscript](27)[/subscript]';
+for(const text of [sub+'[ one / two ]', 'Use '+sub+'[ one / two ].',
+                   '[no-indent /] '+sub+'[ [blank mode="parenthesis" label="X" /] ]']) {
+  for(const side of [{}, {paraNum:true}, {commentary:true}]) {
+    const html = M.render(text,side).html;
+    assert.match(html, /<sub>\(27\)<\/sub>/);
+    assert.doesNotMatch(html, /\[\/?subscript\]/);
+  }
+  const printed = api.renumberPrintSections([{type:'設問',text}])[0].text;
+  assert.match(M.render(printed).html, /<sub>\(27\)<\/sub>/);
+}
+const compound = M.render('H[subscript]2[/subscript](aq)').html;
+assert.match(compound, /H<sub>2<\/sub>/);
+assert.equal(compound.replace(/<[^>]+>/g, ''), 'H2(aq)');
+for(const literal of ['`'+sub+'`', '[subscript](https://example.test/(a))',
+                       '[link](foo(bar))','[subscript](27)', '[subscript](a)\n[/subscript]']) {
+  assert.doesNotMatch(M.render(literal).html, /<sub>/);
+}
+assert.match(M.render('[subscript](a & b)[/subscript]').html, /<sub>\(a &amp; b\)<\/sub>/);
+
 for(const [token,label] of [['[[=A=]]','A'],['[[=12=]]','12'],['[[= =]]',' '],['[[==]]',''],['[[=(e)=]]','(e)'],['[[=A&B=]]','A&amp;B']]) {
  const rendered=M.render(token,{paraNum:true}).html;
  assert.equal(rendered,'<span class="blk blank-line"><span class="blank-badge blank-badge-line">'+label+'</span></span>');
