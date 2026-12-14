@@ -53,7 +53,8 @@
   };
 
   /* ---------------- 初期化 ---------------- */
-  function init() {
+  async function init() {
+    if (window.Auth && Auth.prepare && !await Auth.prepare()) return false;
     el("site-title").textContent = Store.getSiteTitle();
     el("site-subtitle").textContent = Store.getSiteSubtitle();
     document.title = "設定 — " + Store.getSiteTitle();
@@ -88,6 +89,7 @@
 
     // Googleログイン（Firebase Auth）。タブ並び順をアカウントに紐づけて同期するために使う。
     wireAuth();
+    return true;
   }
 
   /* ---------------- Googleログイン（タブ並び順のアカウント同期用） ---------------- */
@@ -2483,8 +2485,8 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    init();
+  document.addEventListener("DOMContentLoaded", async function () {
+    if (await init() === false) return;
     wireSearchModalTabs();
     wireEditModal();
   });

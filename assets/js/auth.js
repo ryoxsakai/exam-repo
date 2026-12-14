@@ -1,10 +1,4 @@
-/* =====================================================================
-   auth.js — Firebase Authentication（Googleログイン）
-   Firebase は Auth のみ使用（Firestore 等のデータストアは使わない）。
-   ここで取得した ID トークンは Worker 側で Web Crypto により検証され、
-   お気に入り機能（/api/favorites）の認可に使われる。
-   Firebase の Web 設定値（apiKey 等）は公開情報であり秘匿不要。
-   ===================================================================== */
+/* Exam web OAuth session and the temporary Firebase migration bridge. */
 (function (global) {
   "use strict";
 
@@ -17,7 +11,37 @@
     appId: "1:1065503949697:web:f90cb340d4df3b4c5cde80"
   };
 
+  var google = false;
   var inited = false;
+  var pilotParameter = 'exam-google';
+  function onExamOrigin() { return location.origin === 'https://exam.lrnr.jp'; }
+  function activePilot() {
+    var explicit = new URL(location.href).searchParams.get(pilotParameter) === '1';
+    try { return explicit || sessionStorage.getItem(pilotParameter) === '1'; } catch (_) { return explicit; }
+  }
+  async function prepare() {
+    if (!onExamOrigin()) return true;
+    var pilot = activePilot();
+    var status;
+    try {
+      var r = await fetch('/api/auth/status', {cache:'no-store',signal:AbortSignal.timeout(4500)});
+      if (!r.ok) throw new Error();
+      status = await r.json();
+    } catch (_) {
+      if (pilot) location.replace('/access/?login=unavailable');
+      return !pilot;
+    }
+    if (status.mode !== 'required' && !pilot) return true;
+    if (!status.user) { location.replace('/access/'); return false; }
+    if (location.pathname.indexOf('/setting') === 0 && status.user.role === 'viewer') {
+      location.replace('/access/?login=readonly'); return false;
+    }
+    google = true;
+    inited = true;
+    currentUser = status.user;
+    try { sessionStorage.setItem(pilotParameter, '1'); } catch (_) {}
+    return true;
+  }
   var currentUser = null;
   var listeners = [];
 
@@ -40,12 +64,19 @@
   }
 
   function signIn() {
+    if (google) { location.assign("/api/auth/login"); return Promise.resolve(); }
     if (!available()) return Promise.reject(new Error("Firebase SDK の読み込みに失敗しました。"));
     var provider = new firebase.auth.GoogleAuthProvider();
     return firebase.auth().signInWithPopup(provider);
   }
 
-  function signOut() {
+  async function signOut() {
+    if (google) {
+      const result=await fetch('/api/auth/logout',{method:'POST'});
+      if(!result.ok) throw new Error('ログアウトを確認できませんでした。');
+      location.replace('/access/');
+      return;
+    }
     if (!available()) return Promise.resolve();
     return firebase.auth().signOut();
   }
@@ -55,10 +86,13 @@
   // Worker への API 呼び出しに使う ID トークン（自動更新。未ログイン時は null）
   function getIdToken(forceRefresh) {
     if (!currentUser) return Promise.resolve(null);
+    if (google) return Promise.resolve("exam-cookie-session");
     return currentUser.getIdToken(!!forceRefresh).catch(function () { return null; });
   }
 
   global.Auth = {
+    prepare: prepare,
+    usesWebSession: function () { return google; },
     init: init,
     onChange: onChange,
     signIn: signIn,

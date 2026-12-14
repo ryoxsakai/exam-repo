@@ -14,12 +14,21 @@
   async function call(path, options) {
     var url = base() + path;
     var settings = Object.assign({ headers: { "Content-Type": "application/json" } }, options || {});
+    if (window.Auth && Auth.usesWebSession && Auth.usesWebSession()) {
+      var headers = new Headers(settings.headers);
+      headers.delete("Authorization");
+      settings.headers = headers;
+    }
     var canRetry = (settings.method || "GET").toUpperCase() === "GET";
     for (var attempt = 0; ; attempt++) {
       var res;
       try { res = await fetch(url, settings); }
       catch (e) { throw new Error("通信に失敗しました（Worker URL や CORS 設定を確認してください）。"); }
       if (res.ok) return res.json();
+      if (res.status === 401 && window.Auth && Auth.usesWebSession && Auth.usesWebSession()) {
+        location.replace('/access/?login=expired');
+        throw new Error('もう一度ログインしてください。');
+      }
       var data = {};
       try { data = await res.json(); } catch (e) {}
       var message = data.message || data.error || ("APIエラー " + res.status);

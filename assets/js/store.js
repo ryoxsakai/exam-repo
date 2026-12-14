@@ -91,6 +91,7 @@
 
     /* Worker URL */
     getWorkerUrl: function () {
+      if (window.Auth && Auth.usesWebSession && Auth.usesWebSession()) return location.origin;
       var u = (readRaw(KEYS.workerUrl, "") || "").trim().replace(/\/$/, "");
       if (!u) u = "https://medical-exam-worker.ryoxsakai.workers.dev";
       if (!/^https?:\/\//.test(u)) u = "https://" + u;

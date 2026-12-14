@@ -163,7 +163,8 @@
   }
 
   /* ---------------- 初期化 ---------------- */
-  function init() {
+  async function init() {
+    if (window.Auth && Auth.prepare && !await Auth.prepare()) return;
     // サイトタイトル
     var title = Store.getSiteTitle();
     el("site-title").textContent = title;
