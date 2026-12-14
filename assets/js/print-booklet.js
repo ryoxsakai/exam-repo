@@ -92,11 +92,23 @@
       css += "\n.booklet-source .booklet-short-lines,.booklet-source .booklet-writing-item{break-inside:avoid;page-break-inside:avoid;}";
       // Keep a trailing run of empty headings with the following material.
       // Paged.js may ignore break-after:avoid across nested block boundaries.
+      // Identify label-only rows on the complete clone. A partially paginated
+      // sentence can otherwise look like an empty label at a page boundary.
+      var labelSelectors = [
+        ".exam-doc .body-title",
+        ".question-block-header:has(> .question-badge:only-child)",
+        ".exam-doc .blk:has(> .blank-badge:only-child)",
+        ".exam-commentary-entry:has(> .exam-commentary-body:empty)"
+      ].join(", ");
+      source.querySelectorAll(labelSelectors).forEach(function (row) {
+        if (row.matches(".blk:not(.body-title)") && row.firstElementChild.textContent.trim() !== row.textContent.trim()) return;
+        if (row.textContent.trim() && row.textContent.length <= 180) row.setAttribute("data-booklet-heading", "true");
+      });
       var Paged = frame.contentWindow.PagedModule;
       Paged.registerHandlers(class BookletHeadings extends Paged.Handler {
         onOverflow(range, page) {
           if (!range) return;
-          var heads = page.querySelectorAll(".print-section-head, .print-q-head, .print-field-label");
+          var heads = page.querySelectorAll(".print-section-head, .print-q-head, .print-field-label, [data-booklet-heading]");
           var keep = null;
           function hasContent(r) {
             return !!r.toString().trim() || !!r.cloneContents().querySelector(
