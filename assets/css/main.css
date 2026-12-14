@@ -1333,14 +1333,15 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
    line and its box stay together even in a multi-page booklet. */
 .print-writing-space[data-count-words] { border: 0; }
 .print-writing-space[data-count-words] .print-writing-line {
-  /* Preserve separate sides when the booklet flattens the stylesheet. */
-  border-left: var(--answer-space-outline);
-  border-top: var(--answer-space-outline);
-  border-right: var(--answer-space-outline);
+  border: var(--answer-space-outline);
 }
 .print-writing-end { break-inside: avoid; page-break-inside: avoid; }
-.print-writing-space[data-count-words] .print-writing-end .print-writing-line {
-  border-bottom: var(--answer-space-outline);
+/* Each row closes its own page fragment. On one sheet share the stroke
+   and retain an 8mm baseline distance in native print and booklets. */
+.print-writing-space[data-count-words] .print-writing-line:not(:first-child),
+.print-writing-end:not(:first-child) .print-writing-line:first-child {
+  height: calc(8mm + 1px);
+  margin-top: -1px;
 }
 .print-answer-word-count {
   box-sizing: border-box;

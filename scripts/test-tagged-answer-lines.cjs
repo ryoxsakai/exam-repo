@@ -121,7 +121,8 @@ if (process.env.RUN_BROWSER === '1') {
         const boxes = [...scope.querySelectorAll('.print-answer-word-count')];
         if (boxes.length !== 1) return false;
         const last = boxes[0].previousElementSibling;
-        if (!last || !last.classList.contains('print-writing-line')) return false;
+        if (!last || !last.classList.contains('print-writing-line') ||
+            last.parentElement.querySelectorAll('.print-writing-line').length !== 3) return false;
         const box = boxes[0].getBoundingClientRect(), line = last.getBoundingClientRect();
         return Math.abs(line.right-box.right)<1 && box.top>line.bottom && box.width>=70 && box.height>=28 &&
           parseFloat(doc.defaultView.getComputedStyle(boxes[0]).borderLeftWidth)>0;
@@ -207,7 +208,7 @@ if (process.env.RUN_BROWSER === '1') {
         await done;
         const rows = [...frame.contentDocument.querySelectorAll('[data-count-words] .print-writing-line')];
         const width = (el,side) => parseFloat(frame.contentWindow.getComputedStyle(el)['border'+side+'Width']);
-        const result = {n:rows.length, borders: rows.every(row => ['Top','Left','Right'].every(side=>width(row,side)>0)),
+        const result = {n:rows.length, borders: rows.every(row => ['Top','Left','Right','Bottom'].every(side=>width(row,side)>0)),
           bottom: width(rows.at(-1),'Bottom'), total: width(frame.contentDocument.querySelector('.print-answer-word-count'),'Bottom')};
         frame.remove();
         return result;

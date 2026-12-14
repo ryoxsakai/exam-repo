@@ -72,8 +72,8 @@
       // Only keep short ruled fields intact in the booklet clone. Long fields
       // and character grids must retain their normal pagination.
       Array.from(source.querySelectorAll(".print-writing-space-tagged")).forEach(function (field) {
-        if (field.children.length <= 8 && field.firstElementChild &&
-            field.firstElementChild.classList.contains("print-writing-line")) {
+        var ruled = field.querySelectorAll(".print-writing-line").length;
+        if (ruled && ruled <= 8) {
           field.classList.add("booklet-short-lines");
         }
       });
@@ -82,7 +82,8 @@
       Array.from(source.querySelectorAll(".print-writing-space-tagged")).forEach(function (field) {
         var heading = field.previousElementSibling;
         if (!heading || !heading.classList.contains("question-block-header") ||
-            field.children.length > 8 || heading.textContent.length > 240) return;
+            (field.querySelectorAll(".print-writing-line").length || field.children.length) > 8 ||
+            heading.textContent.length > 240) return;
         var item = doc.createElement("div");
         item.className = "booklet-writing-item";
         heading.before(item);

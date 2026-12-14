@@ -1136,13 +1136,14 @@
     if (!Number.isInteger(rows) || rows < 1 || rows > 100) return "";
     var counted = tagged && countWords === true;
     var line = '<div class="print-writing-line"></div>';
-    // Keep the last ruled line and the small total box on the same sheet.
-    var end = counted ? '<div class="print-writing-end">' + line +
+    // Avoid leaving an isolated line with the total box on a new sheet.
+    var tail = counted ? Math.min(rows, 3) : 0;
+    var end = counted ? '<div class="print-writing-end">' + line.repeat(tail) +
       '<div class="print-answer-word-count"></div></div>' : "";
     return '<div class="print-writing-space' + (tagged ? ' print-writing-space-tagged' : '') +
       '"' + (counted ? ' data-count-words' : '') +
       ' role="img" aria-label="' + (tagged ? '' : '英作文の') + '解答欄（' + rows + '行）' +
-      (counted ? '・総語数欄' : '') + '">' + line.repeat(rows - (counted ? 1 : 0)) + end + '</div>';
+      (counted ? '・総語数欄' : '') + '">' + line.repeat(rows - tail) + end + '</div>';
   }
 
   function answerBoxHtml(minimum, maximum, mode) {
