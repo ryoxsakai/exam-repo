@@ -4,7 +4,7 @@ main = "worker/index.ts"
 compatibility_date = "2024-01-01"
 compatibility_flags = ["nodejs_compat"]
 account_id = "a65361433fe11677025317c13697b432"
-# Bind only the API; GitHub Pages continues to serve the site itself.
+# The Cloudflare dashboard owns the exam.lrnr.jp/api/* route.\n# CI deploys the Worker without zone-wide routing permissions.
 workers_dev = true
 keep_vars = true
 routes = [{ pattern = "exam.lrnr.jp/api/*", zone_name = "lrnr.jp" }]
