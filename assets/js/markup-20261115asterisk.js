@@ -45,7 +45,7 @@
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
-    blank: "size mode label", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator", pronunciation: "", syllable: "label",
@@ -115,7 +115,11 @@
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
       case "source": return pair("!!!!");
       case "insert-slot":
-        return /^[A-Za-z0-9]$/.test(a.label || "") ? (plain ? " " : '[insert-slot label="' + a.label + '"/]') : null;
+        if (!/^[A-Za-z0-9]$/.test(a.label || "")) return null;
+        if ("mode" in a && a.mode !== "parenthesis") return null;
+        if ("circled" in a && (!a.mode || a.circled !== "true" || !/^[1-9]$/.test(a.label))) return null;
+        return plain ? " " : '[insert-slot label="' + a.label + '"' +
+          (a.mode ? ' mode="parenthesis"' : '') + (a.circled ? ' circled="true"' : '') + '/]';
       case "underlined":
         if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
         if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
@@ -658,6 +662,12 @@
         out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
           m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
           '<sub class="underline-marker">' + markerLabelHtml(m[2]) + '</sub>';
+        rem = rem.slice(m[0].length); continue;
+      }
+      // Keep position labels independent of blank renumbering, but use the
+      // same unsplittable parenthesis layout for passages and references.
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9])" mode="parenthesis"( circled="true")?\/\]/))) {
+        out += blankHtml("\uE172" + (m[2] ? "((" + m[1] + "))" : m[1]), " insert-slot-parenthesis");
         rem = rem.slice(m[0].length); continue;
       }
       if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9])"\/\]/))) {

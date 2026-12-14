@@ -8,6 +8,37 @@ ctx.window=ctx; vm.createContext(ctx);
 for (const file of ['store','markup']) vm.runInContext(read('assets/js/'+file+'.js'),ctx);
 vm.runInContext(read('assets/js/viewer.js').replace('document.addEventListener("DOMContentLoaded", init);','window.blankTest={renumberPrintSections,buildPrintHtml,renderOptimizedAnswers};'),ctx);
 const M=ctx.Markup, api=ctx.blankTest;
+// Insertion positions are fixed even next to renumbered automatic blanks.
+{
+  const slot = '[insert-slot mode="parenthesis" label="4" /]';
+  const circled = '[insert-slot circled="true" label="3" mode="parenthesis" /]';
+  const legacy = '[insert-slot label=“a”/]';
+  const text = 'Insert ' + slot + ' or ' + circled + ' here. ' + legacy;
+  const warnings = [];
+  assert.equal(M.normalizeTags(text, warnings, true).trim(), 'Insert   or   here.');
+  assert.equal(warnings.length, 0);
+  const check = html => {
+    assert.equal((html.match(/insert-slot-parenthesis/g)||[]).length, 2);
+    assert.match(html, /<span class="insert-slot">a<\/span>/);
+    assert.match(html.replace(/<[^>]+>/g,''), /Insert\s*\(４\)\s*or\s*\(③\)\s*here\./);
+    assert.doesNotMatch(html, /\[insert-slot/);
+  };
+  check(M.render(text).html);
+  const q = {question_number:1, category:'長文', problem_text:'{{本文}}\n[[36]] ' + text + '\n{{設問}}\n[choice label="1" /] ' + slot};
+  for (const renumber of [false, true]) {
+    const sections = api.renumberPrintSections([{type:'本文',text:'[[36]] ' + text}]);
+    check(M.render(sections[0].text).html);
+    const html = api.buildPrintHtml({university_name:'テスト',year:2025,questions:[q]}, {renumber,optimizeChoices:true});
+    assert.equal((html.match(/insert-slot-parenthesis/g)||[]).length, 3);
+    assert.match(html, /③/);
+  }
+  for (const attrs of ['label="12"', 'mode="other" label="4"', 'label="1" circled="true"',
+                       'mode="parenthesis" label="a" circled="true"', 'mode="parenthesis" label="2" circled="no"']) {
+    const errors = [];
+    M.normalizeTags('[insert-slot '+attrs+' /]', errors);
+    assert.ok(errors.length > 0, attrs);
+  }
+}
 // Numeric references before bracketed word sets are not links.
 const sub = '[subscript](27)[/subscript]';
 for(const text of [sub+'[ one / two ]', 'Use '+sub+'[ one / two ].',
