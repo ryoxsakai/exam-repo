@@ -157,7 +157,12 @@
       '" data-position="' + grid.position + '" data-style="' + grid.style + '" style="--grid-columns:' + grid.columns + '">';
     grid.labels.forEach(function (label, i) {
       if (i % grid.columns === 0) h += '<div class="answer-grid-row">';
-      h += '<div class="answer-grid-cell">';
+      var edges = [];
+      if (grid.style === "box") {
+        if (i < grid.columns) edges.push("top");
+        if (i + grid.columns >= grid.labels.length) edges.push("bottom");
+      }
+      h += '<div class="answer-grid-cell"' + (edges.length ? ' data-grid-edge="' + edges.join(" ") + '"' : '') + '>';
       if (label) h += '<span class="answer-grid-label">' + esc(label) + '</span>';
       h += '<div class="answer-grid-space">' + '<div class="answer-grid-rule"></div>'.repeat(grid.rows) + '</div></div>';
       if ((i + 1) % grid.columns === 0 || i + 1 === grid.labels.length) h += '</div>';
