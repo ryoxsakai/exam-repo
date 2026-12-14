@@ -8,9 +8,38 @@ ctx.window = ctx;
 vm.createContext(ctx);
 for (const name of ['store','markup','viewer']) {
   vm.runInContext(read('assets/js/'+name+'.js').replace('document.addEventListener("DOMContentLoaded", init);',
-    'window.qa={renderOptimizedAnswers,renumberPrintSections};'),ctx);
+    'window.qa={buildPrintHtml,renderOptimizedAnswers,renumberPrintSections};'),ctx);
 }
 const M = ctx.Markup;
+for (const mode of ['boxed','parenthesis','parentheses','bracket','underline','answer']) {
+  const paired = M.render('[blank mode="'+mode+'"]A[/blank]').html;
+  assert.equal(M.render('[blank label=“A” mode=“'+mode+'”/]').html,paired);
+  assert.equal(M.render('[blank mode="'+mode+'" label="A" /]').html,paired);
+}
+const newAnswers = '[blank mode="answer" label="A" /] [circled label="1" /]\n[blank label=“ア” mode=“answer”/] however';
+const answerHtml = ctx.qa.renderOptimizedAnswers(newAnswers,{});
+for (const rendered of [answerHtml, M.render(newAnswers).html, ctx.qa.renderOptimizedAnswers('{{問1}} '+newAnswers,{})]) {
+  assert.equal((rendered.match(/blank-answer-separator">―/g)||[]).length,2);
+  assert.match(rendered,/A<\/span>.*①.*ア<\/span>.*however/s);
+  assert.doesNotMatch(rendered,/[\uE170-\uE174]|\[blank/);
+}
+assert.equal((answerHtml.match(/class="print-answer-item"/g)||[]).length,2);
+assert.equal(M.strip(newAnswers).trim(),'however');
+for (const invalid of ['[blank mode="answer" /]', '[blank label="A"]B[/blank]', '[blank label="A" label="B" /]', '[blank label="<a>" /]']) {
+  assert.doesNotMatch(M.render(invalid).html,/blank-answer|blank-badge/);
+}
+const linked = ctx.qa.renumberPrintSections([
+  {type:'設問',text:'{{問7}} [blank label="35" /] [blank mode="bracket" label="7" /]'},
+  {type:'解答',text:'[blank mode="answer" label="35" /] word\n[blank mode="answer" label="7" /] text'}
+]);
+assert.match(M.render(linked[1].text).html,/blank-answer-label">１<.*blank-answer-label">７</s);
+const exam = {questions:[{question_number:1,problem_text:'{{本文}}\n[blank label="A" /]',answer_text:newAnswers}]};
+for (const optimizeAnswers of [true,false]) {
+  const output = ctx.qa.buildPrintHtml(exam,{side:'answer', optimizeAnswers});
+  assert.equal((output.match(/blank-answer-separator/g)||[]).length,2);
+  assert.equal(output.includes('print-answer-group'),optimizeAnswers);
+  assert.doesNotMatch(ctx.qa.buildPrintHtml(exam,{side:'question',optimizeAnswers}),/blank-answer|however/);
+}
 const pair = '[mark label="21" /] [blank mode=“bracket”]1[/blank]';
 const more = '[mark label=“9”/] [blank mode="parenthesis"]１０[/blank]';
 const src = pair+'\n'+more+'\n[blank]1[/blank] [[12]] [blank mode="boxed"]２[/blank]';
@@ -43,7 +72,7 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+'</div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+'</div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
@@ -68,6 +97,16 @@ if(process.argv.includes('--browser')) (async()=>{
           padding: [mark.paddingLeft,mark.paddingRight].map(v=>parseFloat(v)/parseFloat(mark.fontSize))
         };
       });
+      const labels = await page.locator('.blank-answer-label').evaluateAll(nodes=>nodes.map(node=>{
+        const style = getComputedStyle(node);
+        return [style.fontFamily, style.fontWeight, parseFloat(style.fontSize)/parseFloat(getComputedStyle(node.parentNode).fontSize)];
+      }));
+      assert.equal(labels.length,2);
+      for (const [family,weight,ratio] of labels) {
+        assert.equal(family,metrics.family);
+        assert.equal(weight,'700');
+        assert.ok(Math.abs(ratio-.9)<.001);
+      }
       assert.match(metrics.family,/Kosugi/);
       assert.equal(metrics.stroke,0);
       assert.ok(Math.abs(metrics.frame-1.2)<.01);

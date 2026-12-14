@@ -820,12 +820,19 @@ body.sortlist-dragging-touch .sort-item * {
   font-variant-numeric: tabular-nums; text-indent: 0; white-space: nowrap;
   color: inherit; background: transparent; border-radius: 0; padding: 0;
 }
-.question-badge, .mark-number, .blank-edge, :is(.blank-bracket,.blank-parenthesis) > .blank-value {
+.question-badge, .mark-number, .blank-answer-label, .blank-edge, :is(.blank-bracket,.blank-parenthesis) > .blank-value {
   font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
   font-weight: 700; font-synthesis: weight; font-variant-numeric: tabular-nums; font-variant-east-asian: normal;
   font-feature-settings: "palt" 0, "pkna" 0;
   letter-spacing: 0;
 }
+.blank-answer {
+  display: inline-flex; flex: none; align-items: baseline; white-space: nowrap;
+  text-indent: 0; vertical-align: baseline;
+}
+.blank-answer-label { min-width: 2em; text-align: center; font-size: .9em; }
+.blank-answer-separator { margin-inline: .35em; font-weight: 400; }
+.print-answer-group > .print-answer-item:has(> .blank-answer) { gap: 0; }
 .mark-number {
   flex: none; width: calc(2.8em + 1.8pt); min-height: 1.38em; padding-inline: .9em;
   font-size: .9em; position: relative;

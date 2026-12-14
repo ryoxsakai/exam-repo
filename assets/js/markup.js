@@ -45,7 +45,7 @@
   var tagRules = {
     underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
-    blank: "size mode", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode label", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator", pronunciation: "", syllable: "label"
@@ -135,12 +135,17 @@
         if (!/^[0-9０-９]{1,3}$/.test(a.label || "")) return null;
         return plain ? " " : "[[\uE170" + a.label + "]]";
       case "blank":
+        if ("label" in a) {
+          if (!single || !/^[\p{L}\p{N}()（）.．\-－]{1,24}$/u.test(a.label) || /^[=-]|-$/.test(a.label)) return null;
+          body = a.label;
+        }
         var mode = a.mode === "parentheses" ? "parenthesis" : a.mode || "boxed";
-        if (!/^(boxed|bracket|parenthesis|underline)$/.test(mode)) return null;
+        if (!/^(boxed|bracket|parenthesis|underline|answer)$/.test(mode)) return null;
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
+        if (mode === "answer" && (!body.trim() || (a.size && a.size !== "normal"))) return null;
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
         // Internal prefixes keep the existing wide/full and literal handling intact.
-        var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173" }[mode];
+        var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173", answer: "\uE174" }[mode];
         return "[[" + edge + prefix + (body || (edge ? " " : "　")) + edge + "]]";
       case "note":
         if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
@@ -412,6 +417,10 @@
     if (/^\uE170[0-9０-９]{1,3}$/.test(label)) {
       return '<span class="mark-number">' + blankLabelHtml(label.slice(1)) + '</span>';
     }
+    if (label[0] === "\uE174") {
+      return '<span class="blank-answer"><span class="blank-answer-label">' +
+        blankLabelHtml(label.slice(1)) + '</span><span class="blank-answer-separator">―</span></span>';
+    }
     var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
     if (!mode) return '<span class="' + cls + '">' + blankLabelHtml(label) + '</span>';
@@ -617,6 +626,11 @@
       // 左右の間隔はどちらもスペース文字で確保（行頭・行末ではブラウザが
       // スペースを消すため CSS マージンより自然に揃う）
       if ((m = rem.match(/^\[\[([^\]]*)\]\]/))) {
+        if (m[1][0] === "\uE174") {
+          out += blankHtml(m[1]) + "&#8288;";
+          rem = rem.slice(m[0].length).replace(/^[ \t　]+/, "");
+          continue;
+        }
         // A sentence-insertion blank gets the same two-space gap on both sides.
         var beforeBlank = out.replace(/<[^>]*>/g, "").replace(/(?:&nbsp;|[ \t\u3000])+$/, "");
         var sentenceEnd = beforeBlank.match(/([A-Za-z]*)([.?!])([”’"')\]）】」』]*)$/);
