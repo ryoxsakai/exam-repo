@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+require('./test-viewer-exam-headings.cjs');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const browser = { document: { addEventListener(){} }, Difficulty: { BAND_LABEL: {} }, UI: { el: () => null, escapeHtml: String }, localStorage: {getItem(){return null;},setItem(){}} };

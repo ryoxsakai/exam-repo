@@ -1,0 +1,30 @@
+// Exercise the real modal rendering path for a whole exam and a single question.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname,'..');
+const nodes = { 'exam-modal-title': {}, 'exam-modal-body': { addEventListener(){}, querySelectorAll(){return [];} } };
+const env = { document:{addEventListener(){}, createElement(){return {style:{},remove(){}};}, body:{appendChild(){}}}, Difficulty:{BAND_LABEL:{}},
+  UI:{el:id=>nodes[id], $all:()=>[], escapeHtml:String}, localStorage:{getItem(){return null;},setItem(){}} };
+env.window = env;
+vm.createContext(env);
+const read = f => fs.readFileSync(path.join(root,'assets/js',f+'.js'),'utf8');
+for (const f of ['store','markup']) vm.runInContext(read(f),env);
+vm.runInContext(read('viewer').replace('document.addEventListener("DOMContentLoaded", init);', 'window.showExam = renderExamData;'),env);
+function headings(name,year,schedule,numbers,labels=[],single=null) {
+  const exam={id:1,year,university_name:name,schedule,questions:numbers.map((n,i)=>({question_number:n,label:labels[i]||'',problem_text:'{{問題}}\nQuestion '+n}))};
+  env.showExam({exam},single);
+  const html=nodes['exam-modal-body'].innerHTML;
+  const heads=Array.from(html.matchAll(/<div class="modal-qhead">([^<]+)<\/div>/g),m=>m[1]);
+  assert.equal((html.match(/<div class="exam-section">/g)||[]).length,single==null?numbers.length:1);
+  return heads;
+}
+assert.deepEqual(headings('例',2024,'前期',[1,2]),['大問1','大問2']);
+assert.deepEqual(headings('獨協医科',2025,'前期',[1,2,3,4,5,6]),['大問1A','大問1B','大問2A','大問2B','大問3','大問4']);
+assert.deepEqual(headings('獨協医科',2026,'後期',[2,3,4]),['大問2A','大問3','大問4']);
+assert.deepEqual(headings('獨協医科',2025,'前期',[1,2],['原本記号']),['大問原本記号','大問1B']);
+assert.deepEqual(headings('例',2024,'前期',[1,2]),['大問1','大問2']);
+assert.deepEqual(headings('獨協医科',2024,'1日目',[1,2],[],2),[]);
+assert.match(nodes['exam-modal-title'].textContent,/大問1B$/);
+console.log('PASS: whole-exam modal headings, fallback labels, explicit labels and single question');
