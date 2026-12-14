@@ -2021,11 +2021,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      const auth = await webAuthRoute(request, env, async (token) => {
-        const proof = await legacyProof(token);
-        if (proof) await ensureMigrations(env);
-        return proof;
-      });
+      const auth = await webAuthRoute(request, env, legacyProof);
       if (auth) return auth;
       if (!webRouteRequiresGuard(request, env)) return legacyExamRequest(request, env, null);
       const user = await webIdentity(request, env);

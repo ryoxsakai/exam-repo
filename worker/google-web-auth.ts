@@ -171,16 +171,19 @@ export async function webAuthRoute(req:Request,env:GoogleWebEnv,legacy:(t:string
     if(user.uid!=='google:'+user.sub)return json({error:'既に移行済みです。'},409);
     // Preserve legacy ownership keys instead of copying or deleting data.
     // Do not abandon any newly created favorites/print data while linking.
-    const occupied=await env.DB.prepare(`SELECT 1 AS present FROM (
-      SELECT uid FROM favorites WHERE uid=? UNION ALL
-      SELECT uid FROM favorite_folders WHERE uid=? UNION ALL
-      SELECT uid FROM favorite_copies WHERE uid=? UNION ALL
-      SELECT uid FROM user_settings WHERE uid=? UNION ALL
-      SELECT uid FROM print_sets WHERE uid=? UNION ALL
-      SELECT uid FROM favorite_print_profiles WHERE uid=? LIMIT 1)`).bind(...Array(6).fill(user.uid)).first();
-    if(occupied)return json({error:'移行前の新規データがあるため、結合は行っていません。'},409);
-    const change=await env.DB.prepare('UPDATE OR IGNORE exam_web_identities SET uid=? WHERE sub=? AND uid=?').bind(proof.uid,user.sub,user.uid).run();
-    if(!change.meta.changes)return json({error:'移行先を確認できませんでした。'},409);
+    const personalTables = ['favorites','favorite_folders','favorite_copies','user_settings','print_sets',
+      'print_set_placements','print_set_order','favorite_print_profiles'];
+    const {results} = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all<{name:string}>();
+    const populatedTables = personalTables.filter(table => results.some(row => row.name === table));
+    const emptyConditions = populatedTables.map(table => ' AND NOT EXISTS (SELECT 1 FROM '+table+' WHERE uid=?)').join('');
+    const change=await env.DB.prepare('UPDATE OR IGNORE exam_web_identities SET uid=? WHERE sub=? AND uid=?'+emptyConditions)
+      .bind(proof.uid,user.sub,user.uid,...populatedTables.map(()=>user.uid)).run();
+    if(!change.meta.changes){
+      for(const table of populatedTables) if(await env.DB.prepare('SELECT 1 FROM '+table+' WHERE uid=? LIMIT 1').bind(user.uid).first()){
+        return json({error:'移行前の新規データがあるため、結合は行っていません。'},409);
+      }
+      return json({error:'移行先を確認できませんでした。'},409);
+    }
     return json({ok:true,uid:proof.uid});
   }
   if(path!=='/api/auth/members')return json({error:'Not found'},404);
