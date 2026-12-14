@@ -37,6 +37,24 @@ const root=path.resolve(__dirname,'..');
  for(const [a,b] of [[0,3],[1,4],[2,5],[0,6]])assert.ok(Math.abs(result.x[a]-result.x[b])<1);
  for(const key of ['idempotent','answerUntouched','noSpacers','sourceUnchanged'])assert.equal(result[key],true,key);
  assert.equal(result.number,20);
+ // Reuse the same optimizer with the currently published markup file.
+ await page.addScriptTag({content:fs.readFileSync(root+'/assets/js/markup-20261115asterisk.js','utf8')});
+ const framed=await page.evaluate(()=>{
+  const p=document.getElementById('print-preview');
+  const original=p.innerHTML,width=p.style.width;
+  const text='[no-indent /]Options\n[boxed]\n'+Array.from({length:12},(_,i) => '[choice label="'+(i+1)+'" /] item').join('\n')+'\n[/boxed]';
+  const body=Markup.render(text).html;
+  p.innerHTML='<div class="print-part-q"><div class="exam-doc">'+body+'</div></div><div class="print-part-a"><div class="exam-doc">'+body+'</div></div>';
+  const before=p.textContent;
+  testChoices.optimizePrintChoices(p,true);
+  testChoices.optimizePrintChoices(p,true);
+  const groups=p.querySelectorAll('.exam-boxed-choices > .print-choice-group');
+  const cols=Number(groups[0].dataset.columns);
+  p.style.width='220px';testChoices.optimizePrintChoices(p,false);
+  const summary=[groups.length,groups[0].children.length,cols>1,Number(groups[0].dataset.columns)<cols,p.textContent===before,p.querySelectorAll('.print-part-a .print-choice-group').length];
+  p.innerHTML=original;p.style.width=width;return summary;
+ });
+ assert.deepEqual(framed,[1,12,true,true,true,0]);
  await page.emulateMedia({media:'print'});
  await page.pdf({path:process.env.PRINT_CHOICES_PDF || '/tmp/print-choices-preview.pdf',format:'A4'});
  console.log('PASS: 4 across, 7 in aligned 3 columns, 5 in two rows, long choices vertical, gaps removed, answers/source preserved, idempotence, print widths');

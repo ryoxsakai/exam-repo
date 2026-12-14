@@ -1738,6 +1738,7 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 /* exam-shared:markers:end */
 
 /* Boxed sentence-insertion text: keep each source unit intact on paper. */
+.exam-boxed-choice-set { break-inside: avoid; page-break-inside: avoid; }
 .exam-boxed-passage {
   box-sizing: border-box;
   border: 1px solid currentColor;
