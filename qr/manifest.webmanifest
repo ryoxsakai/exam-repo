@@ -8,5 +8,18 @@
   "display": "standalone",
   "background_color": "#f5f7fa",
   "theme_color": "#f5f7fa",
-  "icons": [{"src": "/DB1.png", "sizes": "600x600", "type": "image/png", "purpose": "any"}]
+  "icons": [
+    {
+      "src": "/qr/icon-periwinkle-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/qr/icon-periwinkle-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
