@@ -787,7 +787,7 @@ body.sortlist-dragging-touch .sort-item * {
 /* Commentary number gutter. Keep each body in ordinary block flow so it
    remains splittable across print pages rather than becoming a grid row. */
 .exam-commentary-entry {
-  --commentary-gutter: 4.35em;
+  --commentary-gutter: 3.35em;
   position: relative;
   margin-block: .55em;
   margin-inline-start: 0;
@@ -798,7 +798,10 @@ body.sortlist-dragging-touch .sort-item * {
 .exam-commentary-label { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
 .exam-commentary-body { margin-inline-start: var(--commentary-gutter); min-height: 1lh; min-width: 0; }
 .exam-commentary-body > .blk.indent { text-indent: 0; }
-.exam-commentary-entry.exam-commentary-pair { --commentary-gutter: 6.6em; }
+.exam-commentary-entry.exam-commentary-wide { --commentary-gutter: 4.45em; }
+.exam-commentary-entry.exam-commentary-wider { --commentary-gutter: 5.6em; }
+.exam-commentary-entry.exam-commentary-widest { --commentary-gutter: 7.3em; }
+.exam-commentary-entry.exam-commentary-pair { --commentary-gutter: 6.2em; }
 .exam-commentary-pair > .exam-commentary-label {
   display: inline-flex; width: 5.8em; align-items: baseline; justify-content: space-between;
   white-space: nowrap; text-indent: 0;
