@@ -17,3 +17,9 @@ The existing ChatGPT/MCP OAuth application is not the Exam browser login. It is 
 
 ## Verification
 `npm ci --prefix panel`, `npm run build --prefix panel`, `node scripts/test-google-web-auth.cjs`. The test uses local SQLite, generated signing keys, intercepted Google endpoints, and no real credentials. It does not substitute for the production sign-in and Mac compatibility checks above.
+
+
+## Authenticated readers
+
+- Mac app 0.9 uses a read-only device grant issued by the Exam owner. The access page issues a ten-minute, one-use pairing code; the app exchanges it into a 180-day scoped credential, stored in the Mac Keychain. Management can revoke a device without signing out website sessions. Code and bearer material are stored only as digests in D1, never in UI list responses. A device can GET the catalog, a specific exam, exact print duration and its image route only. It cannot edit or read account settings, favorites, corpus, or admin controls.
+- Authorized MCP `get_exam` now returns additive `print.duration` and `print.assets` alongside existing `exam` data. The latter maps original image paths to same-origin HMAC grants for only that image, expiring after 15 minutes. They are not reusable at other endpoints; do not store them in source or show them in notifications. Consume immediately for booklet preparation, use no legacy public fallback in a protected run, and keep PDF/SVG history free of grant URLs. This does not change connector scopes.

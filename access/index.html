@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="access.css?v=1">
+<link rel="stylesheet" href="access.css?v=print-readers-1">
 <title>Exam | Googleログイン</title>
-<script defer src="access.js?v=2"></script>
+<script defer src="access.js?v=print-readers-1"></script>
 </head>
 <body>
 <main>
@@ -30,6 +30,16 @@
 <button class="primary" type="submit">許可を保存</button>
 </form>
 <ul id="members" aria-label="許可済みアカウント"></ul>
+<details id="print-client">
+<summary>Macの「過去問印刷」を接続</summary>
+<p>このMacのアプリに、試験を読み取る権限だけを渡します。コードは10分間・1回限り有効です。</p>
+<button id="issue-print-code" type="button">接続コードを発行</button>
+<div id="print-code-display" hidden>
+<label>接続コード<input id="print-code" type="text" readonly autocomplete="off" spellcheck="false"></label>
+<button id="copy-print-code" type="button">コピー</button>
+</div>
+<ul id="print-devices" aria-label="接続済みの印刷アプリ"></ul>
+</details>
 </section>
 <a class="old" id="old" href="/">従来版に戻る</a>
 </main>

@@ -15,3 +15,9 @@ ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;align
 .old{display:block;margin-top:24px}
 [hidden]{display:none!important}
 @media(max-width:520px){#member-form{grid-template-columns:1fr}li{align-items:flex-start}}
+
+details { margin-top:24px; padding-top:14px; border-top:1px solid light-dark(#dee5f3,#344258); }
+summary { cursor:pointer; font-weight:650; }
+#print-code-display { margin-top:12px; }
+#print-code { font-family:ui-monospace,monospace; }
+#print-code-display button { margin-top:6px; }

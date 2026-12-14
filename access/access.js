@@ -65,6 +65,38 @@
     }catch(error){status.textContent=error.message;}
     finally{b.disabled=false;}
   });
+  let clearPrintCode;
+  async function devices(){
+    const {devices}=await call('print-device');
+    e('print-devices').replaceChildren(...devices.map(d=>{
+      const li=document.createElement('li'), text=document.createElement('span'), revoke=document.createElement('button');
+      text.textContent='過去問印刷 • '+new Date(d.created*1000).toLocaleDateString('ja-JP')+'に接続';
+      revoke.type='button';revoke.textContent='接続を解除';
+      revoke.addEventListener('click',async()=>{
+        revoke.disabled=true;
+        try{await call('print-device/revoke',{id:d.id});await devices();status.textContent='Macの接続を解除しました。';}
+        catch(error){status.textContent=error.message;revoke.disabled=false;}
+      });
+      li.append(text,revoke);return li;
+    }));
+  }
+  e('print-client').addEventListener('toggle',()=>{
+    if(e('print-client').open)devices().catch(error=>{status.textContent=error.message;});
+  });
+  e('issue-print-code').addEventListener('click',async()=>{
+    const b=e('issue-print-code');b.disabled=true;
+    try{
+      const {code}=await call('print-device/pair',{});
+      e('print-code').value=code;e('print-code-display').hidden=false;
+      clearTimeout(clearPrintCode);
+      clearPrintCode=setTimeout(()=>{e('print-code').value='';e('print-code-display').hidden=true;},600000);
+      status.textContent='このコードをMacの「過去問印刷」の接続画面に入力してください。';
+    } catch(error){status.textContent=error.message;} finally {b.disabled=false;}
+  });
+  e('copy-print-code').addEventListener('click',async()=>{
+    try {await navigator.clipboard.writeText(e('print-code').value);status.textContent='接続コードをコピーしました。';}
+    catch {e('print-code').select();status.textContent='接続コードを選択しました。';}
+  });
   e('old').addEventListener('click',()=>{try{sessionStorage.removeItem('exam-google');}catch(_){}});
   call('status').then(async info=>{
     e('old').hidden=info.mode==='required';

@@ -1,3 +1,4 @@
+import { isPrintDevice, printAssetRoute, printDeviceRoute } from "./print-reader";
 import { privateWebResponse, webAuthRoute, webIdentity, webPolicy, webRouteRequiresGuard, type GoogleWebEnv, type WebUser } from "./google-web-auth";
 import { handlePrintProfile } from "./print-profiles";
 import { planUniversitySchedulePrintDurationMerge, planUniversityPrintLabelMerge, handlePrintDuration, handleUniversityPrintDuration, ensurePrintDurationSchema, planUniversityPrintDurationMerge, planExamPrintDurationMerge, planExamPrintDurationMove } from "./print-duration";
@@ -2021,8 +2022,16 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      const printAsset = await printAssetRoute(request, env);
+      if (printAsset) return printAsset;
+      const device = await printDeviceRoute(request, env, () => webIdentity(request, env));
+      if (device) return device;
       const auth = await webAuthRoute(request, env, legacyProof);
       if (auth) return auth;
+      if (/^Bearer\s+ExamPrint\./i.test(request.headers.get("Authorization") || "")) {
+        if (await isPrintDevice(request, env)) return privateWebResponse(await legacyExamRequest(request, env, null));
+        return privateWebResponse(json({error:"過去問印刷の接続を確認できません。"},401));
+      }
       if (!webRouteRequiresGuard(request, env)) return legacyExamRequest(request, env, null);
       const user = await webIdentity(request, env);
       const rejection = webPolicy(request, user);
