@@ -894,6 +894,26 @@
     cells.push(buf.trim());
     return cells;
   }
+  // Repeated four-option blanks are one visually aligned block. Require
+  // an explicit blank reference and an exact A–D sequence to avoid prose.
+  function blankChoiceRow(line) {
+    var ref = line.trim().match(/^(空欄[ \t\u3000]*\[\[[^\[\]\r\n]{1,12}\]\])[ \t\u3000]+/);
+    if (!ref) return null;
+    var options = line.trim().slice(ref[0].length);
+    var marker = /(^|[ \t\u3000]+)\(\(([A-Za-z])\)\)[ \t\u3000]+/g;
+    var choices = [], labels = [], prev = null, m;
+    while ((m = marker.exec(options))) {
+      if (!prev && m.index !== 0) return null;
+      if (prev) choices.push(options.slice(prev, m.index).trim());
+      labels.push(m[2]);
+      prev = marker.lastIndex;
+    }
+    if (labels.join("").toUpperCase() !== "ABCD") return null;
+    choices.push(options.slice(prev).trim());
+    if (choices.some(function (choice) { return !choice || /\(\([A-Za-z]\)\)/.test(choice); })) return null;
+    return { ref: ref[1], labels: labels, choices: choices };
+  }
+
   // セル全体が ((1)) から順に続く選択肢一覧のときだけ、個別に組版する。
   function tableChoices(txt) {
     var re = /(^|[ \t\u3000]+)\(\(([1-9])\)\)[ \t\u3000]+/g;
@@ -1297,6 +1317,28 @@
         var bulletText = bullet[1].replace(/^(?:(?:\*\*|__|~~|::)|[“‘"'(\[])+/, "");
         if (/^(?:[A-Za-z]{2,}(?![A-Za-z0-9_])|[aAI][ \t]+[A-Za-z]|[\u3040-\u30ff\u3400-\u9fff])/.test(bulletText)) {
           line = "・ " + bullet[1]; trimmed = line; bulletLine = true;
+        }
+      }
+
+      var blankRow = blankChoiceRow(trimmed);
+      if (blankRow && i + 1 < lines.length) {
+        var blankRows = [blankRow], blankRowNext = i + 1, nextBlankRow;
+        while (blankRowNext < lines.length && (nextBlankRow = blankChoiceRow(lines[blankRowNext]))) {
+          blankRows.push(nextBlankRow);
+          blankRowNext++;
+        }
+        if (blankRows.length >= 2) {
+          html += '<div class="exam-blank-choice-block" role="list">' + blankRows.map(function (row) {
+            return '<div class="exam-blank-choice-row" role="listitem"><span class="exam-blank-choice-ref">' +
+              inline(row.ref, footnotes) + '</span><div class="exam-blank-choice-options">' +
+              row.choices.map(function (choice, n) {
+                return '<span class="exam-blank-choice-option">' + inline("((" + row.labels[n] + "))", footnotes) +
+                  '<span class="exam-blank-choice-text">' + inline(choice, footnotes) + '</span></span>';
+              }).join("") + '</div></div>';
+          }).join("") + '</div>';
+          i = blankRowNext - 1;
+          paraStart = true;
+          continue;
         }
       }
 
