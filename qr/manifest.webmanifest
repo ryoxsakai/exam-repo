@@ -1,0 +1,12 @@
+{
+  "id": "/qr/",
+  "name": "過去問印刷QR",
+  "short_name": "印刷QR",
+  "lang": "ja",
+  "start_url": "/qr/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#f5f7fa",
+  "icons": [{"src": "/DB1.png", "sizes": "600x600", "type": "image/png", "purpose": "any"}]
+}
