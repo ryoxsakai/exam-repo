@@ -7,9 +7,9 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
-const initMarker = '  document.addEventListener("DOMContentLoaded", async function () {';
+const initMarker = /^  document\.addEventListener\("DOMContentLoaded", (?:async )?function \(\) \{/m;
 const settingsSource = read('assets/js/settings.js');
-assert.ok(settingsSource.includes(initMarker), 'Settings test hook must match initialization');
+assert.ok(initMarker.test(settingsSource), 'Settings test hook must match initialization');
 const nodes = new Map(), errorToasts = [];
 const el = id => {
   if (!nodes.has(id)) nodes.set(id, { value: '', innerHTML: '', textContent: '',
@@ -25,8 +25,8 @@ vm.createContext(browser);
 for (const file of ['store', 'markup', 'corpus', 'difficulty']) {
   vm.runInContext(read(`assets/js/${file}.js`), browser);
 }
-vm.runInContext(settingsSource.replace(initMarker,
-  '  window.sectionSavingTest = { collectReg, ingSectionsToQuestion, previewReg, examSections, renderReg, saveReg, loadExamIntoForm, registerIngest, ingSectionTypes, state };\n' + initMarker), browser);
+vm.runInContext(settingsSource.replace(initMarker, marker =>
+  '  window.sectionSavingTest = { collectReg, ingSectionsToQuestion, previewReg, examSections, renderReg, saveReg, loadExamIntoForm, registerIngest, ingSectionTypes, state };\n' + marker), browser);
 const api = browser.sectionSavingTest;
 const sections = text => plain(browser.Markup.parseSections(text));
 for (const [id, value] of Object.entries({ 'reg-year': '2023', 'reg-university': 'テスト大学',

@@ -22,7 +22,7 @@ const root=path.resolve(__dirname,'..'),origin='https://duration-details.test';
    }
    const relative=url.pathname==='/setting/'?'setting/index.html':url.pathname.slice(1),file=path.resolve(root,relative);
    let body=fs.readFileSync(file,'utf8');
-   if(relative==='assets/js/settings.js')body=body.replace('    init();\n    wireSearchModalTabs();\n    wireEditModal();','    wireUniYomi(); UI.wireModal(el("university-duration-modal")); loadUniYomi(); document.querySelector("[data-panel=uniyomi]").classList.add("active");');
+   if(relative==='assets/js/settings.js')body=body.replace(/    (?:init\(\);|if \(await init\(\) === false\) return;)\n    wireSearchModalTabs\(\);\n    wireEditModal\(\);/,'    wireUniYomi(); UI.wireModal(el("university-duration-modal")); loadUniYomi(); document.querySelector("[data-panel=uniyomi]").classList.add("active");');
    return route.fulfill({contentType:path.extname(file)==='.html'?'text/html':path.extname(file)==='.css'?'text/css':'application/javascript',body});
   });
   await page.goto(origin+'/setting/');
