@@ -14,8 +14,8 @@ const newNum='[paragraph label="10" /] Regular paragraph. [blank]2[/blank]';
 assert.deepEqual(M.render(newSec).warnings,[]);
 assert.equal(M.render(newSec,{paraNum:true}).html,M.render(first,{paraNum:true}).html);
 assert.equal(M.strip(newSec).replace(/\s+/g,' '),M.strip(first).replace(/\s+/g,' '));
-assert.match(M.render(newNum).html,/labelled-paragraph"><span class="paragraph-label-column"><span class="para-badge">10<\/span><\/span>Regular paragraph/);
-assert.match(M.render('[paragraph label=“1” /] Text').html,/class="labelled-paragraph"|class="blk labelled-paragraph"/);
+assert.match(M.render(newNum).html,/labelled-paragraph paragraph-no-hang"><span class="paragraph-label-column"><span class="para-badge">10<\/span><\/span>Regular paragraph/);
+assert.match(M.render('[paragraph label=“1” /] Text').html,/class="blk labelled-paragraph paragraph-no-hang"/);
 assert.equal(M.strip(newNum).trim(),M.strip('[10] Regular paragraph. [blank]2[/blank]').trim());
 for(const invalid of ['[paragraph label=“1” /]', '[paragraph type=“other” label=“1”] Body', 'See [paragraph label=“1” /] Body', '[paragraph label="&quot;"] Body', '`[paragraph label=“1” /]` Body']) {
   assert.doesNotMatch(M.render(invalid).html,/class="paragraph-label-column"/);
@@ -24,7 +24,7 @@ for(const invalid of ['[paragraph label=“1” /]', '[paragraph type=“other�
 const parsed = M.parseSections('{{本文}}\n'+first+'\n'+second+'\n{{設問}}\nSee sec 1.');
 assert.deepEqual(parsed.map(x=>x.type), ['本文','設問']);
 const html = M.render(parsed[0].text,{paraNum:true,answerLines:'print'}).html;
-assert.match(html, /<span class="blk sec-paragraph"><strong class="sec-paragraph-label">sec 1<\/strong>This <u[^>]*>starts<\/u>/);
+assert.match(html, /<span class="blk sec-paragraph paragraph-no-hang"><strong class="sec-paragraph-label">sec 1<\/strong>This <u[^>]*>starts<\/u>/);
 assert.match(html, /sec 10<\/strong>Another paragraph/);
 assert.match(html, /See sec 10\./);
 assert.doesNotMatch(html, /\[\/?paragraph/);
@@ -38,14 +38,14 @@ if(!process.argv.includes('--browser')) {
 } else {
  (async()=>{
   const {chromium}=require('../panel/node_modules/playwright');
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(process.env.PANEL_CHROMIUM ? {executablePath:process.env.PANEL_CHROMIUM} : {});
   try {
    const page=await browser.newPage();
    await page.setContent('<div id="print-area" style="display:block!important"><div id="sample" class="exam-doc"></div></div>');
    await page.addStyleTag({content:read('assets/css/main-20261118squareimages.css')});
    const fixtures=[true,false].map(sec=>({
      selector:sec?'.sec-paragraph':'.labelled-paragraph',
-     text:Array.from([1,10,35],n=>'[paragraph'+(sec?' type=“sec”':'')+' label=“'+n+'” /] '+('Word after word should wrap with a hanging indent. '.repeat(10))).join('\n')
+     text:Array.from([1,10,35],n=>'[paragraph'+(sec?' type=“sec”':'')+' label=“'+n+'” indent="true" /] '+('Word after word should wrap with a hanging indent. '.repeat(10))).join('\n')
    }));
    for(const media of ['screen','print']){
     await page.emulateMedia({media});

@@ -18,7 +18,11 @@ const underlined = M.render('[underlined]' + arrangement + '[/underlined]').html
 assert.equal(underlined.match(/<wbr>/g).length, arrangement.split("/").length - 1);
 assert(underlined.replace(/<wbr>/g, '').includes(arrangement));
 assert(!M.render('[underlined]https://example.org/alpha/beta[/underlined]').html.includes('<wbr>'));
-assert.equal(M.render(lines[0]).html, M.render(lines[1]).html);
+assert.equal(M.render(lines[0]).html, M.render(lines[2]).html);
+assert.equal(M.render('[paragraph /] ' + copy).html, M.render(lines[4]).html);
+assert.equal(M.render('[paragraph type="sec" label="7" /] ' + copy).html, M.render(lines[5]).html);
+assert.equal(M.render('[paragraph type="sec"]7[/paragraph] ' + copy).html, M.render(lines[5]).html);
+assert.match(M.render(copy).html,/class="blk indent"/);
 for (const line of lines) assert.deepEqual(M.render(line).warnings, []);
 assert(M.render('[paragraph indent="no" /] Body').warnings.length);
 assert(M.render('Before [paragraph indent="false" /] Body').warnings.length);
@@ -46,9 +50,9 @@ if (!process.argv.includes('--browser')) process.exit();
       }));
       const near=(a,b)=>Math.abs(a-b)<1;
       assert(geometry.every(g=>g.every(r=>r.x>=-1 && r.right<1)),JSON.stringify({width,media,geometry}));
-      const [d,yes,no,bare,flush,secNo,secYes]=geometry;
-      for (const row of [d,yes,secYes]) assert(row[0].x>35 && near(row[0].x,row[1].x));
-      for (const row of [no,bare,secNo]) assert(row[0].x>10 && near(row[1].x,0),JSON.stringify({media,width,row}));
+      const [def,yes,no,bare,flush,secNo,secYes]=geometry;
+      for (const row of [yes,secYes]) assert(row[0].x>35 && near(row[0].x,row[1].x));
+      for (const row of [def,no,bare,secNo]) assert(row[0].x>10 && near(row[1].x,0),JSON.stringify({media,width,row}));
       assert(near(flush[0].x,0) && near(flush[1].x,0));
       const spans = await page.locator('u').evaluateAll(nodes=>nodes.map(n=>({
         lines:new Set(Array.from(n.getClientRects(), r=>r.top)).size,

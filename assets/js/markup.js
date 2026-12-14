@@ -169,7 +169,7 @@
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
-      (name === "paragraph" && "indent" in a);
+      (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
     if (!/^(boxed|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
@@ -230,7 +230,7 @@
           return /^[A-Za-z0-9]{1,3}$/.test(a.label)
             ? (plain ? " " : '[paragraph label="' + a.label + '"' + indentAttr + ']') : null;
         }
-        if ("indent" in a) return !a.type && !body ? (plain ? " " : '[paragraph' + indentAttr + ']') : null;
+        if (single) return !a.type && !body ? (plain ? " " : '[paragraph' + (indentAttr || ' indent="false"') + ']') : null;
         if (a.type) {
           return a.type === "sec" && /^[1-9]\d{0,2}$/.test(body)
             ? (plain ? "sec " + body : "[paragraph type=“sec”]" + body + "[/paragraph]") : null;
@@ -390,7 +390,7 @@
         }
         out += source.slice(last, start);
         last = end;
-        if (name === "paragraph" && ("label" in attrs || "indent" in attrs)) {
+        if (name === "paragraph" && (single || "label" in attrs || "indent" in attrs)) {
           // An explicit paragraph prefix is complete without a closing tag.
           single = true;
           if (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
@@ -1512,8 +1512,8 @@
           }
         }
       }
-      // Keep the label in a fixed hanging column, without turning it into a
-      // section boundary or preventing the paragraph from flowing across pages.
+      // Numbered paragraphs wrap to the left edge unless indent=true.
+      // Keep them in ordinary flow so a paragraph can span print pages.
       var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="([A-Za-z0-9]{1,3})")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
         var label = explicitParagraph[2], hanging = explicitParagraph[3] === "true";
@@ -1533,14 +1533,14 @@
       }
       var secParagraph = trimmed.match(SEC_PARAGRAPH_PREFIX);
       if (secParagraph) {
-        html += '<span class="blk sec-paragraph"><strong class="sec-paragraph-label">sec ' +
+        html += '<span class="blk sec-paragraph paragraph-no-hang"><strong class="sec-paragraph-label">sec ' +
           esc(secParagraph[1]) + "</strong>" + inline(trimmed.slice(secParagraph[0].length), footnotes) + "</span>";
         paraStart = false;
         continue;
       }
       var ordinaryParagraph = trimmed.match(/^\[paragraph label="([A-Za-z0-9]{1,3})"\][ \t\u3000]+(?=\S)/);
       if (ordinaryParagraph) {
-        html += '<span class="blk labelled-paragraph"><span class="paragraph-label-column"><span class="para-badge">' +
+        html += '<span class="blk labelled-paragraph paragraph-no-hang"><span class="paragraph-label-column"><span class="para-badge">' +
           esc(ordinaryParagraph[1]) + '</span></span>' + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
         paraStart = false;
         continue;
