@@ -1,3 +1,5 @@
+import { authorizedPrintAssets } from "./print-reader";
+import { handlePrintDuration } from "./print-duration";
 import Markup from "../assets/js/markup.js";
 import { refreshSchema, newFamily, rotate, revoke, activeFamily } from "./oauth-refresh";
 import { safeRefreshUniversityIndexForExam } from "./university-index";
@@ -1468,7 +1470,15 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
       ...question,
       translation_text: extractMarkedSection(question.problem_text, "全訳"),
     }));
-    return { exam: { ...exam, questions: enrichedQuestions } };
+    // Add a self-contained, scoped bundle for authenticated booklet readers.
+    // Keep the old exam details usable even if optional print metadata is unavailable.
+    const texts = enrichedQuestions.flatMap(q => [q.problem_text,q.answer_text,q.commentary_text,q.translation_text]);
+    const [duration,assets] = await Promise.all([
+      handlePrintDuration(new Request('https://exam.lrnr.jp/api/exams/'+examId+'/print-duration'),env.DB,examId)
+        .then(r=>r.status===200?r.body:null).catch(()=>null),
+      authorizedPrintAssets(env,texts).catch(()=>({}))
+    ]);
+    return { exam: { ...exam, questions: enrichedQuestions }, print: {duration,assets} };
   }
   if (name === "get_question") {
     const examId = Number(args.exam_id), questionNumber = Number(args.question_number); if (!examId || !questionNumber) throw new Error("exam_id and question_number are required");
