@@ -1818,6 +1818,7 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   text-indent: 0;
   white-space: nowrap;
 }
+.insert-slot-roman { width: 3.25em; }
 @media print {
   .insert-slot { border-color: #000; color: #000; }
 }

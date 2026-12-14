@@ -39,6 +39,24 @@ const M=ctx.Markup, api=ctx.blankTest;
     assert.ok(errors.length > 0, attrs);
   }
 }
+// Roman numeral insertion points are not answers or first-person pronouns.
+{
+  const slots = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'ⅳ'].map(n => '[insert-slot label="' + n + '" /]').join(' ');
+  const roman = 'I see ' + slots + ' [insert-slot mode="parenthesis" label="ⅰ" /].';
+  const q = { question_number: 1, category: '長文', problem_text: '{{本文}}\n' + roman };
+  assert.deepEqual(Array.from(M.render(roman).warnings), []);
+  for (const html of [M.render(roman).html, ...[false,true].map(renumber => api.buildPrintHtml(
+    {university_name:'テスト',year:2026,questions:[q]}, {renumber,optimizeChoices:true}))]) {
+    assert.equal((html.match(/class="insert-slot insert-slot-roman"/g)||[]).length, 5);
+    assert.match(html, /I see/);
+    assert.match(html, /insert-slot-parenthesis/);
+    assert.doesNotMatch(html, /\[insert-slot/);
+    assert.equal(html.replace(/<[^>]+>/g,'').replace(/[^Ⅰ-ⅿ]/gu, ''), 'ⅠⅡⅢⅣⅳⅰ');
+  }
+  for (const invalid of ['label="II"', 'label="ⅠⅠ"', 'label="Ⅳ" mode="parenthesis" circled="true"']) {
+    assert.ok(M.render('[insert-slot '+invalid+' /]').warnings.length);
+  }
+}
 // Numeric references before bracketed word sets are not links.
 const sub = '[subscript](27)[/subscript]';
 for(const text of [sub+'[ one / two ]', 'Use '+sub+'[ one / two ].',
