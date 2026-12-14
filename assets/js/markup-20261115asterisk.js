@@ -1368,7 +1368,7 @@
     function closeCommentaryEntry() {
       if (commentaryOpen) { html += "</div></div>"; commentaryOpen = false; }
     }
-    function startCommentaryEntry(badge, level, rest, allowPair) {
+    function startCommentaryEntry(badge, level, rest, allowPair, question) {
       closeCommentaryEntry();
       closeQuestionGroups(1);
       // Keep a question and its single mark in the label gutter. Only a
@@ -1378,8 +1378,14 @@
         badge += blankHtml(pair[1]);
         rest = "";
       }
-      html += '<div class="exam-commentary-entry exam-commentary-level-' + level +
-        (pair ? ' exam-commentary-pair' : '') + '">' +
+      // Keep the normal gutter compact, but reserve room for unusually wide
+      // numbered badges without changing block flow or child indentation.
+      var width = question && !question.inverse ? Array.from(questionLabel(question.label)).reduce(function (sum, char) {
+        return sum + (/\s/.test(char) ? (char === "\u3000" ? 1.1 : .35) : /[\x21-\x7e]/.test(char) ? .65 : 1.1);
+      }, question.outline ? .42 : 0) : 0;
+      var gutter = pair ? " exam-commentary-pair" : width > 5.1 ? " exam-commentary-widest" :
+        width > 4 ? " exam-commentary-wider" : width > 2.95 ? " exam-commentary-wide" : "";
+      html += '<div class="exam-commentary-entry exam-commentary-level-' + level + gutter + '">' +
         '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
       commentaryOpen = true;
       if (rest) html += '<span class="blk">' + inline(rest, footnotes) + '</span>';
@@ -1673,7 +1679,7 @@
         // Question" is not a number and keeps the ordinary full-width layout.
         if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {
           startCommentaryEntry(questionBadge(qm), qm.level, rest,
-            /^(?:問?[0-9０-９]{1,2}|[（(][0-9０-９][）)]|[Ⅰ-Ⅻⅰ-ⅻ])$/.test(qm.label.trim()));
+            /^(?:問?[0-9０-９]{1,2}|[（(][0-9０-９][）)]|[Ⅰ-Ⅻⅰ-ⅻ])$/.test(qm.label.trim()), qm);
           continue;
         }
         closeQuestionGroups(qm.level);
