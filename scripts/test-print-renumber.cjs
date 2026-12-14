@@ -6,6 +6,47 @@ for(const file of ['assets/js/store.js',markupFile])vm.runInContext(fs.readFileS
 vm.runInContext(fs.readFileSync(path.join(root,'assets/js/viewer.js'),'utf8').replace('document.addEventListener("DOMContentLoaded", init);','window.testPrint={renumberPrintSections,buildPrintHtml,state};'),ctx);
 const renumber=secs=>JSON.parse(JSON.stringify(ctx.testPrint.renumberPrintSections(secs)));
 assert.equal(ctx.Store.getPrintRenumber(),false);ctx.Store.setPrintRenumber(true);assert.equal(ctx.Store.getPrintRenumber(),true);
+// A passage can start a paragraph with the second of three underlined spans.
+// Its marker is independent of a numbered question or blank on either side.
+for (const [start,end] of [['__','__'],['==','=='],['~~','~~']]) {
+  const passage = 'Intro (1)__First__.\n(2)' + start + 'Second' + end + '.  End (3)__Third__.';
+  const example = [{type:'本文',text:passage}, {type:'設問',text:'(1)\n(2)\n(3)'},
+    {type:'解答',text:'全訳下線部(1)〜(3)参照。'}, {type:'解説',text:'(1) First\n(2) Second\n(3) Third'}];
+  assert.deepEqual(renumber(example),example);
+}
+const sourceMarkers=[
+  {type:'本文',text:'Before [underlined label="(1)"]first[/underlined].\n[underlined label="(2)"]second[/underlined].  Then [underlined label="(3)"]third[/underlined].'},
+  {type:'設問',text:'[question](1)[/question]\n[question](2)[/question]\n[question](3)[/question]'},
+  {type:'解答',text:'全訳下線部(1)〜(3)参照。'}
+];
+const snapshot=JSON.stringify(sourceMarkers);
+const kept=renumber(sourceMarkers);
+assert.equal(kept[0].text,'Before (1)__first__.\n(2)__second__.  Then (3)__third__.');
+assert.equal(kept[2].text,sourceMarkers[2].text);
+assert.equal(JSON.stringify(sourceMarkers),snapshot);
+const distinct=renumber([
+  {type:'本文',text:'(8)__Part__\n（9）~~Other~~\n[[8]] [[9]]'},
+  {type:'設問',text:'{{問8}} 下線部(8)〜(9)の内容。[[8]]\n{{問9}} Question [[9]]'},
+  {type:'解説',text:'問8では下線部(8)〜(9)参照。[[9]]'}
+]);
+assert.equal(distinct[0].text,'(8)__Part__\n（9）~~Other~~\n[[1]] [[2]]');
+assert.equal(distinct[1].text,'{{問1}} 下線部(8)〜(9)の内容。[[1]]\n{{問2}} Question [[2]]');
+assert.equal(distinct[2].text,'問1では下線部(8)〜(9)参照。[[2]]');
+const ordinary=renumber([{type:'問題',text:'(8) Before __word__\n(9) Next'}, {type:'解答',text:'(8) A\n(9) B'}]);
+assert.equal(ordinary[0].text,'(1) Before __word__\n(2) Next');
+assert.equal(ordinary[1].text,'(1) A\n(2) B');
+// A bracketed question heading keeps its original label even if a blank
+// with the same number is renumbered independently.
+const parenHeading=renumber([
+  {type:'本文',text:'[underlined label="(1)"]A[/underlined] [[3]] [[5]]\n(4)__D__'},
+  {type:'設問',text:'{{(1)}} A\n[question](3)[/question] [[3]]\n{{(4)}} D\n{{（5）}} [[5]]'},
+  {type:'解答',text:'(1) A\n(3) C\n(4) D\n（5） E'},
+  {type:'解説',text:'(3) See [[3]].\n（5） See [[5]].'}
+]);
+assert.equal(parenHeading[0].text,'(1)__A__ [[1]] [[2]]\n(4)__D__');
+assert.equal(parenHeading[1].text,'{{(1)}} A\n{{(3)}} [[1]]\n{{(4)}} D\n{{（5）}} [[2]]');
+assert.equal(parenHeading[2].text,'(1) A\n(3) C\n(4) D\n（5） E');
+assert.equal(parenHeading[3].text,'(3) See [[1]].\n（5） See [[2]].');
 const secs=[{type:'本文',text:'[1] In 1966 [[66]] and [[--67--]].  ##word::問7##\n![問7](https://example.com/66.png)\n!!!!Source 問7 1966!!!!'}, {type:'設問',text:'{{問7}} [[66]]\n((1)) First choice\n((2)) Second choice\n{{問8}} [[67]]'}, {type:'解答',text:'問7：[[66]] = 2\n問8：[[67]] = 1'}, {type:'解説',text:'問7の説明。大問7はそのまま。問8も参照。'}];
 const original=JSON.stringify(secs),r=renumber(secs);
 assert.equal(JSON.stringify(secs),original);
