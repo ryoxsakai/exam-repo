@@ -47,6 +47,7 @@
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
     blank: "size mode", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
+    "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator", pronunciation: "", syllable: "label"
   };
@@ -70,9 +71,63 @@
     return !rest && syllables.length ? syllables : null;
   }
 
+  var gridSequences = [
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz",
+    "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン",
+    "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん",
+    "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿"
+  ];
+  function answerGridSpec(a) {
+    if (!/^(symbol|word|phrase|sentence)$/.test(a.type) ||
+        ("labels" in a) === ("count" in a) ||
+        ("count" in a && !/^([1-9]\d?|100)$/.test(a.count)) ||
+        ("columns" in a && !/^([1-9]|10)$/.test(a.columns)) ||
+        ("rows" in a && !/^([1-9]|10)$/.test(a.rows)) ||
+        ("position" in a && !/^(top|left)$/.test(a.position)) ||
+        ("style" in a && !/^(line|box)$/.test(a.style))) return null;
+    var labels = [];
+    if (a.count) labels = Array(+a.count).fill("");
+    else {
+      for (var part of a.labels.split(/[,，]/)) {
+        var ends = part.split(/[-－]/).map(function (v) { return v.trim(); });
+        var first = ends[0], last = ends[1];
+        if (ends.length > 2 || !first || last === "") return null;
+        if (!last) {
+          if (!/^[\p{L}\p{N}]{1,4}$/u.test(first)) return null;
+          labels.push(first);
+        } else if (/^\d{1,4}$/.test(first) && /^\d{1,4}$/.test(last)) {
+          if (+first > +last || +last - +first >= 100) return null;
+          for (var n = +first; n <= +last; n++) labels.push(String(n).padStart(/^0/.test(first) ? first.length : 1, "0"));
+        } else {
+          if (first.length !== 1 || last.length !== 1) return null;
+          var seq = gridSequences.find(function (s) { return s.includes(first) && s.indexOf(last) >= s.indexOf(first); });
+          if (!seq) return null;
+          labels.push(...seq.slice(seq.indexOf(first), seq.indexOf(last) + 1));
+        }
+        if (labels.length > 100) return null;
+      }
+    }
+    var columns = { symbol: 10, word: 3, phrase: 2, sentence: 1 };
+    return { type: a.type, labels: labels, columns: Math.min(labels.length, +a.columns || columns[a.type]),
+      rows: +a.rows || 1, style: a.style || "box", position: a.position || (a.type === "symbol" ? "top" : "left") };
+  }
+
+  function answerGridHtml(grid, mode) {
+    var h = '<div class="print-answer-grid" data-print-answer-grid="' + mode + '" data-type="' + grid.type +
+      '" data-position="' + grid.position + '" data-style="' + grid.style + '" style="--grid-columns:' + grid.columns + '">';
+    grid.labels.forEach(function (label, i) {
+      if (i % grid.columns === 0) h += '<div class="answer-grid-row">';
+      h += '<div class="answer-grid-cell">';
+      if (label) h += '<span class="answer-grid-label">' + esc(label) + '</span>';
+      h += '<div class="answer-grid-space">' + '<div class="answer-grid-rule"></div>'.repeat(grid.rows) + '</div></div>';
+      if ((i + 1) % grid.columns === 0 || i + 1 === grid.labels.length) h += '</div>';
+    });
+    return h + '</div>';
+  }
+
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
+    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
@@ -151,6 +206,7 @@
       case "no-indent": return "@@";
       case "break": return "<br>";
       case "divider": return "----";
+      case "answer-grid": return parent ? null : answerGridSpec(a);
       case "answer-lines": return /^(?:[1-9]\d?|100)$/.test(a.rows) ? "[answer-lines::" + a.rows + "]" : null;
       case "answer-box":
         var valid = function (v) { return /^[1-9]\d{0,2}$/.test(v) && +v <= 400; };
@@ -192,7 +248,7 @@
     }
   }
 
-  function normalizeTags(input, warnings, plain) {
+  function normalizeTags(input, warnings, plain, grids) {
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
@@ -216,7 +272,7 @@
         last = token.lastIndex = close.lastIndex;
         continue;
       }
-      var block = /^(word-bank|boxed|divider|notes|answer-lines|answer-box)$/.test(name);
+      var block = /^(word-bank|boxed|divider|notes|answer-grid|answer-lines|answer-box)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
       if (block) {
         var before = scan.slice(scan.lastIndexOf("\n", start) + 1, start);
@@ -270,6 +326,11 @@
       var parent = stack.length && stack[stack.length - 1].name;
       if (parent === "blank" && name !== "circled") bad = true;
       var value = bad || parent === name ? null : compileTag(name, attrs, body, single, parent, plain);
+      // Keep the original tag through repeated normalization. Render only validated standalone grids.
+      if (name === "answer-grid" && value) {
+        if (grids) grids.set(raw, value);
+        value = plain ? " " : raw;
+      }
       if (value == null) { warn(name, start); value = source.slice(start, end); }
       out += value;
       last = end;
@@ -1111,7 +1172,8 @@
     var footnotes = [];
     footnotes.namedNotes = Object.create(null);
     footnotes.warnings = [];
-    var source = normalizeTags(text, footnotes.warnings);
+    var grids = new Map();
+    var source = normalizeTags(text, footnotes.warnings, false, grids);
     // 発音問題の単語は t__oe__ のように語末まで下線が続く。
     // 通常の裸小文字ラベルと区別するため、明示オプションか原本の指示文で判定する。
     footnotes.phoneticWords = !!(opts && opts.phoneticWords) || /下線部の発音/.test(source);
@@ -1262,6 +1324,12 @@
         continue;
       }
       // Standalone print metadata. Literal/annotation blocks are already protected.
+      if (grids.has(trimmed)) {
+        if (opts && (opts.answerLines === "print" || opts.answerLines === "placeholder")) {
+          html += answerGridHtml(grids.get(trimmed), opts.answerLines);
+        }
+        continue;
+      }
       var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)\]$/);
       if (requestedLines) {
         if (opts && opts.answerLines === "print") html += answerLinesHtml(Number(requestedLines[1]), true);

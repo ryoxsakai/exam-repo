@@ -1243,6 +1243,41 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   page-break-inside: avoid;
 }
 
+/* Keep a label and all its writing lines together, even across booklet pages. */
+.print-answer-grid { margin: 4mm 0; width: 100%; text-indent: 0; --grid-height: 9mm; }
+[data-print-answer-grid="placeholder"] { display: none; }
+#print-area [data-print-answer-grid="placeholder"] { display: block; }
+.print-answer-grid[data-type="word"] { --grid-height: 11mm; }
+.print-answer-grid[data-type="phrase"] { --grid-height: 12mm; }
+.print-answer-grid[data-type="sentence"] { --grid-height: 15mm; }
+.answer-grid-row {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.answer-grid-cell { display: flex; min-width: 0; border: .5pt solid #000; }
+.print-answer-grid[data-position="top"] .answer-grid-cell { flex-direction: column; }
+.answer-grid-label {
+  display: grid;
+  place-items: center;
+  font: bold 10pt/1.1 "Kosugi", "MS Gothic", sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+  min-height: 6mm;
+  background: #eee;
+  color: #000;
+  print-color-adjust: exact;
+}
+[data-position="top"] .answer-grid-label { border-bottom: .5pt solid #000; }
+[data-position="left"] .answer-grid-label { width: min(11mm, 45%); border-right: .5pt solid #000; }
+.answer-grid-space { flex: 1; }
+.answer-grid-rule { height: var(--grid-height); box-sizing: border-box; }
+.answer-grid-rule + .answer-grid-rule { border-top: .5pt solid #000; }
+[data-style="line"] .answer-grid-cell { border: 0; padding: 0 1.5mm; }
+[data-style="line"] .answer-grid-label { border: 0; background: none; }
+[data-style="line"] .answer-grid-rule { border: 0; border-bottom: .5pt solid #000; }
+
 /* Match the ruled outline on exposed manuscript cell edges, including the last-row step. */
 .print-writing-space[data-print-answer-box] {
   width: min(100%, 144mm);
