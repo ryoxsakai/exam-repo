@@ -48,7 +48,8 @@
     blank: "size mode label", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
-    "word-bank": "columns boxed separator", pronunciation: "", syllable: "label"
+    "word-bank": "columns boxed separator", pronunciation: "", syllable: "label",
+    table: "borders", columns: "count widths", column: ""
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
   // literal in existing blocks, including spaces and punctuation inside phrases.
@@ -70,13 +71,35 @@
     return !rest && syllables.length ? syllables : null;
   }
 
+  // Layout tags are standalone and only accept complete blocks.
+  function layoutColumns(body, count) {
+    var columns = [], current = null, valid = body.split(/\r?\n/).every(function (line) {
+      var marker = line.trim();
+      if (marker === "[column]" && current === null) { current = []; return true; }
+      if (marker === "[/column]" && current && current.some(function (row) { return row.trim(); })) {
+        columns.push(current.join("\n").trim()); current = null; return true;
+      }
+      if (/^\[\/?columns?\b/.test(marker) || /^\{\{[^0-9A-Za-z{}\n]+\}\}$/.test(marker)) return false;
+      if (current) { current.push(line); return true; }
+      return marker === "";
+    });
+    return valid && current === null && columns.length === count ? columns : null;
+  }
+
+  function layoutTableLines(body) {
+    var rows = body.trim().split(/\r?\n/);
+    if (rows.length < 2 || !isTableSep(rows[1]) || !rows.every(hasTableSeparator)) return null;
+    var count = splitRow(rows[0]).length;
+    return count > 1 && rows.every(function (row) { return splitRow(row).length === count; }) ? rows : null;
+  }
+
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a);
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
-    if (name !== "boxed" && name !== "word-bank" && name !== "pronunciation" && /[\r\n]/.test(body)) return null;
+    if (!/^(boxed|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
     if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
     var pair = function (s) { return s + body + s; };
     switch (name) {
@@ -193,6 +216,22 @@
           return '[syllable label="' + s.label + '"]' + s.text + '[/syllable]';
         }).join("") + "[/pronunciation]";
       }
+      case "table":
+        var borders = a.borders === undefined ? "all" : a.borders;
+        if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) || !layoutTableLines(body)) return null;
+        return plain ? body : '[table borders="' + borders + '"]' + body + "[/table]";
+      case "column":
+        if (parent !== "columns" || !body.trim()) return null;
+        // The parent validates the number and order of all column delimiters.
+        return "[column]" + body + "[/column]";
+      case "columns":
+        var count = Number(a.count || 2), widths = a.widths;
+        if (parent || (a.count !== undefined && !/^[23]$/.test(a.count)) ||
+            (widths !== undefined && !new RegExp("^[1-4](?::[1-4]){" + (count - 1) + "}$").test(widths))) return null;
+        var columns = layoutColumns(body, count);
+        if (!columns) return null;
+        return plain ? "\n" + columns.join("\n\n") + "\n" :
+          '[columns count="' + count + '"' + (widths ? ' widths="' + widths + '"' : "") + "]" + body + "[/columns]";
       case "boxed": return "[boxed]" + body + "[/boxed]";
       default: return null;
     }
@@ -222,7 +261,7 @@
         last = token.lastIndex = close.lastIndex;
         continue;
       }
-      var block = /^(word-bank|boxed|divider|notes|answer-lines|answer-box)$/.test(name);
+      var block = /^(word-bank|boxed|divider|notes|answer-lines|answer-box|table|columns|column)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
       if (block) {
         var before = scan.slice(scan.lastIndexOf("\n", start) + 1, start);
@@ -950,7 +989,7 @@
 
   // lines[start] をヘッダ、lines[start+1] を区切り行とする表を描画。
   // 返り値 next は表の次に処理すべき行インデックス。
-  function renderTable(lines, start, footnotes) {
+  function renderTable(lines, start, footnotes, borders) {
     var headers = splitRow(lines[start]);
     var aligns = splitRow(lines[start + 1]).map(function (c) {
       var l = c.charAt(0) === ":", r = c.charAt(c.length - 1) === ":";
@@ -986,6 +1025,7 @@
              '">' + choices + "</div></div></td>";
     }
     var h = '<div class="exam-table-wrap"><table class="exam-table' +
+            (borders ? " exam-table-tagged exam-table-borders-" + borders : "") +
             (singleChoiceColumn ? ' exam-table-has-choice-column' : '') + '"><thead><tr>';
     headers.forEach(function (c, ci) { h += cell("th", c, aligns[ci]); });
     h += "</tr></thead><tbody>";
@@ -1247,6 +1287,42 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"\]$/);
+      var columnsLayout = trimmed.match(/^\[columns count="([23])"(?: widths="([1-4](?::[1-4]){1,2})")?\]$/);
+      if (tableLayout || columnsLayout) {
+        var closing = tableLayout ? "[/table]" : "[/columns]", layoutEnd = i + 1;
+        var anotherStart = tableLayout ? /^\[table\b/ : /^\[columns\b/;
+        while (layoutEnd < lines.length && lines[layoutEnd].trim() !== closing &&
+               !anotherStart.test(lines[layoutEnd].trim())) layoutEnd++;
+        if (layoutEnd < lines.length && lines[layoutEnd].trim() === closing) {
+          var layoutBody = lines.slice(i + 1, layoutEnd).join("\n");
+          var tableRows = tableLayout && layoutTableLines(layoutBody);
+          var columnCount = columnsLayout && Number(columnsLayout[1]);
+          var ratios = columnsLayout && (columnsLayout[2] || (columnCount === 2 ? "1:1" : "1:1:1")).split(":");
+          var columns = ratios && ratios.length === columnCount && layoutColumns(layoutBody, columnCount);
+          if (tableRows || columns) {
+            if (tableRows) html += renderTable(tableRows, 0, footnotes, tableLayout[1]).html;
+            else {
+              var largest = Math.max.apply(null, ratios.map(Number));
+              var smallest = Math.min.apply(null, ratios.map(Number));
+              var ratioClass = largest >= 3 * smallest ? " exam-columns-wide-ratio" :
+                largest >= 2 * smallest ? " exam-columns-mixed-ratio" : "";
+              html += '<div class="exam-columns exam-columns-' + columnCount + ratioClass + '">' +
+                columns.map(function (body, n) {
+                  // Keep each column a complete rendering scope, restoring literals
+                  // first so code/annotation cannot become active markup.
+                  body = body.replace(new RegExp(footnotes.literalPrefix + "(\\d+)\\uE001", "g"),
+                    function (_, token) { return footnotes.literals[Number(token)]; });
+                  return '<div class="exam-column exam-column-weight-' + ratios[n] + '">' +
+                    render(body, opts).html + "</div>";
+                }).join("") + "</div>";
+            }
+            i = layoutEnd;
+            paraStart = true;
+            continue;
+          }
+        }
+      }
       var bank = trimmed.match(/^\[word-bank(?: columns="([1-9]\d*)")?( boxed="true")?(?: separator="(slash|comma)")?\]$/);
       if (bank) {
         var stop = i + 1;

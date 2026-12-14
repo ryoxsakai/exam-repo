@@ -1804,3 +1804,47 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   text-align: left;
 }
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
+
+/* Tagged tables use the existing alignment and choice renderer. */
+.exam-table-tagged { width: 100%; table-layout: fixed; }
+.exam-table-tagged th { font-weight: 600; }
+.exam-table-tagged th,
+.exam-table-tagged td { overflow-wrap: anywhere; }
+.exam-table-borders-rows :is(th, td) { border-width: 0 0 1px; }
+.exam-table-borders-none :is(th, td) { border: 0; }
+
+/* Flex basis changes as a group: a narrow parent stacks every column.
+   No viewport dependency, including the separate booklet document. */
+.exam-columns {
+  --exam-column-cutoff: 30rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .8em 1.25em;
+  margin: .8em 0;
+}
+.exam-columns-3 { --exam-column-cutoff: 37rem; }
+.exam-columns-2.exam-columns-mixed-ratio { --exam-column-cutoff: 34rem; }
+.exam-columns-3.exam-columns-mixed-ratio,
+.exam-columns-2.exam-columns-wide-ratio { --exam-column-cutoff: 40rem; }
+.exam-columns-3.exam-columns-wide-ratio { --exam-column-cutoff: 45rem; }
+.exam-column {
+  flex: var(--exam-column-weight, 1) 1 clamp(0px, calc((var(--exam-column-cutoff) - 100%) * 999), 100%);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.exam-column-weight-2 { --exam-column-weight: 2; }
+.exam-column-weight-3 { --exam-column-weight: 3; }
+.exam-column-weight-4 { --exam-column-weight: 4; }
+.exam-column > :first-child { margin-top: 0; }
+.exam-column > :last-child { margin-bottom: 0; }
+.exam-column img { max-width: 100%; height: auto; }
+
+@media print {
+  #print-area .exam-table-tagged { break-inside: auto; page-break-inside: auto; }
+  #print-area .exam-table-tagged tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-area .exam-table-tagged th { font-weight: 600; }
+  #print-area .exam-table-borders-rows :is(th, td) { border-width: 0 0 1px !important; }
+  #print-area .exam-table-borders-none :is(th, td) { border: 0 !important; }
+}
