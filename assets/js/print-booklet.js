@@ -67,6 +67,17 @@
         if (!node.style.display) node.style.display = frame.contentWindow.getComputedStyle(node).display;
       });
       source.remove(); sourceStyle.remove();
+      // Splitting a short run of empty ruled rows at a page edge can make
+      // Paged.js resume at the start of its enclosing question, replaying it.
+      // Only keep short ruled fields intact in the booklet clone. Long fields
+      // and character grids must retain their normal pagination.
+      Array.from(source.querySelectorAll(".print-writing-space-tagged")).forEach(function (field) {
+        if (field.children.length <= 8 && field.firstElementChild &&
+            field.firstElementChild.classList.contains("print-writing-line")) {
+          field.classList.add("booklet-short-lines");
+        }
+      });
+      css += "\n.booklet-source .booklet-short-lines{break-inside:avoid;page-break-inside:avoid;}";
       var answerStart = source.querySelector(".print-exam-a, .print-part-a");
       if (answerStart) answerStart.setAttribute("data-booklet-answer-start", "true");
       var previewer = new frame.contentWindow.PagedModule.Previewer();

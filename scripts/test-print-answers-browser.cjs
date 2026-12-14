@@ -15,7 +15,8 @@ const source=JSON.stringify(questions);
 const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runPrint,printField,alignPrintQuestionBadges};';
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.PANEL_CHROMIUM?{executablePath:process.env.PANEL_CHROMIUM}:{})});
- try{for(const width of [1280,390]){
+ try{await require('./test-booklet-ruled-lines.cjs')(browser);
+ for(const width of [1280,390]){
   const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block'});
   const errors=[];context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
   await context.route('**/*',async route=>{

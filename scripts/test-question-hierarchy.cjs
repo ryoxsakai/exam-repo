@@ -7,6 +7,7 @@ browser.window = browser; vm.createContext(browser);
 for (const file of ['store','markup']) vm.runInContext(read('assets/js/'+file+'.js'), browser);
 vm.runInContext(read('assets/js/viewer.js').replace('document.addEventListener("DOMContentLoaded", init);','window.hierarchyTest={renumberPrintSections,buildPrintHtml,renderOptimizedAnswers,optimizePrintChoices};'), browser);
 const M=browser.Markup, api=browser.hierarchyTest;
+require('./test-short-answer-groups.cjs')(api, M);
 const text='{{問7}} Parent instruction\n{{{(4)}}} Child instruction\n((1)) First choice\n((2)) Second choice\n{{{{(a)}}}} Grandchild instruction\n（（１）） Grandchild first\n((2)) Grandchild second\nGrandchild body.\n{{{(6)}}} Second child\n| A | B |\n| --- | --- |\n| One | Two |\n{{問8}} Next parent';
 const result=M.render(text);
 assert.equal((result.html.match(/class="question-subgroup question-subgroup-level-2"/g)||[]).length,2);

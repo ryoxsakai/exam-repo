@@ -2222,6 +2222,44 @@
       boxed.outline = true;
       return boxed;
     }
+    // A bare parent followed by one short answer per child can share a row.
+    // Keep the hierarchy, order and label styling. Larger or ambiguous blocks
+    // (continuations, grandchildren, tables, notes) stay in the normal renderer.
+    if (!/##|:::|\|/.test(text) && lines.some(function (line) {
+      return /^\s*(?:\{\{\{(?!\{)|\[\[\uE174)/.test(line);
+    })) {
+      var chunks = [], start = 0;
+      for (var i = 0; i < lines.length; i++) {
+        var parent = matchAnswerMarker(lines[i]);
+        if (!parent || parent[2].trim()) continue;
+        var end = i + 1;
+        while (end < lines.length && !matchAnswerMarker(lines[end])) end++;
+        var rows = lines.slice(i + 1, end).filter(function (row) { return row.trim(); });
+        var kind = "", items = [];
+        var valid = rows.length >= 2 && rows.every(function (row) {
+          var child = row.match(/^\s*\{\{\{([^{}\[\]<>\r\n]{1,24})\}\}\}[ \t　]+(.+?)\s*$/);
+          var part = child || row.match(/^\s*\[\[(\uE174[^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
+          var type = child ? "question" : "blank";
+          if (!part || (kind && kind !== type) || part[2].length > 32 ||
+              !/^(?:\[circled\][^\[\]\s]+\[\/circled\]|[（(]{2}[^()（）\s]+[）)]{2}|[○〇×]|[A-Za-z0-9’'-]+(?:[ ]+[A-Za-z0-9’'-]+){0,2})$/.test(part[2])) return false;
+          kind = type;
+          var badge = child ? Markup.questionBadge({ label: part[1], level: 2 }) : Markup.blankHtml(part[1]);
+          items.push('<div class="print-answer-item">' + badge +
+            '<div class="print-answer-text">' + Markup.render(part[2], options).html + '</div></div>');
+          return true;
+        });
+        if (!valid) continue;
+        chunks.push(Markup.render(lines.slice(start, i + 1).join("\n"), options).html);
+        chunks.push('<div class="question-subgroup question-subgroup-level-2"><div class="print-answer-group">' +
+          items.join("") + '</div></div>');
+        start = end;
+        i = end - 1;
+      }
+      if (chunks.length) {
+        if (start < lines.length) chunks.push(Markup.render(lines.slice(start).join("\n"), options).html);
+        return chunks.join("");
+      }
+    }
     // Standalone blank-number answers use the same layout. Keep blanks inside
     // {{question}} answers in their existing body rather than splitting them.
     var blankAnswers = !lines.some(function (line) { return matchAnswerMarker(line); }) &&
