@@ -2002,9 +2002,20 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
         .bind(changeId, auditId, auth.client_id, Number(audit.question_id), Number(audit.exam_id), Number(audit.question_number), String(audit.target_field), storageField, String(audit.reason), String(audit.original_storage_text), String(audit.proposed_storage_text), String(audit.original_storage_hash), proposalHash),
       env.DB.prepare("UPDATE mcp_question_audits SET status = 'applied', used_at = ? WHERE id = ? AND client_id = ? AND status = 'prepared' AND used_at IS NULL AND EXISTS (SELECT 1 FROM mcp_question_changes WHERE audit_id = ?)")
         .bind(now, auditId, auth.client_id, auditId),
+      // Verify the exact write, history row and consumed proposal in the same
+      // batch. Counting changes can include the questions_updated_at trigger.
+      env.DB.prepare(`SELECT 1 AS applied FROM questions q
+        JOIN mcp_question_audits a ON a.question_id = q.id
+        JOIN mcp_question_changes c ON c.audit_id = a.id AND c.question_id = q.id AND c.client_id = a.client_id
+        WHERE q.id = ? AND a.id = ? AND a.client_id = ? AND c.id = ?
+          AND a.status = 'applied' AND a.used_at = ? AND a.proposal_hash = ?
+          AND c.before_hash = a.original_storage_hash AND c.after_hash = a.proposal_hash
+          AND q.${storageField} = a.proposed_storage_text AND c.after_text = q.${storageField}
+          AND c.before_text = a.original_storage_text`)
+        .bind(Number(audit.question_id), auditId, auth.client_id, changeId, now, proposalHash),
     ];
     const results = await env.DB.batch(statements);
-    if (d1Changes(results[0]) !== 1 || d1Changes(results[1]) !== 1 || d1Changes(results[2]) !== 1) throw new Error("Correction was not applied because the audited state no longer matched");
+    if (results[3]?.results?.[0]?.applied !== 1) throw new Error("Correction was not applied because the audited state no longer matched");
     const indexUpdated = await safeRefreshUniversityIndexForExam(env, Number(audit.exam_id));
 
     return {
