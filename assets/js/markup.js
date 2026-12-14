@@ -1150,6 +1150,12 @@
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
+      // A complete subscript such as [subscript](12)[/subscript] looks
+      // like a Markdown link. Keep the paired tag intact for inline().
+      if (link[0] === "[subscript](" &&
+          /^[^\[\]\r\n]*\[\/subscript\]/.test(input.slice(linkStart.lastIndex))) continue;
+      if (link[0] === "[/subscript](" &&
+          /\[subscript\][^\[\]\r\n]+$/.test(input.slice(0, link.index))) continue;
       var depth = 1, pos = link.index + link[0].length, quote = "", angle = false;
       for (; pos < input.length && input[pos] !== "\n"; pos++) {
         if (input[pos] === "\\") { pos++; continue; }
