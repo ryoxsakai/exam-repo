@@ -103,10 +103,6 @@
       else button.removeAttribute('aria-current');
     });
     try { localStorage.setItem(storeKey,String(years[index])); } catch {}
-    const tabs = ui('years'), btn = tabs.children[index];
-    if (btn.offsetLeft < tabs.scrollLeft || btn.offsetLeft + btn.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
-      tabs.scrollLeft = Math.max(0, btn.offsetLeft - (tabs.clientWidth-btn.offsetWidth)/2);
-    }
     const yearRows = current.rows.filter(r => r.year === years[index]).sort((a,b) =>
       collator.compare(readings[a.university_name] || a.university_name,readings[b.university_name] || b.university_name) ||
       dateOrder.indexOf(a.schedule)-dateOrder.indexOf(b.schedule));
