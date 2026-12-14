@@ -47,7 +47,7 @@
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label",
     blank: "size mode label", mark: "label", "insert-slot": "label", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
-    "answer-lines": "rows", "answer-box": "min max", boxed: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max", boxed: "", annotation: "",
     "word-bank": "columns boxed separator", pronunciation: "", syllable: "label",
     table: "borders", columns: "count widths", column: ""
   };
@@ -186,7 +186,9 @@
       case "no-indent": return "@@";
       case "break": return "<br>";
       case "divider": return "----";
-      case "answer-lines": return /^(?:[1-9]\d?|100)$/.test(a.rows) ? "[answer-lines::" + a.rows + "]" : null;
+      case "answer-lines":
+        if (!/^(?:[1-9]\d?|100)$/.test(a.rows) || ("count" in a && a.count !== "words")) return null;
+        return "[answer-lines::" + a.rows + (a.count ? ":words" : "") + "]";
       case "answer-box":
         var valid = function (v) { return /^[1-9]\d{0,2}$/.test(v) && +v <= 400; };
         if (!valid(a.max) || (a.min && (!valid(a.min) || +a.min > +a.max))) return null;
@@ -1130,11 +1132,17 @@
   // 段落先頭の [1] [2] は全セクションで段落番号バッジに変換する。
   // opts.paraNum=true（本文・和訳セクション）のときは、さらにバッジの無い段落先頭に字下げを付ける。
   // opts.zenyaku=true（全訳セクション）のとき、段落番号・《…》見出しの無い段落を字下げする。
-  function answerLinesHtml(rows, tagged) {
+  function answerLinesHtml(rows, tagged, countWords) {
     if (!Number.isInteger(rows) || rows < 1 || rows > 100) return "";
+    var counted = tagged && countWords === true;
+    var line = '<div class="print-writing-line"></div>';
+    // Keep the last ruled line and the small total box on the same sheet.
+    var end = counted ? '<div class="print-writing-end">' + line +
+      '<div class="print-answer-word-count"></div></div>' : "";
     return '<div class="print-writing-space' + (tagged ? ' print-writing-space-tagged' : '') +
-      '" role="img" aria-label="' + (tagged ? '' : '英作文の') + '解答欄（' + rows + '行）">' +
-      '<div class="print-writing-line"></div>'.repeat(rows) + '</div>';
+      '"' + (counted ? ' data-count-words' : '') +
+      ' role="img" aria-label="' + (tagged ? '' : '英作文の') + '解答欄（' + rows + '行）' +
+      (counted ? '・総語数欄' : '') + '">' + line.repeat(rows - (counted ? 1 : 0)) + end + '</div>';
   }
 
   function answerBoxHtml(minimum, maximum, mode) {
@@ -1411,11 +1419,13 @@
         continue;
       }
       // Standalone print metadata. Literal/annotation blocks are already protected.
-      var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)\]$/);
+      var requestedLines = trimmed.match(/^\[answer-lines::([1-9][0-9]?|100)(:words)?\]$/);
       if (requestedLines) {
-        if (opts && opts.answerLines === "print") html += answerLinesHtml(Number(requestedLines[1]), true);
+        var countWords = !!requestedLines[2];
+        if (opts && opts.answerLines === "print") html += answerLinesHtml(Number(requestedLines[1]), true, countWords);
         else if (opts && opts.answerLines === "placeholder") {
-          html += '<span hidden data-print-answer-lines="' + requestedLines[1] + '"></span>';
+          html += '<span hidden data-print-answer-lines="' + requestedLines[1] + '"' +
+            (countWords ? ' data-count-words' : '') + '></span>';
         }
         continue;
       }

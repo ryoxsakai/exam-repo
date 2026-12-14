@@ -2110,7 +2110,8 @@
       if (!kept.length) sec.parentNode.removeChild(sec);
     });
     $all("[data-print-answer-lines]", clone).forEach(function (node) {
-      node.outerHTML = Markup.answerLinesHtml(Number(node.getAttribute("data-print-answer-lines")), true);
+      node.outerHTML = Markup.answerLinesHtml(Number(node.getAttribute("data-print-answer-lines")), true,
+        node.hasAttribute("data-count-words"));
     });
     area.innerHTML = '<h1 class="print-title">' + esc(el("exam-modal-title").textContent) + "</h1>" +
       clone.innerHTML;

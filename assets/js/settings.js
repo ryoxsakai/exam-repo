@@ -1804,6 +1804,7 @@
     { code: '[paragraph]1[/paragraph] [note id="a" headword="capillary" meaning="毛細血管"]capillaries[/note]\n[notes ref="a" /]', desc: "段落番号・語注と表示位置" },
     { code: '[boxed]\nInsert this sentence here.  \n[/boxed]\n[annotation]\n※ 原文の注記\n[/annotation]', desc: "四角枠と自由注（開始と終了は単独行）" },
     { code: '[answer-lines rows="3" /]\n[answer-box min="80" max="100" /]', desc: "記述欄（問題の印刷時のみ表示）" },
+    { code: '[answer-lines rows="12" count="words" /]', desc: "総語数の記入を求める英作文（問題の印刷時のみ表示）" },
     { code: "{{問1}} 次の文を読みなさい。", desc: "大問見出し（行頭）" },
     { code: "{{問1}} 親の設問\n{{{(1)}}} 子の設問\n{{{{(a)}}}} 孫の設問", desc: "設問の階層（括弧2個=親、3個=子、4個=孫）。番号は原文どおり保持" },
     { code: "Fill in [[1]] and [[A]].", desc: "空所バッジ" },

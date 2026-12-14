@@ -45,6 +45,25 @@ for (const bad of ['[answer-lines::0]','[answer-lines::-5]','[answer-lines::101]
 assert(example.renderField('設問', '', tagged, null).includes('hidden data-print-answer-lines="3"'));
 assert(!example.renderField('解説', '', '[answer-lines::5]', null).includes('data-print-answer-lines'));
 console.log('PASS: exact and ordered rows, multiple tags, default fallback, validity, literals and hidden viewer placeholders');
+const counted = '[answer-lines rows="12" count="words" /]';
+const essayExam = { questions: [{ question_number:1, category:'英作文',
+  problem_text:'{{問題}}\nWrite an essay.\n' + counted + '\n{{解答}}\nSample.\n' + counted }] };
+for (const writingSpace of [true, false]) {
+  const printed = example.buildPrintHtml(essayExam, {...opts, writingSpace}, false);
+  assert.equal((printed.match(/class="print-writing-line"/g)||[]).length,12);
+  assert.equal((printed.match(/class="print-answer-word-count"/g)||[]).length,1);
+  assert(!printed.includes('answer-lines::'));
+  assert(!example.buildPrintHtml(essayExam, {...opts, writingSpace, side:'answer'}, false).includes('print-answer-word-count'));
+}
+assert.equal(Markup.render(counted).html, '');
+assert.equal(Markup.strip(counted), '');
+assert(!html.includes('print-answer-word-count'));
+assert.match(example.renderField('設問','',counted,null), /hidden data-print-answer-lines="12" data-count-words/);
+for (const src of ['[answer-lines rows="1" count="word" /]', '[answer-lines rows="0" count="words" /]',
+    '[answer-lines rows="101" count="words" /]', 'Inline ' + counted, ':::注釈\n' + counted + '\n:::']) {
+  assert(!Markup.render(src,{answerLines:'print'}).html.includes('print-answer-word-count'));
+}
+assert.equal((Markup.render('[answer-lines count="words" rows="1" /]',{answerLines:'print'}).html.match(/class="print-writing-line"/g)||[]).length,1);
 const boxProblem = '{{設問}}\n{{問1}} Explain the passage.\n[answer-box::80-100]\n{{問2}} Explain the example.\n[answer-box::95]\n{{解答}}\nModel response\n[answer-box::25]';
 const boxExam = {...exam, questions: [{question_number:1, category:'英作文', problem_text:boxProblem}]};
 const boxHtml = example.buildPrintHtml(boxExam, opts, false);
@@ -83,7 +102,7 @@ if (process.env.RUN_BROWSER === '1') {
       const page = await browser.newPage();
       page.on("pageerror", e => console.error(e.message));
 
-      const long = Markup.render('[answer-lines::65]', {answerLines:'print'}).html;
+      const long = Markup.render('[answer-lines rows="65" count="words" /]', {answerLines:'print'}).html;
       const stepped = Markup.render('[answer-box::150]', {answerLines:'print'}).html;
       const fixture = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><main id="print-area" class="print-out">' + html + boxHtml + stepped + long + '</main>';
       await page.route(origin+'/**', async route => {
@@ -96,6 +115,18 @@ if (process.env.RUN_BROWSER === '1') {
       await page.goto(origin);
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('#print-area .print-writing-line').count(),92);
+      const countBox = isBooklet => {
+        const doc = isBooklet ? document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument : document;
+        const scope = doc.querySelector(isBooklet ? '#booklet-pages' : '#print-area') || doc;
+        const boxes = [...scope.querySelectorAll('.print-answer-word-count')];
+        if (boxes.length !== 1) return false;
+        const last = boxes[0].previousElementSibling;
+        if (!last || !last.classList.contains('print-writing-line')) return false;
+        const box = boxes[0].getBoundingClientRect(), line = last.getBoundingClientRect();
+        return Math.abs(line.right-box.right)<1 && box.top>line.bottom && box.width>=70 && box.height>=28 &&
+          parseFloat(doc.defaultView.getComputedStyle(boxes[0]).borderLeftWidth)>0;
+      };
+      assert(await page.evaluate(countBox,false), 'One total box below the right end of the last line');
       const sizes = await page.locator('[data-print-answer-box="print"]').first().evaluate(el => ({
         usesFullWidth: Math.abs(el.getBoundingClientRect().width - el.parentElement.clientWidth) < 1,
         rows:[...el.querySelectorAll('.print-answer-box-row')].map(row => row.children.length),
@@ -162,6 +193,28 @@ if (process.env.RUN_BROWSER === '1') {
       const cellsInBooklet = await page.evaluate(() => document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument.querySelectorAll('.pagedjs_page .print-answer-box-cell').length);
       assert.equal(cellsInBooklet,345);
       checkBorders(await page.evaluate(readBorders, true));
+      assert(await page.evaluate(countBox,true), 'The total and the last ruled line stay together in a booklet');
+      const replay = await page.evaluate(async () => {
+        const doc = document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument;
+        const copy = doc.documentElement.cloneNode(true);
+        copy.querySelectorAll('script').forEach(node => node.remove());
+        const frame = document.createElement('iframe');
+        frame.width = 794;
+        frame.height = 1123;
+        const done = new Promise(resolve => { frame.onload = resolve; });
+        frame.srcdoc = '<!doctype html>' + copy.outerHTML;
+        document.body.appendChild(frame);
+        await done;
+        const rows = [...frame.contentDocument.querySelectorAll('[data-count-words] .print-writing-line')];
+        const width = (el,side) => parseFloat(frame.contentWindow.getComputedStyle(el)['border'+side+'Width']);
+        const result = {n:rows.length, borders: rows.every(row => ['Top','Left','Right'].every(side=>width(row,side)>0)),
+          bottom: width(rows.at(-1),'Bottom'), total: width(frame.contentDocument.querySelector('.print-answer-word-count'),'Bottom')};
+        frame.remove();
+        return result;
+      });
+      assert.equal(replay.n,65);
+      assert(replay.borders && replay.bottom>0 && replay.total>0, 'All counted field strokes survive booklet PDF export');
+
       if (process.env.EXAM_TEST_BOOKLET_PDF) {
         const printable = await page.evaluate(() => {
           const doc = document.querySelector('iframe[title="冊子印刷用ドキュメント"]').contentDocument;
@@ -178,7 +231,7 @@ if (process.env.RUN_BROWSER === '1') {
       assert.equal(rows.reduce((a,b)=>a+b,0),92);
       assert(rows.filter(x=>x>0).length>=3, '65-line answer box flows across pages');
       await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="exam-modal-title">Fixture</div><div id="exam-modal-body"><section class="exam-section">' +
-        example.renderField('設問', '', '{{問1}} Translate.\n[answer-lines::7]\n[answer-box::80-100]', null) +
+        example.renderField('設問', '', '{{問1}} Translate.\n[answer-lines rows="7" count="words" /]\n[answer-box::80-100]', null) +
         example.renderField('解答', '', 'Response\n[answer-lines::9]', null) + '</section></div><div id="print-area"></div>');
       await page.addScriptTag({path:path.join(root,'assets/js/markup.js')});
       await page.addScriptTag({path:path.join(root,'assets/js/store.js')});
@@ -191,7 +244,9 @@ if (process.env.RUN_BROWSER === '1') {
         .replace('document.addEventListener("DOMContentLoaded", init);','window.directPrint=printExam;')});
       assert.equal(await page.locator('#exam-modal-body .print-writing-space:not([data-print-answer-box])').count(),0);
       assert.equal(await page.locator('#exam-modal-body [data-print-answer-box]').isVisible(),false);
+      assert.equal(await page.locator('#exam-modal-body .print-answer-word-count').count(),0);
       await page.evaluate(() => directPrint());
+      assert.equal(await page.locator('#print-area .print-answer-word-count').count(),1);
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('#print-area .print-answer-box-cell').count(),100);
       assert.equal(await page.locator('#print-area [data-print-answer-box]').isVisible(),true);
@@ -199,6 +254,12 @@ if (process.env.RUN_BROWSER === '1') {
       assert.equal(await page.evaluate(() => window.didPrint),true);
       assert.equal(await page.locator('#print-area .print-writing-line').count(),7);
       assert.equal(await page.locator('#print-area [data-print-answer-lines]').count(),0);
+      await page.emulateMedia({media:'screen'});
+      const attribution = 'https://example.test/' + 'long_file_name_for_a_figure_'.repeat(6) + '.png';
+      await page.setContent('<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css">' +
+        '<div class="exam-doc" style="width:280px">' + Markup.render('[source]' + attribution + '[/source]').html + '</div>');
+      assert.equal(await page.locator('.cite').textContent(),attribution);
+      assert(await page.locator('.exam-doc').evaluate(e => e.scrollWidth<=e.clientWidth), 'Long source fits the mobile body');
       console.log('PASS: A4 PDF generated; booklet retains all 92 rows across pages, and modal prints only the tagged problem rows', rows);
     } finally {await browser.close();}
   })().catch(e=>{console.error(e);process.exitCode=1;});
