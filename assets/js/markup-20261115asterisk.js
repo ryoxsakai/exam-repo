@@ -831,6 +831,9 @@
       // 下線・波線に隣接する番号・単独記号は下付き。旧 ~~(1)~~ 記法も解釈する。
       // 語内下線 c__o__st の c や ((5)) __th__ough の選択肢は番号にしない。
       if ((m = rem.match(/^(?:~~([（(][^~()（）]*[）)])~~|([（(][^()（）]*[）)])|[（(]{2}([^()（）]+)[）)]{2}|([0-9]{1,2}|[A-Za-zぁ-ゖァ-ヺ])(?=__|~~|==))[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/)) &&
+          // "the underlined part (2) __into Japanese__": (2) refers to the passage.
+          !(m[2] && /[ \t]$/.test(m[0]) && /\bunderlined\s+part\s+$/i.test(out) &&
+            /^__in(?:to)? (?:Japanese|English)__/i.test(rem.slice(m[0].length))) &&
           (!(m[3] || m[4]) || !/^(?:==[^=]+==|__[^_]+__|~~(?!~)[^~]+~~)[A-Za-z]/.test(rem.slice(m[0].length))) &&
           !(footnotes.phoneticWords && (m[3] || (m[4] && /^[a-z]$/.test(m[4]))) && /^__[A-Za-z]+__/.test(rem.slice(m[0].length)))) {
         var marker = m[1] || m[2];

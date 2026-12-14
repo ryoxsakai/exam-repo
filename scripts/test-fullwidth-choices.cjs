@@ -66,6 +66,18 @@ assert.equal(JSON.stringify(data), stored, 'render/strip do not rewrite stored s
 for (const input of ['（（５）） __th__ough', '（（１）） c__o__st　((2)) e__x__amine']) {
  assert.doesNotMatch(render(input), /underline-marker/);
 }
+// A reference in a translation prompt ends before the independently underlined instruction.
+for (const word of ['in Japanese', 'into Japanese', 'into English']) {
+ const prompt = 'Translate the underlined part (2) [underlined]' + word + '[/underlined].';
+ const html = render(prompt);
+ assert.ok(html.includes('</exam-marker-fit> <u>' + word + '</u>.'), html);
+ assert.ok(html.replace(/<[^>]+>/g, '').endsWith('part (2) ' + word + '.'), html);
+ assert.doesNotMatch(html, /underline-marker/);
+ assert.equal(render(M.normalizeTags(prompt)), html);
+}
+assert.match(render('Read (A) __a phrase__.'), /underline-marker/);
+assert.match(render('Read [underlined label="(2)"]in English[/underlined].'), /underline-marker/);
+assert.match(render('the underlined part (2)__into Japanese__'), /underline-marker/);
 // Exercise the real viewer preprocessing without a DOM or released-asset substitution.
 const viewer = {Difficulty: {BAND_LABEL: {}}, document: {addEventListener() {}},
  UI: {el: () => null, escapeHtml: s => String(s)}, Store: {getFavCollapsed: () => ({})}, Markup: M};
