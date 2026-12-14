@@ -144,3 +144,19 @@ if (process.argv.includes('--browser')) (async () => {
   console.log('PASS: desktop/mobile screen/print real choice grouping, normalized duplicate boundaries and prose boundaries');
  } finally { await browser.close(); }
 })().catch(error => {console.error(error); process.exitCode = 1;});
+
+// Only a complete, uniformly numbered box participates in choice layout.
+const pair = '[choice label="1" /] [italic]one[/italic]\n[choice label="2" /] two';
+const framed = body => '[boxed]\n' + body + '\n[/boxed]';
+const counted = render('[no-indent /]Options\n' + framed(pair));
+assert.equal(count(counted, 'class="answer-choice"'), 2);
+assert(counted.includes('exam-boxed-choice-set') && counted.includes('exam-boxed-choices'));
+assert(counted.indexOf('Options') < counted.indexOf('one'));
+assert(render(framed(pair)).includes('exam-boxed-choices'));
+assert(!render(framed(pair)).includes('exam-boxed-choice-set'));
+for (const body of [pair.split('\n')[0],pair+'\nText',pair.replace('label="2"','label="1"'),
+    pair.replaceAll('choice','circled'),pair.replace('\n',' '),'[A]\nSentence.']) {
+  const output=render(framed(body));
+  assert(output.includes('class="exam-boxed-passage"') && !output.includes('exam-boxed-choices'));
+}
+assert(!render('[boxed]\n'+pair).includes('exam-boxed-choices'));

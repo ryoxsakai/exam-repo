@@ -86,6 +86,12 @@
     return valid && current === null && columns.length === count ? columns : null;
   }
 
+  function choiceRowHtml(match, footnotes) {
+    return '<div class="answer-choice">' + choiceLabelHtml(match[1], "answer-choice-label") +
+      '<span class="answer-choice-text">' +
+      (match[2] ? inline(match[2], footnotes) : "") + "</span></div>";
+  }
+
   function layoutTableLines(body) {
     var rows = body.trim().split(/\r?\n/);
     if (rows.length < 2 || !isTableSep(rows[1]) || !rows.every(hasTableSeparator)) return null;
@@ -1344,6 +1350,30 @@
           continue;
         }
       }
+      // A run of numbered options may be enclosed by a single printed frame.
+      // Restrict this to complete, distinct, single-option lines. A lone
+      // insertion, mixed prose, and inline circled labels keep the old layout.
+      var caption = trimmed.match(/^@@\s*([^{}\[\]<>]{1,48})$/);
+      var startBox = caption ? i + 1 : i;
+      if (lines[startBox] && lines[startBox].trim() === "[boxed]") {
+        var lastBox = startBox + 1, options = [], labels = [];
+        for (; lastBox < lines.length; lastBox++) {
+          var option = lines[lastBox].trim().match(/^\(\(([^()（）]+)\)\)[ \t\u3000]+(.+)$/);
+          if (!option || /[（(]{2}[^()（）]+[）)]{2}/.test(option[2]) || labels.indexOf(option[1]) >= 0) break;
+          labels.push(option[1]);
+          options.push(option);
+        }
+        if (options.length > 1 && lastBox < lines.length && lines[lastBox].trim() === "[/boxed]") {
+          if (caption) html += '<div class="exam-boxed-choice-set"><span class="blk">' +
+            inline(caption[1].trim(), footnotes) + '</span>';
+          html += '<div class="exam-boxed-passage exam-boxed-choices">' +
+            options.map(function (option) { return choiceRowHtml(option, footnotes); }).join("") + '</div>';
+          if (caption) html += '</div>';
+          i = lastBox;
+          paraStart = true;
+          continue;
+        }
+      }
       // A boxed insertion unit is inline-marked prose, not another section.
       // Leave an unmatched, empty or nested start visible rather than swallowing text.
       if (trimmed === "[boxed]") {
@@ -1568,9 +1598,7 @@
       // A circled label inside a blank is not another answer choice in this row.
       var choiceCount = (line.replace(/\[\[[^\]\r\n]*\]\]/g, "").match(/[（(]{2}[^()（）]+[）)]{2}/g) || []).length;
       if (cm && choiceCount === 1 && !/^[（(]{2}[^()（）]+[）)]{2}(?:==[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/.test(trimmed)) {
-        html += '<div class="answer-choice">' + choiceLabelHtml(cm[1], "answer-choice-label") +
-                '<span class="answer-choice-text">' +
-                (cm[2] ? inline(cm[2], footnotes) : "") + "</span></div>";
+        html += choiceRowHtml(cm, footnotes);
         paraStart = true;
         continue;
       }

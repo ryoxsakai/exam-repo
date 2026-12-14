@@ -3016,7 +3016,10 @@
 
   // Only consecutive standalone choices belong to a group; prose and blank badges are boundaries.
   function optimizePrintChoices(root, forPrint) {
-    $all(".print-part-q .exam-doc, .print-part-q .question-subgroup, .exam-field[data-sectype=\"問題\"] .exam-doc, .exam-field[data-sectype=\"問題\"] .question-subgroup, .exam-field[data-sectype=\"設問\"] .exam-doc, .exam-field[data-sectype=\"設問\"] .question-subgroup", root).forEach(function (doc) {
+    var containers = [".print-part-q", '.exam-field[data-sectype="問題"]', '.exam-field[data-sectype="設問"]'];
+    $all(containers.map(function (scope) {
+      return scope + " .exam-doc, " + scope + " .question-subgroup, " + scope + " .exam-boxed-choices";
+    }).join(", "), root).forEach(function (doc) {
       var node = doc.firstElementChild;
       while (node) {
         if (!node.classList.contains("answer-choice")) { node = node.nextElementSibling; continue; }
@@ -3067,6 +3070,10 @@
       if (forPrint && group.closest(".question-subgroup")) {
         var depth = group.closest(".question-subgroup-level-3") ? 2 : 1;
         width -= depth * fontSize;
+      }
+      if (forPrint && group.closest(".exam-boxed-choices")) {
+        // The offscreen print probe has no frame, unlike the printed box.
+        width -= 1.2 * fontSize + 2;
       }
       var children = Array.prototype.slice.call(group.children), maxWidth = 0;
       children.forEach(function (choice) {
