@@ -784,6 +784,24 @@ body.sortlist-dragging-touch .sort-item * {
 .question-block-header.question-level-3 { margin-top: 8px; }
 .question-block-header.question-level-2,
 .question-block-header.question-level-3 { break-after: avoid; page-break-after: avoid; }
+/* Commentary number gutter. Keep each body in ordinary block flow so it
+   remains splittable across print pages rather than becoming a grid row. */
+.exam-commentary-entry {
+  --commentary-gutter: 4.35em;
+  position: relative;
+  margin-block: .55em;
+  margin-inline-start: 0;
+  min-width: 0;
+}
+.exam-commentary-level-2 { margin-inline-start: .7em; }
+.exam-commentary-level-3 { margin-inline-start: 1.4em; }
+.exam-commentary-label { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+.exam-commentary-body { margin-inline-start: var(--commentary-gutter); min-height: 1lh; min-width: 0; }
+.exam-commentary-body > .blk.indent { text-indent: 0; }
+.exam-commentary-body > .blk { overflow-wrap: anywhere; }
+@media print {
+  .exam-commentary-body { orphans: 2; widows: 2; }
+}
 /* リード文中の参照は左右均等の小さな余白。本文・問題の表示は変更しない。 */
 .exam-doc .lead-line .choice-inline,
 .exam-doc .lead-line .blank-badge { margin: 0 .2em; }
