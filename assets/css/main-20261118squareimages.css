@@ -1037,6 +1037,43 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 @media print {
   exam-word-bank.word-bank { overflow: visible; }
 }
+/* Stacked blank references: each labeled row shares its option tracks. */
+.exam-blank-choice-block {
+  container-type: inline-size;
+  margin: .35em 0 .5em;
+}
+.exam-blank-choice-row {
+  display: grid;
+  grid-template-columns: 5.4em minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: .45em;
+  margin: 0 0 .4em;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  text-indent: 0;
+}
+.exam-blank-choice-ref { white-space: nowrap; }
+.exam-blank-choice-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: .6em;
+  row-gap: .15em;
+}
+.exam-blank-choice-option {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  min-width: 0;
+}
+.exam-blank-choice-option > :first-child { flex: 0 0 auto; margin-inline: 0; }
+.exam-blank-choice-text { min-width: 0; overflow-wrap: anywhere; }
+@container (max-width: 36em) {
+  .exam-blank-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 16em) {
+  .exam-blank-choice-options { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* exam-shared:markup:end */
 
 .exam-section-title {
@@ -1718,40 +1755,3 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   text-align: left;
 }
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
-
-/* Stacked blank references: each labeled row shares its option tracks. */
-.exam-blank-choice-block {
-  container-type: inline-size;
-  margin: .35em 0 .5em;
-}
-.exam-blank-choice-row {
-  display: grid;
-  grid-template-columns: 5.4em minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: .45em;
-  margin: 0 0 .4em;
-  break-inside: avoid;
-  page-break-inside: avoid;
-  text-indent: 0;
-}
-.exam-blank-choice-ref { white-space: nowrap; }
-.exam-blank-choice-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  column-gap: .6em;
-  row-gap: .15em;
-}
-.exam-blank-choice-option {
-  display: flex;
-  align-items: baseline;
-  gap: .25em;
-  min-width: 0;
-}
-.exam-blank-choice-option > :first-child { flex: 0 0 auto; margin-inline: 0; }
-.exam-blank-choice-text { min-width: 0; overflow-wrap: anywhere; }
-@container (max-width: 36em) {
-  .exam-blank-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container (max-width: 16em) {
-  .exam-blank-choice-options { grid-template-columns: minmax(0, 1fr); }
-}
