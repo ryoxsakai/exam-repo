@@ -5,9 +5,9 @@ require('../assets/js/markup.js');
 const M = window.Markup;
 const copy = 'Alpha beta gamma delta epsilon eta theta kappa lambda. '.repeat(7).trim();
 const lines = [
-  '[paragraph label="7" /] ',
-  '[paragraph label="7" indent="true" /] ',
-  '[paragraph label=“7” indent=“false” /] ',
+  '[paragraph label="Ⅳ" /] ',
+  '[paragraph label="Ⅳ" indent="true" /] ',
+  '[paragraph label=“Ⅳ” indent=“false” /] ',
   '[paragraph indent="true" /] ',
   '[paragraph indent="false" /] ',
   '[paragraph type="sec" label="7" indent="false" /] ',
@@ -23,6 +23,19 @@ assert.equal(M.render('[paragraph /] ' + copy).html, M.render(lines[4]).html);
 assert.equal(M.render('[paragraph type="sec" label="7" /] ' + copy).html, M.render(lines[5]).html);
 assert.equal(M.render('[paragraph type="sec"]7[/paragraph] ' + copy).html, M.render(lines[5]).html);
 assert.match(M.render(copy).html,/class="blk indent"/);
+for (const label of ["Ⅰ","Ⅳ","Ⅻ","Ⅿ","ⅰ","ⅳ","ⅻ","ⅿ"]) {
+  const normal = M.render('[paragraph label="' + label + '" /] ' + copy);
+  const hanging = M.render('[paragraph label=“' + label + '” indent=“true” /] ' + copy);
+  assert.deepEqual(normal.warnings, []);
+  assert.deepEqual(hanging.warnings, []);
+  assert(normal.html.includes('labelled-paragraph paragraph-no-hang'));
+  assert(hanging.html.includes('class="blk labelled-paragraph"'));
+  assert(normal.html.includes('class="para-badge">' + label + '</span>'));
+  assert.equal(M.strip('[paragraph label="' + label + '" /] ' + copy).trim(),copy);
+}
+assert(M.render('[paragraph type="sec" label="Ⅳ" /] Not valid.').warnings.length);
+assert(M.render('[paragraph label="ⅣⅢ" /] Not valid.').warnings.length);
+
 for (const line of lines) assert.deepEqual(M.render(line).warnings, []);
 assert(M.render('[paragraph indent="no" /] Body').warnings.length);
 assert(M.render('Before [paragraph indent="false" /] Body').warnings.length);
