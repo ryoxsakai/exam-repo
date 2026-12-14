@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { build } = require('../panel/node_modules/esbuild');
 const root = path.resolve(__dirname, '..');
 const row = { exam_id:42, question_number:5, university_name:'獨協医科大学', year:2015, schedule:'前期', category:'長文', label:'文挿入' };
-const question = { ...row, problem_text:'{{リード文}}\nRead the article.\n\n{{本文}}\n[1] A **doctor** studied __memory__ and ##sleep::睡眠##.  [[1]]\n\n| Term | Meaning |\n| --- | --- |\n| a<br>b | c |\nHe studied ##capillaries|capillary::毛細血管## today.\n:::注釈\n** Original table note.\n:::\n\n[2] People need rest. __(1)__ ==(a)== ~~（ア）~~ and <1> reference.\n\n{{設問}}\n{{問1}} Choose ##q@diet::食事##.\n##->q##\n((1)) The first choice.\n((2)) The second choice.\n\n{{全訳}}\n人は休息を必要とする。', answer_text:'問1：②', commentary_text:'本文の第二段落を参照。', translation_text:'人は休息を必要とする。' };
+const question = { ...row, problem_text:'{{リード文}}\nRead the article.\n\n{{本文}}\n[1] A **doctor** studied __memory__ and ##sleep::睡眠##.  [[1]]\n\n| Term | Meaning |\n| --- | --- |\n| a<br>b | c |\nHe studied ##capillaries|capillary::毛細血管## today.\n:::注釈\n** Original table note.\n:::\n\n[2] People need rest. __(1)__ ==(a)== ~~（ア）~~ and <1> reference.\n\n{{設問}}\n{{問1}} Choose ##q@diet::食事##.\n##->q##\n((1)) The first choice.\n((2)) The second choice.\n\n空欄[[Ⅰ]]　((A)) alpha　((B)) beta　((C)) gamma　((D)) delta\n空欄[[Ⅱ]]　((A)) one　((B)) two　((C)) three　((D)) four\n\n{{全訳}}\n人は休息を必要とする。', answer_text:'問1：②', commentary_text:'本文の第二段落を参照。', translation_text:'人は休息を必要とする。' };
 async function main() {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'exam-panel-test-'));
   await build({ entryPoints:[path.join(root,'worker/mcp.ts')], bundle:true, platform:'node', format:'esm', outfile:path.join(tmp,'mcp.mjs') });
@@ -32,6 +32,9 @@ async function main() {
   assert.deepEqual(resource._meta['openai/ui'].availableDisplayModes,['fullscreen']);
   assert.deepEqual(resource._meta.ui.csp.connectDomains,[]);
   assert.ok(resource.text.includes('選択箇所をチャットに共有'));
+  const panelCss = resource.text.match(/<style>([\s\S]*?)<\/style>/)?.[1] || '';
+  assert.match(panelCss, /\.exam-blank-choice-options\s*\{\s*display: grid;/, 'The bundled panel must include choice-column styles');
+  assert.match(panelCss, /@container \(max-width: 36em\)\s*\{\s*\.exam-blank-choice-options/, 'The bundled panel must include narrow choice columns');
   assert.ok((await rpc('resources/read',{uri:'ui://wrong'})).body.error);
   const initial = (await rpc('tools/call',{name:'open_question_browser',arguments:{}})).body.result.structuredContent;
   assert.equal(initial.results[0].exam_id,42); assert.equal(initial.image_base,'https://medical-exam-worker.ryoxsakai.workers.dev');
@@ -86,7 +89,14 @@ async function browserTest(html, initial) {
     assert.doesNotMatch(await frame.locator('#document').innerText(), /##->q##|##q@|:::注釈/);
     assert.equal(await frame.locator('.footnote-section strong').filter({hasText:'capillary'}).count(),1);
     assert.equal(await frame.locator('.footnote-section strong').last().innerText(),'diet');
-    assert.equal(await frame.locator('.blank-badge').count(),1);
+    assert.equal(await frame.locator('.blank-badge').count(),3);
+    const choiceRows = await frame.locator('.exam-blank-choice-options').evaluateAll(rows => rows.map(r => {
+      const start = r.getBoundingClientRect().x;
+      return [...r.children].map(child => child.getBoundingClientRect().x - start);
+    }));
+    assert.equal(choiceRows.length,2);
+    assert.equal(choiceRows[0].length,4);
+    assert.deepEqual(choiceRows[0],choiceRows[1], 'Choice starts match in the embedded panel');
     const markerStyles = await frame.locator('#document .marker-label').evaluateAll(nodes=>nodes.map(n=>{const fit=n.closest('.marker-parentheses-fit'),paint=fit?fit.querySelector('.marker-fit-inner'):n;return {line:getComputedStyle(paint).textDecorationLine,style:getComputedStyle(paint).textDecorationStyle,minimum:getComputedStyle(n).minWidth,fit:!!fit,round:!!n.closest('.marker-parentheses'),nowrap:getComputedStyle(n.closest('.marker-parentheses,.marker-angle')).whiteSpace,font:getComputedStyle(n).fontFamily}}));
     assert.deepEqual(markerStyles.slice(0,3).map(n=>[n.line,n.style]),[['underline','solid'],['underline','double'],['underline','wavy']]);
     assert.ok(markerStyles.every(n=>(n.fit?n.minimum==='0px':n.minimum!=='0px') && n.nowrap==='nowrap' && n.font.startsWith(n.round?'"Noto Serif JP"':'"Exam Parentheses"')));
