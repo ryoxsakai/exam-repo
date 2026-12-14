@@ -110,6 +110,7 @@ async function browserTest(html, initial) {
     const shared=(await page.evaluate(()=>window.contexts))[0]; assert.equal(shared.structuredContent.exam_selection.selected_text,'memory'); assert.equal(shared.structuredContent.exam_selection.exam_id,42); assert.equal(shared.structuredContent.exam_selection.question_number,5);
     assert.match(await frame.locator('#status').innerText(),/添付しました/);
     await frame.locator('#clear-share').click(); await page.waitForFunction(()=>window.contexts.length===2); assert.deepEqual((await page.evaluate(()=>window.contexts))[1].content,[]);
+    assert.deepEqual(await frame.getByRole('tab').allTextContents(), ['問題','解答','解説','全訳']);
     await frame.getByRole('tab',{name:'全訳',exact:true}).click(); assert.match(await frame.locator('#document').innerText(),/人は休息/);
     await frame.getByRole('tab',{name:'問題',exact:true}).click();
     await page.screenshot({path:process.env.PANEL_SCREENSHOT || path.join(os.tmpdir(),'exam-panel.png'),fullPage:true});

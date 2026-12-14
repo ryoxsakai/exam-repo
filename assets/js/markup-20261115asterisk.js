@@ -1657,6 +1657,22 @@
     return sections;
   }
 
+  // 並べ替えるのは各1回の解答・解説・全訳だけ。問題や編集注は元の位置に
+  // 残す。複数組のある旧データや直前のリード文との対応は壊さない。
+  function orderAnswerSections(sections) {
+    var types = ["解答", "解説", "全訳"], items = sections || [], found = [];
+    for (var i = 0; i < items.length; i++) {
+      var rank = types.indexOf(items[i].type);
+      if (rank < 0) continue;
+      if (found[rank] || (i && items[i - 1].type === "リード文")) return items.slice();
+      found[rank] = items[i];
+    }
+    var ordered = found.filter(Boolean), next = 0;
+    return items.map(function (sec) {
+      return types.indexOf(sec.type) < 0 ? sec : ordered[next++];
+    });
+  }
+
   // 「リード文」セクションは独立したセクションにせず、直後のセクションへ統合する
   // （太字・字下げなし @@** ** で先頭に付け、空行を1つ挟んで元のセクション内容を続ける）。
   // 連続する「リード文」はまとめて統合。直後にセクションが無いまま終わる場合はデータを失わないよう
@@ -1836,7 +1852,7 @@
   global.Markup = {
     blankHtml: blankHtml, normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
     questionBadge: questionBadge,
-    mergeLeadSections: mergeLeadSections, extractZenyakuTitle: extractZenyakuTitle,
+    mergeLeadSections: mergeLeadSections, orderAnswerSections: orderAnswerSections, extractZenyakuTitle: extractZenyakuTitle,
     setImageBase: setImageBase, fitMarkerLabels: fitMarkerLabels
   };
   if (typeof module !== "undefined" && module.exports) module.exports = global.Markup;

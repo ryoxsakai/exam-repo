@@ -676,13 +676,13 @@
     openPreview(m || "解析結果プレビュー", body);
   }
 
-  // セクションの種類・順序を保って保存する（表示用のリード文統合は行わない）。
+  // 問題面の順序を保ち、解答面を標準順にして保存する（表示用のリード文統合は行わない）。
   // 先頭の「問題」だけは旧形式と同じく見出しを省略できるが、途中の「問題」は
   // 区切りを必ず書く。省略すると直前のリード文・本文・解説などに取り込まれてしまう。
   function sectionsToStoredText(sections) {
     var problemLines = [];
     var answer = [], commentary = [];
-    (sections || []).forEach(function (sec, i) {
+    Markup.orderAnswerSections(sections).forEach(function (sec, i) {
       var t = sec.text || "";
       if (i > 0 || sec.type !== "問題") problemLines.push("{{" + sec.type + "}}");
       if (t) problemLines.push(t);
@@ -1429,11 +1429,11 @@
           var sections = examSections(q.problem_text);
           var hasAnswer = sections.some(function (s) { return s.type === "解答"; });
           var hasCommentary = sections.some(function (s) { return s.type === "解説"; });
-          sections.forEach(function (sec) {
+          if (q.answer_text && q.answer_text.trim() && !hasAnswer) sections.push({ type: "解答", text: q.answer_text });
+          if (q.commentary_text && q.commentary_text.trim() && !hasCommentary) sections.push({ type: "解説", text: q.commentary_text });
+          Markup.orderAnswerSections(sections).forEach(function (sec) {
             if (sec.text.trim()) fields.push(field(sec.type, SECTION_ICONS[sec.type] || "fa-circle-question", sec.text, sec.metricText));
           });
-          if (q.answer_text && q.answer_text.trim() && !hasAnswer) fields.push(field("解答", "fa-circle-check", q.answer_text));
-          if (q.commentary_text && q.commentary_text.trim() && !hasCommentary) fields.push(field("解説", "fa-comment-dots", q.commentary_text));
           body += '<div class="exam-section">' + fields.join('<hr class="exam-hr exam-field-sep">') + "</div>";
         });
         el("exam-modal-body").innerHTML = body || '<div class="empty">大問が登録されていません。</div>';

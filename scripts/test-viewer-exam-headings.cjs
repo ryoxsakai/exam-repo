@@ -27,4 +27,8 @@ assert.deepEqual(headings('獨協医科',2025,'前期',[1,2],['原本記号']),[
 assert.deepEqual(headings('例',2024,'前期',[1,2]),['大問1','大問2']);
 assert.deepEqual(headings('獨協医科',2024,'1日目',[1,2],[],2),[]);
 assert.match(nodes['exam-modal-title'].textContent,/大問1B$/);
+env.showExam({exam:{id:1,year:2025,university_name:'例',schedule:'前期',questions:[
+  {question_number:1,problem_text:'{{問題}}\nRead.\n{{全訳}}\nTranslation\n{{解答}}\nAnswer',commentary_text:'Explanation'}
+]}},null);
+assert.match(nodes['exam-modal-body'].innerHTML,/Read\.[\s\S]*Answer[\s\S]*Explanation[\s\S]*Translation/);
 console.log('PASS: whole-exam modal headings, fallback labels, explicit labels and single question');
