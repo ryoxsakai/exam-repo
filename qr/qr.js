@@ -13,6 +13,7 @@
     '金沢医科':'KANAZAWA', '関西医科':'KANSAI', '順天堂':'JUNTENDO'
   });
   const schedules = Object.freeze({'1日目':'D1', '2日目':'D2', '前期':'EARLY', '後期':'LATE', '一般':'GENERAL'});
+  const dateOrder = ['前期','1日目','2日目','一般','後期'];
   const editions = Object.freeze({Q:'問題冊子', M:'指導用マニュアル'});
   const years = [2026,2025,2024,2023,2022,2021,2020];
   const collator = new Intl.Collator('ja', {numeric:true});
@@ -110,7 +111,7 @@
       const panel = make('section','year-page');
       panel.setAttribute('aria-label',year + '年度');
       const yearRows = rows.filter(r => r.year === year).sort((a,b) =>
-        collator.compare(a.university_name,b.university_name) || collator.compare(a.schedule,b.schedule));
+        collator.compare(a.university_name,b.university_name) || dateOrder.indexOf(a.schedule)-dateOrder.indexOf(b.schedule));
       const hasOtherDate = new Set(yearRows.filter((r,j,ys) =>
         ys.some((s,k) => j !== k && s.university_name === r.university_name)).map(r=>r.university_name));
       const grid = make('div','exam-grid');
