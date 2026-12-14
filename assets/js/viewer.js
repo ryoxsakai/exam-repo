@@ -2152,7 +2152,7 @@
   function wordCount(text) { return Difficulty.wordCount(text); }
   function markupOpts(label, dialogueSource) {
     var body = isBodySection(label);
-    return { bodyTitles: label === "本文" || label === "全訳", paraNum: body, zenyaku: /全訳|和訳/.test(label), dialogueSource: dialogueSource };
+    return { bodyTitles: label === "本文" || label === "全訳", paraNum: body, zenyaku: /全訳|和訳/.test(label), commentary: label === "解説", dialogueSource: dialogueSource };
   }
   function renderField(label, icon, text, metricText, dialogueSource) {
     var body = isBodySection(label);
