@@ -89,6 +89,39 @@
         item.append(heading, field);
       });
       css += "\n.booklet-source .booklet-short-lines,.booklet-source .booklet-writing-item{break-inside:avoid;page-break-inside:avoid;}";
+      // Keep a trailing run of empty headings with the following material.
+      // Paged.js may ignore break-after:avoid across nested block boundaries.
+      var Paged = frame.contentWindow.PagedModule;
+      Paged.registerHandlers(class BookletHeadings extends Paged.Handler {
+        onOverflow(range, page) {
+          if (!range) return;
+          var heads = page.querySelectorAll(".print-section-head, .print-q-head, .print-field-label");
+          var keep = null;
+          function hasContent(r) {
+            return !!r.toString().trim() || !!r.cloneContents().querySelector(
+              "img,svg,table,.print-writing-space,.print-answer-box,.mark-number,.blank,hr"
+            );
+          }
+          for (var i = heads.length - 1; i >= 0; --i) {
+            var head = heads[i];
+            if (!head.textContent.trim() || range.comparePoint(head, head.childNodes.length) >= 0) continue;
+            var tail = doc.createRange();
+            tail.setStartAfter(head);
+            if (keep) tail.setEndBefore(keep);
+            else tail.setEnd(range.startContainer, range.startOffset);
+            if (hasContent(tail)) break;
+            var parent = head.parentElement;
+            keep = parent && parent.firstElementChild === head && parent.matches(".print-q, .print-field")
+              ? parent : head;
+          }
+          if (keep) {
+            var before = doc.createRange();
+            before.selectNodeContents(page);
+            before.setEndBefore(keep);
+            if (hasContent(before)) range.setStartBefore(keep);
+          }
+        }
+      });
       var answerStart = source.querySelector(".print-exam-a, .print-part-a");
       if (answerStart) answerStart.setAttribute("data-booklet-answer-start", "true");
       var previewer = new frame.contentWindow.PagedModule.Previewer();

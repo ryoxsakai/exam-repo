@@ -21,6 +21,25 @@ module.exports = async function checkRuledLines(browser) {
     await page.goto('https://booklet.test/');
     await page.addScriptTag({url:'assets/js/markup.js'});
     await page.addScriptTag({url:'assets/js/print-booklet.js'});
+    // A heading can fit where the next block cannot. Exercise both the nested
+    // question/field case and a later field in a question already in progress.
+    for (const fieldOnly of [false, true]) {
+      const result = await page.evaluate(async fieldOnly => {
+        const area = document.getElementById('print-area');
+        const spacer = '<div style="height:910px">Before</div>';
+        const field = '<div class="print-field"><div class="print-field-label">Label</div>' +
+          '<div class="exam-doc"><div style="height:135px;break-inside:avoid">First text</div></div></div>';
+        area.innerHTML = '<div class="print-part print-part-q">' +
+          (fieldOnly ? '<div class="print-q">' + spacer : spacer + '<div class="print-q"><div class="print-q-head">Title</div>') +
+          field + '</div></div>';
+        const before = area.innerHTML;
+        const frame = await PrintBooklet.prepare(area, {pageNumbers:true});
+        const pages = Array.from(frame.contentDocument.querySelectorAll('.pagedjs_page_content'));
+        return { pages:pages.map(p => p.textContent), original:before === area.innerHTML };
+      }, fieldOnly);
+      assert.deepEqual(result.pages,['Before',(fieldOnly ? '' : 'Title') + 'LabelFirst text']);
+      assert.ok(result.original);
+    }
     for (const rows of [4, 45]) {
       const data = await page.evaluate(async rows => {
         const area = document.getElementById('print-area');
