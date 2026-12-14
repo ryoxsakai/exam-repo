@@ -49,9 +49,16 @@
         await script('/assets/js/auth.js?v=20261214-google-pilot');
         Auth.init();
       }
-      const user=await new Promise(resolve=>Auth.onChange(resolve));
+      // Firebase restores persisted login asynchronously. The legacy
+      // application's callback also fires immediately with an empty placeholder.
+      const user=await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>{off();reject(Error('従来版のログイン確認がタイムアウトしました。'));},8000);
+        const off=firebase.auth().onAuthStateChanged(current=>{
+          clearTimeout(timeout);off();resolve(current);
+        },error=>{clearTimeout(timeout);off();reject(error);});
+      });
       if(!user){status.textContent='このブラウザで従来版に同じGoogleアカウントでログインしてから、戻ってお試しください。';return;}
-      const token=await Auth.getIdToken(true);
+      const token=await user.getIdToken(true);
       if(!token)throw Error('従来版で再ログインしてください。');
       await call('link-legacy',{token});
       status.textContent='既存のお気に入りと印刷セットを引き継ぎました。';b.hidden=true;e('bridge-description').hidden=true;
