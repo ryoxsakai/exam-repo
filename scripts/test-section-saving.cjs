@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
-const initMarker = '  document.addEventListener("DOMContentLoaded", function () {';
+const initMarker = '  document.addEventListener("DOMContentLoaded", async function () {';
 const settingsSource = read('assets/js/settings.js');
 assert.ok(settingsSource.includes(initMarker), 'Settings test hook must match initialization');
 const nodes = new Map(), errorToasts = [];
