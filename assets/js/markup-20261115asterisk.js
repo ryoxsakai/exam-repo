@@ -1174,6 +1174,12 @@
         html += "</div>"; questionGroups.pop();
       }
     }
+    // Commentary uses one source/render scope (including named notes) while
+    // keeping all lines of an explanation inside its numbered entry.
+    var commentaryOpen = false;
+    function closeCommentaryEntry() {
+      if (commentaryOpen) { html += "</div></div>"; commentaryOpen = false; }
+    }
     var placements = [];
     function noteList(notes) {
       if (!notes.length) return "";
@@ -1280,7 +1286,7 @@
           continue;
         }
       }
-      if (trimmed === "----") { closeQuestionGroups(1); html += '<hr class="exam-hr">'; paraStart = true; continue; }
+      if (trimmed === "----") { closeCommentaryEntry(); closeQuestionGroups(1); html += '<hr class="exam-hr">'; paraStart = true; continue; }
 
       // A paragraph omission occupies one complete line of its current column,
       // including nested questions. Keep the stored token and following paragraph
@@ -1354,13 +1360,26 @@
       // Explicit hierarchy applies to the heading and its following content.
       var qm = questionTag(trimmed);
       if (qm) {
+        closeCommentaryEntry();
+        var rest = trimmed.slice(qm.raw.length).trim();
+        // A short number/letter is a label. A phrase heading like "Writing
+        // Question" is not a number and keeps the ordinary full-width layout.
+        if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {
+          closeQuestionGroups(1);
+          html += '<div class="exam-commentary-entry exam-commentary-level-' + qm.level + '">' +
+            '<div class="exam-commentary-label">' + questionBadge(qm) + '</div><div class="exam-commentary-body">';
+          commentaryOpen = true;
+          if (rest) html += '<span class="blk">' + inline(rest, footnotes) + '</span>';
+          else while (i + 1 < lines.length && !lines[i + 1].trim()) i++;
+          paraStart = !rest;
+          continue;
+        }
         closeQuestionGroups(qm.level);
         if (qm.level > 1) {
           html += '<div class="question-subgroup question-subgroup-level-' + qm.level + '">';
           questionGroups.push(qm.level);
         }
         var levelClass = questionLevelClass(qm.level);
-        var rest = trimmed.slice(qm.raw.length).trim();
         // Paired sentences share the badge's text column, like quoted exchanges.
         // Require an (a)/(b) sequence so ordinary parenthesized prose stays intact.
         var pairPattern = /^(@@)?(\([a-zA-Z]\)|[a-zA-Z]\))[ \t]*(.+)$/;
@@ -1487,6 +1506,7 @@
       paraStart = false;
     }
 
+    closeCommentaryEntry();
     closeQuestionGroups(1);
     // Resolve after parsing so a same-section reference may precede its
     // definition. A failed group stays visible and does not consume any notes.
