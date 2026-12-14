@@ -126,7 +126,7 @@ api.state.config.section_types.pop();
 assert.deepEqual(plain(api.state.config.section_types), ['問題', '本文'], 'Loaded types must not mutate saved configuration');
 
 vm.runInContext(read('assets/js/viewer.js').replace('document.addEventListener("DOMContentLoaded", init);',
-  'window.viewerTest = { examSections, buildPrintHtml, renderField, renumberPrintSections, corpusSectionTypes, questionSectionText };'), browser);
+  'window.viewerTest = { questionSections, examSections, buildPrintHtml, renderField, renumberPrintSections, corpusSectionTypes, questionSectionText };'), browser);
 const stored = api.ingSectionsToQuestion({ sections: plain(fixtures[0]) }).problemText;
 const display = plain(browser.viewerTest.examSections(stored));
 assert.equal(display[0].type, '本文');
@@ -157,6 +157,36 @@ assert.ok(!browser.viewerTest.corpusSectionTypes([editorialQ]).includes('編集�
 assert.doesNotMatch(browser.viewerTest.questionSectionText(editorialQ), /Reference only/);
 assert.equal(browser.viewerTest.questionSectionText(editorialQ, ['編集注']), '');
 console.log(`PASS: ${fixtures.length} fixtures × 4 save/load cycles (${rounds}); both serializers, legacy formats, previews, print, metrics, and type dropdown`);
+
+// Apply the common order only after collecting embedded sections and legacy
+// columns. Never mutate the editor, duplicate content, or reorder the prompts.
+const mixedOrder = [sec('本文','Body'),sec('設問','Choose'),sec('全訳','Translation'),
+  sec('編集注','Note'),sec('解説','Explanation'),sec('解答','Answer')];
+const ordered = [mixedOrder[0],mixedOrder[1],mixedOrder[5],mixedOrder[3],mixedOrder[4],mixedOrder[2]];
+const untouched = JSON.stringify(mixedOrder);
+api.state.reg.sections = mixedOrder;
+assert.deepEqual(sections(api.collectReg().questions[0].problemText),ordered);
+assert.deepEqual(sections(api.ingSectionsToQuestion({sections:mixedOrder}).problemText),ordered);
+api.previewReg();
+assert.match(el('preview-body').innerHTML,/Answer[\s\S]*Explanation[\s\S]*Translation/);
+assert.equal(JSON.stringify(mixedOrder),untouched);
+assert.deepEqual(plain(browser.Markup.orderAnswerSections(ordered)),ordered);
+assert.deepEqual(plain(browser.Markup.orderAnswerSections([mixedOrder[2],mixedOrder[5]])),[mixedOrder[5],mixedOrder[2]]);
+const group = [sec('リード文','For the translation'),mixedOrder[2],mixedOrder[4]];
+assert.deepEqual(plain(browser.Markup.orderAnswerSections(group)), group);
+for (const legacy of [false,true]) {
+  const q = { question_number: 1, problem_text: '{{問題}}\nChoose\n{{全訳}}\nTranslation' +
+    (legacy ? '' : '\n{{解答}}\nAnswer\n{{解説}}\nExplanation'),
+    answer_text: legacy ? 'Answer' : 'Duplicate', commentary_text: legacy ? 'Explanation' : 'Duplicate' };
+  const before = JSON.stringify(q);
+  for (const renumber of [false,true]) {
+    assert.deepEqual(plain(browser.viewerTest.questionSections(q,renumber)).map(s=>s.type),['問題','解答','解説','全訳']);
+    const html = browser.viewerTest.buildPrintHtml({questions:[q]}, {renumber,compactCommentary:renumber,optimizeAnswers:renumber},false);
+    assert.match(html,/Choose[\s\S]*Answer[\s\S]*Explanation[\s\S]*Translation/);
+    assert.doesNotMatch(html,/Duplicate/);
+  }
+  assert.equal(JSON.stringify(q),before);
+}
 
 // Exercise actual save/load entrypoints with an in-memory API and minimal DOM.
 async function editorApiTest() {

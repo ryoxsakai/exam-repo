@@ -7,7 +7,7 @@ const extensions = new OpenAIExtensions(app);
 const $ = id => document.getElementById(id);
 let current = null, field = 'problem_text', selected = '', requestId = 0, attached = false;
 let canShare = false, imageOrigin = '';
-const fieldLabels = { problem_text: '問題', answer_text: '解答', translation_text: '全訳', commentary_text: '解説' };
+const fieldLabels = { problem_text: '問題', answer_text: '解答', commentary_text: '解説', translation_text: '全訳' };
 const markup = window.Markup;
 function status(text) { $('status').textContent = text; }
 function title(q) { return `${q.university_name} ${q.year}年 ${q.schedule || ''} 大問${q.question_number}`.replace(/\s+/g, ' ').trim(); }

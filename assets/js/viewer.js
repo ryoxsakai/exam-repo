@@ -1988,11 +1988,7 @@
     var body = "";
     questions.forEach(function (q) {
       var fields = [];
-      var sections = examSections(q.problem_text);
-      var hasAnswerSection = sections.some(function (s) { return s.type === "解答"; });
-      var hasCommentarySection = sections.some(function (s) { return s.type === "解説"; });
-      if (q.answer_text && q.answer_text.trim() && !hasAnswerSection) sections.push({ type: "解答", text: q.answer_text });
-      if (q.commentary_text && q.commentary_text.trim() && !hasCommentarySection) sections.push({ type: "解説", text: q.commentary_text });
+      var sections = questionSections(q);
       sections.forEach(function (sec) {
         if (sec.text.trim()) fields.push(renderField(sec.type, SECTION_ICONS[sec.type] || "fa-circle-question", sec.text, sec.metricText, q.problem_text));
       });
@@ -2193,9 +2189,10 @@
       // リード文と参照を区別できる生セクションで採番した後、表示用に結合する。
       // 末尾のリード文は旧カラムの解答へ移さず、元の問題面に残す。
       sections = renumberPrintSections(sections);
-      return Markup.mergeLeadSections(sections.slice(0, storedSectionCount)).concat(sections.slice(storedSectionCount));
+      sections = Markup.mergeLeadSections(sections.slice(0, storedSectionCount)).concat(sections.slice(storedSectionCount));
     }
-    return sections;
+    // 専用欄の補完と振り直しが済んでから、閲覧と両印刷に共通の順を適用する。
+    return Markup.orderAnswerSections(sections);
   }
 
   // 「ラベルを外す」対象のセクション種別。問題面の主要3種のみで、解答・解説・全訳などは
