@@ -105,7 +105,12 @@ function req(path,method='GET',origin,base=SITE){
   await login(OWNER,'other-owner-sub',{},'denied');
   legacy={uid:'old-uid',email:OWNER,googleSub:'someone-else'};
   assert.equal((await call('/api/auth/link-legacy',owner,{token:'legacy-proof'})).status,403);
-  legacy.googleSub='owner-sub'; assert.equal((await call('/api/auth/link-legacy',owner,{token:'legacy-proof'})).status,200);
+  legacy.googleSub='owner-sub';
+  sqlite.prepare("INSERT INTO favorites VALUES(?)").run(ownerUser.uid);
+  assert.equal((await call('/api/auth/link-legacy',owner,{token:'legacy-proof'})).status,409);
+  sqlite.prepare("DELETE FROM favorites WHERE uid=?").run(ownerUser.uid);
+  sqlite.exec("DROP TABLE favorite_print_profiles");
+  assert.equal((await call('/api/auth/link-legacy',owner,{token:'legacy-proof'})).status,200);
   assert.equal((await user(owner)).uid,'old-uid');
   assert.equal((await call('/api/auth/logout',owner,{})).status,303);assert.equal(await user(owner),null);
   const webImage=A.privateWebResponse(new Response('svg',{headers:{'Content-Type':'image/svg+xml','Cache-Control':'public','Access-Control-Allow-Origin':'*'}}));

@@ -12,6 +12,7 @@ on:
       - "index.html"
       - "assets/css/main.css"
       - "wrangler.toml"
+      - ".github/workflows/worker-deploy.yml"
   workflow_dispatch:
 
 jobs:
@@ -48,7 +49,10 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy worker/index.ts --name medical-exam-worker
+          # Deploy the code version without invoking the separate routes API.
+          command: |
+            versions upload worker/index.ts --name medical-exam-worker --keep-vars --tag ${{ github.sha }}
+            versions deploy --name medical-exam-worker --version-tag ${{ github.sha }} --yes
 
       - name: Verify published print UI (read only)
         env:
