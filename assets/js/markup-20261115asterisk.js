@@ -1349,10 +1349,18 @@
     function closeCommentaryEntry() {
       if (commentaryOpen) { html += "</div></div>"; commentaryOpen = false; }
     }
-    function startCommentaryEntry(badge, level, rest) {
+    function startCommentaryEntry(badge, level, rest, allowPair) {
       closeCommentaryEntry();
       closeQuestionGroups(1);
-      html += '<div class="exam-commentary-entry exam-commentary-level-' + level + '">' +
+      // Keep a question and its single mark in the label gutter. Only a
+      // complete pair on its own line qualifies, never inline references.
+      var pair = allowPair && rest.match(/^\[\[(\uE170[0-9０-９]{1,3})\]\]$/);
+      if (pair) {
+        badge += blankHtml(pair[1]);
+        rest = "";
+      }
+      html += '<div class="exam-commentary-entry exam-commentary-level-' + level +
+        (pair ? ' exam-commentary-pair' : '') + '">' +
         '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
       commentaryOpen = true;
       if (rest) html += '<span class="blk">' + inline(rest, footnotes) + '</span>';
@@ -1628,7 +1636,8 @@
         // A short number/letter is a label. A phrase heading like "Writing
         // Question" is not a number and keeps the ordinary full-width layout.
         if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {
-          startCommentaryEntry(questionBadge(qm), qm.level, rest);
+          startCommentaryEntry(questionBadge(qm), qm.level, rest,
+            /^(?:問?[0-9０-９]{1,2}|[（(][0-9０-９][）)]|[Ⅰ-Ⅻⅰ-ⅻ])$/.test(qm.label.trim()));
           continue;
         }
         closeQuestionGroups(qm.level);

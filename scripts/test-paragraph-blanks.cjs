@@ -57,6 +57,25 @@ const M=ctx.Markup, api=ctx.blankTest;
     assert.ok(M.render('[insert-slot '+invalid+' /]').warnings.length);
   }
 }
+// A question label immediately followed by its single scan-sheet number.
+{
+  const mark = '[mark label="39" /]';
+  for (const name of ['問9', '問10', '(1)', 'Ⅱ']) {
+    const label = '[question badge="plain"]' + name + '[/question]';
+    const entry = label + ' ' + mark + '\n対応する根拠。';
+    const q = {question_number:1, category:'長文', problem_text:'{{本文}}\nBasic\n{{解説}}\n' + entry};
+    for (const html of [M.render(entry,{commentary:true}).html, ...[false,true].map(compactCommentary =>
+      api.buildPrintHtml({university_name:'テスト',year:2025,questions:[q]}, {compactCommentary,renumber:true}))]) {
+      assert.match(html, /exam-commentary-pair/);
+      assert.match(html, /class="exam-commentary-label">[^]*?class="mark-number">39<\/span><\/div><div class="exam-commentary-body">/);
+      assert.equal((html.match(/対応する根拠/g)||[]).length, 1);
+    }
+    assert.doesNotMatch(M.render(entry).html, /exam-commentary-pair/);
+    for (const suffix of [' について', '・' + mark, ' [blank mode="bracket" label="A" /]']) {
+      assert.doesNotMatch(M.render(label + ' ' + mark + suffix,{commentary:true}).html, /exam-commentary-pair/);
+    }
+  }
+}
 // Numeric references before bracketed word sets are not links.
 const sub = '[subscript](27)[/subscript]';
 for(const text of [sub+'[ one / two ]', 'Use '+sub+'[ one / two ].',
