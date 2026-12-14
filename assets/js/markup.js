@@ -195,7 +195,7 @@
         return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
       case "word-bank": {
         if (!/[\r\n]/.test(body)) body = expandCompactBank(body);
-        if (parent || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
+        if ((parent && parent !== "column") || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
         if (a.columns !== undefined && !/^[1-9]\d*$/.test(a.columns)) return null;
         if (a.boxed !== undefined && !/^(true|false)$/.test(a.boxed)) return null;
         if (a.separator !== undefined && !/^(slash|comma)$/.test(a.separator)) return null;
@@ -210,7 +210,7 @@
           /^[\p{L}\p{M}]+$/u.test(body) ? '[syllable label="' + a.label + '"]' + body + '[/syllable]' : null;
       case "pronunciation": {
         var syllables = pronunciationParts(body);
-        if (parent || !syllables) return null;
+        if ((parent && parent !== "column") || !syllables) return null;
         // This is a second, split showing of the word, not separate vocabulary.
         return plain ? " " : "[pronunciation]" + syllables.map(function (s) {
           return '[syllable label="' + s.label + '"]' + s.text + '[/syllable]';
@@ -1317,7 +1317,7 @@
                   body = body.replace(new RegExp(footnotes.literalPrefix + "(\\d+)\\uE001", "g"),
                     function (_, token) { return footnotes.literals[Number(token)]; });
                   return '<div class="exam-column exam-column-weight-' + ratios[n] + '">' +
-                    render(body, opts).html + "</div>";
+                    render(body, Object.assign({}, opts, { phoneticWords: footnotes.phoneticWords })).html + "</div>";
                 }).join("") + "</div>";
             }
             i = layoutEnd;
