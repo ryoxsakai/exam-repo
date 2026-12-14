@@ -10,8 +10,8 @@ const { buildSync } = require('../panel/node_modules/esbuild');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'exam-validation-'));
   try {
     const out = path.join(tmp, 'mcp.mjs');
-    buildSync({stdin:{contents:fs.readFileSync('worker/mcp.ts','utf8') + '\nexport { normalizeChoiceMarkers, detectCorrectionAuditIssues, analyzeQuestionFormatRecord };', resolveDir:path.resolve('worker'), loader:'ts'}, bundle:true, platform:'node', format:'esm', outfile:out});
-    const { handleMcpRoute, normalizeChoiceMarkers, detectCorrectionAuditIssues, analyzeQuestionFormatRecord, cleanPassageText } = await import(pathToFileURL(out));
+    buildSync({stdin:{contents:fs.readFileSync('worker/mcp.ts','utf8') + '\nexport { normalizeChoiceMarkers, detectCorrectionAuditIssues, analyzeQuestionFormatRecord, extractDelimitedSections };', resolveDir:path.resolve('worker'), loader:'ts'}, bundle:true, platform:'node', format:'esm', outfile:out});
+    const { handleMcpRoute, normalizeChoiceMarkers, detectCorrectionAuditIssues, analyzeQuestionFormatRecord, cleanPassageText, extractDelimitedSections } = await import(pathToFileURL(out));
     let row;
     const env = { EXAM_SESSION_SECRET:'synthetic-validation-only', DB:{
       prepare(sql) {
@@ -40,6 +40,25 @@ const { buildSync } = require('../panel/node_modules/esbuild');
       assert.equal(JSON.stringify(row),before,'registered data unchanged');
     }
     const choices = ['alpha','bravo','charlie','delta','echo'].map((s,i)=>`((${i+1})) ${s}`);
+    const zeroLast = Array.from('1234567890', n => '[choice label="' + n + '" /] Item ' + n);
+    await check('zero as tenth option', zeroLast.join('\n'), '[circled label="0" /]');
+    await check('two zero-last groups', [...zeroLast, ...zeroLast].join('\n'), '((1))');
+    await check('zero is not ten', zeroLast.join('\n'), '((10))', ['answer_out_of_range']);
+    for (const shortened of [zeroLast.slice(1), [...zeroLast.slice(0,8),zeroLast[9]], [...zeroLast,zeroLast[9]], [...zeroLast,'((10)) extra']]) {
+      await check('gap or extra zero',shortened.join('\n'),'((4))',['non_contiguous_choices']);
+    }
+    const link = 'https://example.test/paper/?section=2&lang=en';
+    for (const [open, close] of [['!!!!','!!!!'], ['[source]','[/source]']]) {
+      const one = open + 'Study ' + link + close;
+      const two = one + '\n' + open + 'Other source' + close;
+      await check('URL at source boundary',one,'((1))');
+      assert.deepEqual(detectCorrectionAuditIssues(one,'problem_text'),[]);
+      assert.deepEqual(extractDelimitedSections(two,'!!!!'),['Study ' + link, 'Other source']);
+    }
+    await check('unclosed legacy source','!!!!Study ' + link,'((1))',['unclosed_source']);
+    await check('URL punctuation outside sources',link + '!!!!','((1))');
+    await check('literal in source URL','!!!!Study https://example.test/!!!!/x!!!!','((1))');
+    await check('literal URL plus unclosed source', link+'!!!!\n!!!!Study','((1))',['unclosed_source']);
     await check('vertical',choices.join('\n'),'((5))');
     await check('horizontal',choices.join('  '),'((4))');
     await check('mixed',choices.slice(0,2).join('  ')+'\n'+choices.slice(2).join('\n'),'((5))');

@@ -233,12 +233,23 @@ function maskNotationLiterals(text: string) {
     last = pos + 1;
     linkStart.lastIndex = last;
   }
+  // A source delimiter immediately after the URL belongs to the source, not
+  // to the URL. Keep offsets intact for source search and correction audits.
+  let sourceOpen = false;
   return (masked + text.slice(last)).replace(/^[ \t]*:::注釈[ \t]*\r?\n[\s\S]*?^[ \t]*:::[ \t]*(?=\r?$)|^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))|<!--(?:[\s\S]*?-->|[\s\S]*$)|<(?:code|pre)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/(?:code|pre)>|<\/?[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\2(?!`)/gmi,
     // Whichever construct starts first owns its complete content. In particular,
     // a backtick/fence inside a free note cannot hide its closing delimiter.
     value => /^[ \t]*:::注釈[ \t]*\r?\n/.test(value) ? value : literal(value))
-    .replace(/##([^:#]+)::([^#]+)##|(?:https?:\/\/|ftp:\/\/|mailto:|www\.)[^\s<>"`]+/gi,
-      value => value.startsWith("##") ? value : literal(value));
+    .replace(/\n|!!!!|##([^:#]+)::([^#]+)##|(?:https?:\/\/|ftp:\/\/|mailto:|www\.)[^\s<>"`]+/gi, value => {
+      if (value === "\n") { sourceOpen = false; return value; }
+      if (value === "!!!!") { sourceOpen = !sourceOpen; return value; }
+      if (value.startsWith("##")) return value;
+      if (sourceOpen && value.endsWith("!!!!")) {
+        sourceOpen = false;
+        return literal(value.slice(0, -4)) + "!!!!";
+      }
+      return literal(value);
+    });
 }
 
 const NOTE_CALL = /^[ \t]*##->([A-Za-z0-9_-]{1,64}(?:[ \t]*,[ \t]*[A-Za-z0-9_-]{1,64})*)##[ \t]*\r?$/gm;
@@ -1166,9 +1177,13 @@ function validateQuestionRecord(row: Record<string, unknown>) {
   if (choiceNumbers.length) {
     let expected = 1;
     let discontinuous = false;
-    for (const number of choiceNumbers) {
+    for (const [index, number] of choiceNumbers.entries()) {
       if (number === 1) {
         expected = 2;
+      } else if (number === 0 && expected === 10 &&
+                 (index + 1 === choiceNumbers.length || choiceNumbers[index + 1] === 1)) {
+        // Some answer sheets use ① through ⑨ followed by ⓪.
+        expected = 1;
       } else if (number !== expected) {
         discontinuous = true;
         break;
