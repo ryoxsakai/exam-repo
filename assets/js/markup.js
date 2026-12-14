@@ -92,10 +92,21 @@
       (match[2] ? inline(match[2], footnotes) : "") + "</span></div>";
   }
 
-  function layoutTableLines(body) {
+  function layoutTableLines(body, borders) {
     var rows = body.trim().split(/\r?\n/);
     if (rows.length < 2 || !isTableSep(rows[1]) || !rows.every(hasTableSeparator)) return null;
     var count = splitRow(rows[0]).length;
+    // A legacy choice list can have each leading pipe on its own line.
+    // Read it as the row prefix only for a complete numbered sequence.
+    // Leave the stored body, actual empty cells and ruled tables alone.
+    if (borders === "none" && rows.length >= 6 && rows.length % 2 === 0 &&
+        splitRow(rows[0])[0] === "" && rows.slice(2).every(function (row, i) {
+          if (i % 2 === 0) return row.trim() === "|";
+          return splitRow(row)[0] === "((" + ((i + 1) / 2) + "))" &&
+                 row.trim().charAt(0) !== "|";
+        })) {
+      rows = rows.slice(0, 2).concat(rows.slice(3).filter(function (_, i) { return i % 2 === 0; }));
+    }
     return count > 1 && rows.every(function (row) { return splitRow(row).length === count; }) ? rows : null;
   }
 
@@ -230,7 +241,7 @@
       }
       case "table":
         var borders = a.borders === undefined ? "all" : a.borders;
-        if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) || !layoutTableLines(body)) return null;
+        if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) || !layoutTableLines(body, borders)) return null;
         return plain ? body : '[table borders="' + borders + '"]' + body + "[/table]";
       case "column":
         if (parent !== "columns" || !body.trim()) return null;
@@ -1327,7 +1338,7 @@
                !anotherStart.test(lines[layoutEnd].trim())) layoutEnd++;
         if (layoutEnd < lines.length && lines[layoutEnd].trim() === closing) {
           var layoutBody = lines.slice(i + 1, layoutEnd).join("\n");
-          var tableRows = tableLayout && layoutTableLines(layoutBody);
+          var tableRows = tableLayout && layoutTableLines(layoutBody, tableLayout[1]);
           var columnCount = columnsLayout && Number(columnsLayout[1]);
           var ratios = columnsLayout && (columnsLayout[2] || (columnCount === 2 ? "1:1" : "1:1:1")).split(":");
           var columns = ratios && ratios.length === columnCount && layoutColumns(layoutBody, columnCount);

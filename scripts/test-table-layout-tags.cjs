@@ -18,6 +18,22 @@ for (const border of ['all','rows','none']) {
   assert(result.html.includes('<strong>42</strong>'));
   assert(!markup.strip(tagged(border)).includes('[table'));
 }
+const legacy = '[table borders="none"]\n| | X | Y |\n| --- | --- | --- |\n' +
+  '|\n((1)) | first |  |\n|\n((2)) | left | right |\n[/table]';
+const joined = legacy.replace(/\|\n\(\(/g, '| ((');
+assert.deepEqual(markup.render(legacy).warnings, []);
+assert.equal(markup.render(legacy).html, markup.render(joined).html);
+assert.equal(markup.normalizeTags(legacy), legacy);
+assert.equal((markup.render(legacy).html.match(/<td>/g) || []).length, 6);
+assert(markup.render(legacy).html.includes('<td>first</td><td></td>'));
+for (const suspect of [
+  legacy.replace('none', 'rows'), legacy.replace('none', 'all'),
+  legacy.replace('((2))', '((4))'), legacy.replace('right |', 'right | extra |'),
+  legacy.replace('((1))', 'text'), legacy.replace('|\n((2))', '| ((2))'),
+  legacy.replace('| | X', '| A | X'), legacy.replace('((2))', '| ((2))'),
+]) {
+  assert(markup.render(suspect).warnings.length, suspect);
+}
 assert(markup.render('[table]\n' + table + '\n[/table]').html.includes('exam-table-borders-all'));
 assert(markup.normalizeTags(three).startsWith('[columns count="3" widths="1:1:1"]'));
 assert.deepEqual(markup.render(two).warnings, []);
