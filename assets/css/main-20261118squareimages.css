@@ -1806,10 +1806,8 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
 
 /* Tagged tables use the existing alignment and choice renderer. */
-.exam-table-tagged { width: 100%; table-layout: fixed; }
-.exam-table-tagged th { font-weight: 600; }
-.exam-table-tagged th,
-.exam-table-tagged td { overflow-wrap: anywhere; }
+.exam-column .exam-table-tagged { width: 100%; table-layout: fixed; }
+.exam-column .exam-table-tagged :is(th, td) { overflow-wrap: anywhere; }
 .exam-table-borders-rows :is(th, td) { border-width: 0 0 1px; }
 .exam-table-borders-none :is(th, td) { border: 0; }
 
@@ -1844,7 +1842,6 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 @media print {
   #print-area .exam-table-tagged { break-inside: auto; page-break-inside: auto; }
   #print-area .exam-table-tagged tr { break-inside: avoid; page-break-inside: avoid; }
-  #print-area .exam-table-tagged th { font-weight: 600; }
   #print-area .exam-table-borders-rows :is(th, td) { border-width: 0 0 1px !important; }
   #print-area .exam-table-borders-none :is(th, td) { border: 0 !important; }
 }
