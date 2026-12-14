@@ -36,6 +36,30 @@ for (const invalid of [
   assert(!result.html.includes('exam-columns '), invalid);
   assert(!result.html.includes('exam-table-tagged') || invalid.startsWith('[columns'), invalid);
 }
+const wordBank = '[word-bank columns="2"]\napply\napprove\n[/word-bank]';
+const pronunciation = '[pronunciation][syllable label="1"]ca[/syllable][syllable label="2"]ble[/syllable][/pronunciation]';
+const sound = '下線部の発音\n\nt__oe__\n' + two.replace('LEFT', 't__oe__\n' + wordBank).replace('RIGHT', pronunciation);
+const validationWarnings = [];
+const normalizedSound = markup.normalizeTags(sound, validationWarnings);
+assert.deepEqual(validationWarnings, [], 'Settings validation accepts both column children');
+assert.equal(markup.normalizeTags(normalizedSound), normalizedSound);
+const soundRender = markup.render(sound);
+assert.deepEqual(soundRender.warnings, []);
+assert.equal((soundRender.html.match(/t<u>oe<\/u>/g) || []).length, 2);
+assert(soundRender.html.includes('exam-pronunciation'));
+assert(soundRender.html.includes('exam-word-bank'));
+assert(markup.render(two.replace('LEFT', 't__oe__')).html.includes('<sub class="underline-marker">t</sub>'));
+assert(markup.render(two.replace('LEFT', 't__oe__'), {phoneticWords:true}).html.includes('t<u>oe</u>'));
+for (const notAllowed of [
+  '[boxed]\n' + wordBank + '\n[/boxed]',
+  '[bold]' + pronunciation + '[/bold]',
+  two.replace('LEFT', pronunciation.replace('label="2"', 'label="0"')),
+]) {
+  const warnings = [];
+  markup.normalizeTags(notAllowed, warnings);
+  assert(warnings.length, notAllowed);
+}
+
 const literal = String.fromCharCode(96).repeat(3);
 assert(!markup.render(literal+'\n'+tagged('none')+'\n'+literal).html.includes('exam-table-tagged'));
 assert(!markup.render(':::注釈\n'+two+'\n:::').html.includes('exam-columns '));
@@ -87,6 +111,20 @@ if (process.env.RUN_BROWSER === '1') (async()=>{
     [l,r]=await booklet.locator('.exam-columns-2').evaluate(measure);
     assert(l[1]===r[1] && Math.abs(l[2]/r[2]-2)<.01);
     assert.equal(await booklet.locator('.exam-columns-3 .exam-column').count(),3);
+    await page.locator('#print-area').evaluate((el,html)=>{el.innerHTML=html},soundRender.html.replace(/<img\b[^>]*>/g,""));
+    async function confirmSound(scope) {
+      assert.equal(await scope.locator('.exam-column .underline-marker').count(),0);
+      assert.equal(await scope.locator('.exam-column u').first().textContent(),'oe');
+      assert.equal(await scope.locator('.exam-column .exam-pronunciation-unit').count(),2);
+      assert.equal(await scope.locator('.exam-column .word-bank [role="listitem"]').count(),2);
+    }
+    await confirmSound(page);
+    await page.emulateMedia({media:'print'});
+    await confirmSound(page);
+    assert.equal(Buffer.from(await page.pdf({format:'A4',printBackground:false})).subarray(0,4).toString(),'%PDF');
+    await page.emulateMedia({media:'screen'});
+    await page.evaluate(()=>PrintBooklet.prepare(document.querySelector('#print-area'),{pageNumbers:true}));
+    await confirmSound(page.frameLocator('iframe[title="冊子印刷用ドキュメント"]').last());
     const longSource='[columns count="2"]\n[column]\n' +
       Array.from({length:60},(_,i)=>'LEFTLINE'+i+' content.').join('\n') +
       '\n[/column]\n[column]\n' + Array.from({length:60},(_,i)=>'RIGHTLINE'+i+' content.').join('\n') + '\n[/column]\n[/columns]';
