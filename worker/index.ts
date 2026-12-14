@@ -4,7 +4,7 @@ import { handlePrintProfile } from "./print-profiles";
 import { planUniversitySchedulePrintDurationMerge, planUniversityPrintLabelMerge, handlePrintDuration, handleUniversityPrintDuration, ensurePrintDurationSchema, planUniversityPrintDurationMerge, planExamPrintDurationMerge, planExamPrintDurationMove } from "./print-duration";
 import { printSetPlacementSchema, printSetSchema, handlePrintSets } from "./print-sets";
 import { handleMcpRoute, safeEqual, type McpEnv } from "./mcp";
-import { extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, invalidateAllUniversityIndexes } from "./university-index";
+import { listedExamSql, listedIndex, invalidDokkyoSchedule, extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, invalidateAllUniversityIndexes } from "./university-index";
 
 export interface Env extends McpEnv, GoogleWebEnv {
   DB: D1Database;
@@ -1057,7 +1057,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
       if (universityIndexMatch && request.method === "GET") {
         const index = await readUniversityIndex(env, Number(universityIndexMatch[1]));
         if (!index) return json({ error: "University not found" }, 404, origin);
-        return json(index, 200, origin);
+        return json(listedIndex(index), 200, origin);
       }
 
       const profileMatch = path.match(/^\/api\/favorite-print-profiles\/(\d+)$/);
@@ -1257,7 +1257,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
                  u.name AS university_name, u.reading AS university_reading
           FROM exams e
           JOIN universities u ON e.university_id = u.id
-          WHERE u.hidden = 0`;
+          WHERE u.hidden = 0 AND ${listedExamSql}`;
         const params: (string | number)[] = [];
 
         if (uname) { sql += " AND u.name LIKE ?"; params.push(`%${uname}%`); }
@@ -1277,6 +1277,9 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
         const { year, schedule, questions = [] } = body;
         const universityName = normalizeUniversityName(body.universityName);
 
+        if (invalidDokkyoSchedule(universityName, schedule)) {
+          return json({ error: "獨協医科の日程は前期・後期のみです。" }, 400, origin);
+        }
         if (!universityName || !year || !schedule) {
           return json({ error: "Missing required fields: universityName, year, schedule" }, 400, origin);
         }
@@ -1371,8 +1374,8 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
         type PutBody = { universityName?: string; year?: number; schedule?: string; questions?: QBody[] };
         const body = await request.json<PutBody>();
 
-        const existing = await env.DB.prepare("SELECT university_id, year, schedule FROM exams WHERE id = ?")
-          .bind(examId).first<{ university_id: number; year: number; schedule: string }>();
+        const existing = await env.DB.prepare("SELECT e.university_id, e.year, e.schedule, u.name AS university_name FROM exams e JOIN universities u ON u.id = e.university_id WHERE e.id = ?")
+          .bind(examId).first<{ university_id: number; year: number; schedule: string; university_name: string }>();
         if (!existing) return json({ error: "Exam not found" }, 404, origin);
 
         // Delegated editing may update questions, not relocate or merge an exam.
@@ -1392,6 +1395,9 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
         // 変更後の (大学・年度・方式) を確定（大学名が来ていれば取得 or 新規作成。まだ UPDATE はしない）
         let targetUniId = existing.university_id;
         const putUniName = normalizeUniversityName(body.universityName || "");
+        if (invalidDokkyoSchedule(putUniName || existing.university_name, body.schedule === undefined ? existing.schedule : body.schedule)) {
+          return json({ error: "獨協医科の日程は前期・後期のみです。" }, 400, origin);
+        }
         if (putUniName) {
           let uni = await env.DB.prepare("SELECT id FROM universities WHERE name = ?")
             .bind(putUniName).first<{ id: number }>();
@@ -1494,7 +1500,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
           FROM questions q
           JOIN exams e ON q.exam_id = e.id
           JOIN universities u ON e.university_id = u.id
-          WHERE u.hidden = 0
+          WHERE u.hidden = 0 AND ${listedExamSql}
           ORDER BY e.year DESC, u.name ASC, q.question_number ASC
         `).all();
         return json({ questions: results }, 200, origin);
@@ -1517,7 +1523,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
           FROM questions q
           JOIN exams e ON q.exam_id = e.id
           JOIN universities u ON e.university_id = u.id
-          WHERE u.hidden = 0`;
+          WHERE u.hidden = 0 AND ${listedExamSql}`;
         const params: (string | number)[] = [];
 
         if (word) {

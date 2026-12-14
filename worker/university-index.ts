@@ -146,3 +146,22 @@ export async function safeRefreshUniversityIndexForExam(env: UniversityIndexEnv,
     return false;
   }
 }
+
+// Keep legacy IDs available for saved references. Only suppress verified pairs.
+const dokkyoLegacyIds = [25, 85, 86, 87, 88, 109];
+export const listedExamSql = `NOT (
+  e.id IN (${dokkyoLegacyIds.join(",")}) AND u.name = '獨協医科' AND e.schedule = '1日目'
+  AND EXISTS (SELECT 1 FROM exams early WHERE early.university_id = e.university_id
+    AND early.year = e.year AND early.schedule = '前期')
+)`;
+
+export function listedIndex(index: UniversityIndex): UniversityIndex {
+  if (index.university.name !== "獨協医科") return index;
+  const early = new Set(index.exams.filter(e => e.schedule === "前期").map(e => e.year));
+  return { ...index, exams: index.exams.filter(e =>
+    !(dokkyoLegacyIds.includes(e.id) && e.schedule === "1日目" && early.has(e.year))) };
+}
+
+export function invalidDokkyoSchedule(name: string, schedule: string): boolean {
+  return name === "獨協医科" && schedule !== "前期" && schedule !== "後期";
+}

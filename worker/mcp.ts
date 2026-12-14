@@ -2,7 +2,7 @@ import { authorizedPrintAssets } from "./print-reader";
 import { handlePrintDuration } from "./print-duration";
 import Markup from "../assets/js/markup.js";
 import { refreshSchema, newFamily, rotate, revoke, activeFamily } from "./oauth-refresh";
-import { safeRefreshUniversityIndexForExam } from "./university-index";
+import { listedExamSql, safeRefreshUniversityIndexForExam } from "./university-index";
 
 import { PANEL_HTML } from "./panel-resource";
 import { ensureBrowserSessionSchema, rememberedLogin, rememberLogin, forgetLogin, loginFormToken, validLoginForm } from "./oauth-browser-session";
@@ -570,7 +570,7 @@ function parseTrendComparisonCriteria(value: unknown, defaultLabel: string): Tre
 }
 
 async function loadTrendComparisonRows(criteria: TrendComparisonCriteria, env: McpEnv) {
-  let sql = "SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+  let sql = `SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
   if (criteria.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${criteria.university_name}%`); }
   if (criteria.year_from !== null) { sql += " AND e.year >= ?"; values.push(criteria.year_from); }
   if (criteria.year_to !== null) { sql += " AND e.year <= ?"; values.push(criteria.year_to); }
@@ -850,7 +850,7 @@ function parseCorpusCriteria(value: unknown, name: string): CorpusCriteria {
 }
 
 async function loadCorpusPassages(criteria: CorpusCriteria, env: McpEnv): Promise<CorpusPassage[]> {
-  let sql = "SELECT q.id AS question_id, q.problem_text FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND q.problem_text LIKE ?"; const values: (string | number)[] = ["%{{本文}}%"];
+  let sql = `SELECT q.id AS question_id, q.problem_text FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND q.problem_text LIKE ?`; const values: (string | number)[] = ["%{{本文}}%"];
   if (criteria.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${criteria.university_name}%`); }
   if (criteria.year_from !== null) { sql += " AND e.year >= ?"; values.push(criteria.year_from); }
   if (criteria.year_to !== null) { sql += " AND e.year <= ?"; values.push(criteria.year_to); }
@@ -1469,7 +1469,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     return { universities: rows.results };
   }
   if (name === "list_exams") {
-    let sql = "SELECT e.id, e.year, e.schedule, u.name AS university_name FROM exams e JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT e.id, e.year, e.schedule, u.name AS university_name FROM exams e JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (args.year) { sql += " AND e.year = ?"; values.push(Number(args.year)); }
     if (args.schedule) { sql += " AND e.schedule = ?"; values.push(String(args.schedule)); }
@@ -1507,7 +1507,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     };
   }
   if (name === "search_questions") {
-    let sql = "SELECT q.id AS question_id, q.question_number, q.label, q.category, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.word) { const p = `%${String(args.word)}%`; sql += " AND (q.problem_text LIKE ? OR q.answer_text LIKE ? OR q.commentary_text LIKE ?)"; values.push(p, p, p); }
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (args.year) { sql += " AND e.year = ?"; values.push(Number(args.year)); }
@@ -1527,7 +1527,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const sort = String(args.sort || "year_desc");
     if (!["year_desc", "word_count_desc", "word_count_asc"].includes(sort)) throw new Error("sort is invalid");
 
-    let sql = "SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND q.category LIKE ?"; const values: (string | number)[] = ["%長文%"];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND q.category LIKE ?`; const values: (string | number)[] = ["%長文%"];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1576,7 +1576,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const sort = String(args.sort || "year_desc");
     if (!["year_desc", "year_asc", "source_asc"].includes(sort)) throw new Error("sort is invalid");
 
-    let sql = "SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND q.problem_text LIKE ?"; const values: (string | number)[] = ["%!!!!%"];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND q.problem_text LIKE ?`; const values: (string | number)[] = ["%!!!!%"];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1620,7 +1620,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) throw new Error("year_from must not exceed year_to");
     if (minWordCount !== null && maxWordCount !== null && minWordCount > maxWordCount) throw new Error("min_word_count must not exceed max_word_count");
 
-    let sql = "SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1678,7 +1678,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const formatCode = String(args.format_code || "");
     if (formatCode && !(formatCode in QUESTION_FORMAT_DEFINITIONS)) throw new Error("format_code is invalid");
 
-    let sql = "SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1713,7 +1713,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const yearTo = optionalNonNegativeInteger(args.year_to, "year_to");
     if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) throw new Error("year_from must not exceed year_to");
 
-    let sql = "SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1808,7 +1808,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     if (questionNumber !== null && examId === null) throw new Error("exam_id is required when question_number is specified");
     if (minFrequency < 1) throw new Error("min_frequency must be at least 1");
 
-    let sql = "SELECT q.id AS question_id, q.question_number, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND q.problem_text LIKE ?"; const values: (string | number)[] = ["%{{本文}}%"];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND q.problem_text LIKE ?`; const values: (string | number)[] = ["%{{本文}}%"];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -1855,7 +1855,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const sort = String(args.sort || "coverage_asc");
     if (!["coverage_asc", "year_desc", "university_asc"].includes(sort)) throw new Error("sort is invalid");
 
-    let sql = "SELECT q.id AS question_id, q.category, q.problem_text, q.answer_text, q.commentary_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.category, q.problem_text, q.answer_text, q.commentary_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -2170,7 +2170,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const yearTo = optionalNonNegativeInteger(args.year_to, "year_to");
     if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) throw new Error("year_from must not exceed year_to");
 
-    let sql = "SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, q.answer_text, q.commentary_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0"; const values: (string | number)[] = [];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, q.answer_text, q.commentary_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql}`; const values: (string | number)[] = [];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
