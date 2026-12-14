@@ -2448,6 +2448,11 @@
       var safe = String(text || "").replace(/^[ \t]*:::注釈[ \t]*\r?\n[\s\S]*?^[ \t]*:::[ \t]*(?=\r?$)|(?<!\{)(?:\{\{\{\{[^{}\n]+\}\}\}\}|\{\{\{[^{}\n]+\}\}\})(?!})|!\[[^\]]*\]\([^\n]*?\)|https?:\/\/[^\s<>]+|##[\s\S]*?##|!!!![\s\S]*?!!!!|`[^`\n]*`/gm, function (m) {
         saved.push(m); return "\u0001" + (saved.length - 1) + "\u0002";
       });
+      // A line-initial underline marker is a reference, not a new question.
+      // Match the normalized single, double and wavy forms used by Markup.
+      safe = safe.replace(/[（(]\d+[）)](?=[ \t]*(?:__[^_\r\n]+__|==[^=\r\n]+==(?!:\w)|~~(?!~)[^~\r\n]+~~))|(?:下線|傍線|波線)(?:部|箇所)?[ \t]*[（(]\d+[）)](?:[ \t]*(?:[〜～~–—-]|から|to)[ \t]*[（(]\d+[）)])+/g, function (marker) {
+        saved.push(marker); return "\u0001" + (saved.length - 1) + "\u0002";
+      });
       return transform(safe).replace(/\u0001(\d+)\u0002/g, function (_, i) { return saved[Number(i)]; });
     }
     function add(map, n, blank) {
@@ -2477,6 +2482,10 @@
         // [[49]]〜[[71]] の終点が2番を消費しないよう、採番時だけ退避する。
         text = text.replace(/\[\/?question-outline\]/g, "").replace(referenceRanges, "\u0005").replace(parenRanges, "$1\u0005");
         text.split("\n").forEach(function (line) {
+          // Explicit {{(3)}} headings keep their parentheses and number. A plain
+          // answer label (3) must follow that heading, not a coincident [[3]].
+          var fixed = line.match(/^\s*(?:@@)?(?:\*\*)?\{\{\s*[（(](\d+)[）)]\s*\}\}/);
+          if (fixed) plainLabels[String(Number(fixed[1]))] = true;
           // 行中の {{問7}} 等も参照。実際の小問見出しの出現順だけで採番する。
           var m = line.match(/^\s*(?:@@)?(?:\*\*)?(?:\{\{\s*(?:問\s*)?(\d+)\s*\}\}|問\s*(\d+)(?![\dA-Za-z])|[（(](\d+)[）)]|(\d+)[.．、：:](?=\s|[^\d]))/);
           if (m && !referenceSuffix(line.slice(m[0].length))) {
