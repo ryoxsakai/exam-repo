@@ -2208,7 +2208,7 @@
     if (/##[A-Za-z0-9_-]{1,64}@[^:#]+::|^[ \t]*##->|^[ \t]*:::注釈[ \t]*\r?$/m.test(String(text || ""))) {
       return Markup.render(text, options).html;
     }
-    if (Markup.normalizeTags && /\[(?:question|blank)[ \t]/.test(text)) text = Markup.normalizeTags(text);
+    if (Markup.normalizeTags && /\[(?:question|blank|mark)[ \t]/.test(text)) text = Markup.normalizeTags(text);
     var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
     var entries = [], preamble = [], current = null;
     var labelBody = "(?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+";
@@ -2222,24 +2222,31 @@
       boxed.outline = true;
       return boxed;
     }
+    // Parenthesized or dotted numeric headings also delimit short answer groups.
+    // Do not broaden the inline splitter: "(1)" may be part of a prose answer.
+    function groupMarker(line) {
+      return matchAnswerMarker(line) ||
+        line.match(/^\s*\{\{([（(][0-9０-９]+[）)]|[0-9０-９]+[.．])\}\}[ \t　]*(.*)$/);
+    }
     // A bare parent followed by one short answer per child can share a row.
     // Keep the hierarchy, order and label styling. Larger or ambiguous blocks
     // (continuations, grandchildren, tables, notes) stay in the normal renderer.
     if (!/##|:::|\|/.test(text) && lines.some(function (line) {
-      return /^\s*(?:\{\{\{(?!\{)|\[\[\uE174)/.test(line);
+      return /^\s*(?:\{\{\{(?!\{)|\[\[[\uE174\uE170])/.test(line);
     })) {
       var chunks = [], start = 0;
       for (var i = 0; i < lines.length; i++) {
-        var parent = matchAnswerMarker(lines[i]);
+        var parent = groupMarker(lines[i]);
         if (!parent || parent[2].trim()) continue;
         var end = i + 1;
-        while (end < lines.length && !matchAnswerMarker(lines[end])) end++;
+        while (end < lines.length && !groupMarker(lines[end])) end++;
         var rows = lines.slice(i + 1, end).filter(function (row) { return row.trim(); });
         var kind = "", items = [];
         var valid = rows.length >= 2 && rows.every(function (row) {
           var child = row.match(/^\s*\{\{\{([^{}\[\]<>\r\n]{1,24})\}\}\}[ \t　]+(.+?)\s*$/);
-          var part = child || row.match(/^\s*\[\[(\uE174[^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
-          var type = child ? "question" : "blank";
+          var mark = row.match(/^\s*\[\[(\uE170[0-9０-９]{1,3})\]\][ \t　]+(.+?)\s*$/);
+          var part = child || mark || row.match(/^\s*\[\[(\uE174[^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
+          var type = child ? "question" : mark ? "mark" : "blank";
           if (!part || (kind && kind !== type) || part[2].length > 32 ||
               !/^(?:\[circled\][^\[\]\s]+\[\/circled\]|[（(]{2}[^()（）\s]+[）)]{2}|[○〇×]|[A-Za-z0-9’'-]+(?:[ ]+[A-Za-z0-9’'-]+){0,2})$/.test(part[2])) return false;
           kind = type;
@@ -2262,7 +2269,7 @@
     }
     // Standalone blank-number answers use the same layout. Keep blanks inside
     // {{question}} answers in their existing body rather than splitting them.
-    var blankAnswers = !lines.some(function (line) { return matchAnswerMarker(line); }) &&
+    var blankAnswers = !lines.some(function (line) { return groupMarker(line); }) &&
       lines.some(function (line) { return /^\s*\[\[/.test(line); });
     if (blankAnswers) {
       labelPattern = "(\\uE174[^\\]\\r\\n]+|\\uE170?(?:" + labelBody + "))";
