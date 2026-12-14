@@ -227,7 +227,7 @@
                 ? '[paragraph type="sec" label="' + a.label + '"' + indentAttr + ']'
                 : "[paragraph type=“sec”]" + a.label + "[/paragraph]")) : null;
           }
-          return /^[A-Za-z0-9]{1,3}$/.test(a.label)
+          return /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label)
             ? (plain ? " " : '[paragraph label="' + a.label + '"' + indentAttr + ']') : null;
         }
         if (single) return !a.type && !body ? (plain ? " " : '[paragraph' + (indentAttr || ' indent="false"') + ']') : null;
@@ -1514,7 +1514,7 @@
       }
       // Numbered paragraphs wrap to the left edge unless indent=true.
       // Keep them in ordinary flow so a paragraph can span print pages.
-      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="([A-Za-z0-9]{1,3})")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
+      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
         var label = explicitParagraph[2], hanging = explicitParagraph[3] === "true";
         var paragraphBody = inline(trimmed.slice(explicitParagraph[0].length), footnotes);
@@ -1538,7 +1538,7 @@
         paraStart = false;
         continue;
       }
-      var ordinaryParagraph = trimmed.match(/^\[paragraph label="([A-Za-z0-9]{1,3})"\][ \t\u3000]+(?=\S)/);
+      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"\][ \t\u3000]+(?=\S)/);
       if (ordinaryParagraph) {
         html += '<span class="blk labelled-paragraph paragraph-no-hang"><span class="paragraph-label-column"><span class="para-badge">' +
           esc(ordinaryParagraph[1]) + '</span></span>' + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
