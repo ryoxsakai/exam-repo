@@ -2207,10 +2207,11 @@
     if (/##[A-Za-z0-9_-]{1,64}@[^:#]+::|^[ \t]*##->|^[ \t]*:::注釈[ \t]*\r?$/m.test(String(text || ""))) {
       return Markup.render(text, options).html;
     }
-    if (Markup.normalizeTags && /\[question[ \t]/.test(text)) text = Markup.normalizeTags(text);
+    if (Markup.normalizeTags && /\[(?:question|blank)[ \t]/.test(text)) text = Markup.normalizeTags(text);
     var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
     var entries = [], preamble = [], current = null;
-    var labelPattern = "((?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+)";
+    var labelBody = "(?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+";
+    var labelPattern = "(" + labelBody + ")";
     var marker = new RegExp("^\\s*\\{\\{" + labelPattern + "\\}\\}[ \\t　]*(.*)$");
     var inlineBoundary = new RegExp("[ \\t　]+(?=\\{\\{" + labelPattern + "\\}\\})", "g");
     var outlined = new RegExp("^\\s*\\[question-outline\\]\\{\\{" + labelPattern + "\\}\\}\\[\\/question-outline\\][ \\t　]*(.*)$");
@@ -2225,7 +2226,7 @@
     var blankAnswers = !lines.some(function (line) { return matchAnswerMarker(line); }) &&
       lines.some(function (line) { return /^\s*\[\[/.test(line); });
     if (blankAnswers) {
-      labelPattern = labelPattern.replace("(", "(\uE170?");
+      labelPattern = "(\\uE174[^\\]\\r\\n]+|\\uE170?(?:" + labelBody + "))";
       marker = new RegExp("^\\s*\\[\\[" + labelPattern + "\\]\\][ \\t　]*(.*)$");
       inlineBoundary = new RegExp("(\\S)[ \\t　]*(?=\\[\\[" + labelPattern + "\\]\\])", "g");
     }
@@ -2493,6 +2494,10 @@
         // バッジを先に置換して退避し、生成した「問1」を後段でもう一度変換しない。
         var labels = [];
         function label(value) { labels.push(value); return "\u0003" + (labels.length - 1) + "\u0004"; }
+        // Answer labels follow only an actual renumbered blank, never a coincident question number.
+        text = text.replace(/\[\[\uE174(\d+)\]\]/g, function (_, n) {
+          return label("[[\uE174" + number(blanks, n) + "]]");
+        });
         // Equal-delimited paragraph blanks share the normal blank number map,
         // but must retain both delimiters (malformed tokens are not rewritten).
         text = text.replace(/(\[\[\s*=\s*)(\d+)((?:\s*(?:[〜～~–—-]|から|to)\s*\d+)*)(\s*=\s*\]\])/g, function (_, a, n, rest, b) {
@@ -2690,7 +2695,7 @@
   var PRINT_LH = { "1": 1.3, "2": 1.6, "3": 1.9, "4": 2.3, "5": 2.8 };
 
   // 本文以外と、ベースラインが上げ下げされた小さいインライン要素は数えない。
-  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .mark-number, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
+  var LINENUM_SKIP = ".footnote-section, .word-count, .cite, .print-linenum, .exam-figure, .mark-number, .blank-answer, .blank-badge, .para-badge, .question-badge, .choice-inline, sup, sub, .underline-marker";
 
   // リード文（「以下の英文を読み、問いに答えよ。」等の指示文）は英文本体の行では
   // ないため、行番号の対象から外す。Markup.mergeLeadSections がセクション種別

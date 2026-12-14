@@ -35,6 +35,21 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const load=async()=>{await page.goto(origin,{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__answersTest?.state.config!==null);await page.evaluate(exam=>{const t=__answersTest;t.state.printSel={kind:'exam',uni:exam.university_name,year:String(exam.year),sched:exam.schedule};t.loadPrintPreview();},exam);await page.waitForFunction(()=>__answersTest.state.printExam?.id===11);await page.locator('#pr-settings-open').click();};
   await load();
+  const checkAnswerLabels=async()=>{
+    const items=await page.evaluate(()=>{
+      const text='[blank label=“A” mode=“answer”/] [circled label="1" /]\n[blank mode="answer"]ア[/blank] however';
+      const doc=document.createElement('div');doc.className='print-doc';
+      doc.innerHTML=__answersTest.printField('解答',text,{optimizeAnswers:true});
+      document.body.appendChild(doc);
+      try{return [...doc.querySelectorAll('.print-answer-item')].map(item=>{
+        const label=item.querySelector('.blank-answer-label'),style=getComputedStyle(label);
+        return [item.textContent.trim(),style.fontFamily.includes('Kosugi'),style.fontWeight,
+          Math.round(100*parseFloat(style.fontSize)/parseFloat(getComputedStyle(label.parentNode).fontSize))];
+      });}finally{doc.remove();}
+    });
+    assert.deepEqual(items,[['A―①',true,'700',90],['ア―however',true,'700',90]]);
+  };
+  await checkAnswerLabels();
   const spacing=await page.evaluate(()=>{
     const d=document.createElement('div');d.className='print-doc';
     d.innerHTML=__answersTest.printField('解答','{{1}}[E]-[B]-[D]-[C]',{optimizeAnswers:true});document.body.appendChild(d);
@@ -131,6 +146,7 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const answerColumns=Number(await page.locator('#print-area .print-answer-group').first().getAttribute('data-columns'));
   assert.ok(answerColumns>=2&&answerColumns<=4,'Short answers should use multiple columns at their natural label width');
   await page.emulateMedia({media:'print'});
+  await checkAnswerLabels();
   await plainLabels('#print-area');
   await checkBlanks('#print-area',true);
   const rows=await page.locator('#print-area .print-answer-group').first().locator('.print-answer-item').evaluateAll(items=>items.map(x=>({x:x.getBoundingClientRect().left,y:x.getBoundingClientRect().top,right:x.getBoundingClientRect().right,groupRight:x.parentElement.getBoundingClientRect().right,scrollWidth:x.scrollWidth,clientWidth:x.clientWidth})));

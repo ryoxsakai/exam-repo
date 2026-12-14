@@ -11,12 +11,12 @@
 次の英文を読み、設問に答えなさい。
 
 {{本文}}
-[paragraph label=“1” /] [note id="a" headword="capillary" meaning="毛細血管"]Capillaries[/note] are [underlined label="(1)"]tiny blood vessels[/underlined].  They connect [blank]A[/blank] and veins.
+[paragraph label=“1” /] [note id="a" headword="capillary" meaning="毛細血管"]Capillaries[/note] are [underlined label="(1)"]tiny blood vessels[/underlined].  They connect [blank label="A" /] and veins.
 
 [notes ref="a" /]
 
 {{設問}}
-[question]問1[/question] 空所[blank]A[/blank]に入る語を選びなさい。
+[question]問1[/question] 空所[blank label="A" /]に入る語を選びなさい。
 [choice label="1" /] arteries
 [choice label="2" /] nerves
 
@@ -93,27 +93,33 @@
 
 ## 空所
 
+ラベルだけを持つタグは対応している場合に自己完結型を優先し、文章や装飾を囲む場合は開始・終了型を使います。blank は全モードで `label` を指定できます。属性順は自由で、`[blank label=“A” mode=“answer”/]` も有効です。ラベルには英数字・かな等の文字、丸括弧、ピリオド、内部のハイフンを合わせて24文字まで使えます。ラベルと囲み内容は併用しません。
+
+
 空所の直後に続く閉じ括弧や句読点は、閲覧・通常印刷・冊子印刷で空所と同じ行に表示します。閉じ括弧と枠の間には小さな余白を設けます。入力や採番は変わりません。
 
-通しのマーク番号は `[mark label="21" /]` とし、小問・本文の空所とは別に管理します。設問番号と同じゴシック体（Kosugi）の太字を本文の90%で使い、左右に各0.9emの余白を設けた細い四角枠で表示します。空所と並ぶ場合は `[mark label="21" /] [blank mode="bracket"]1[/blank]` のように入力します。通常幅の組は途中で改行しません。
+通しのマーク番号は `[mark label="21" /]` とし、小問・本文の空所とは別に管理します。設問番号と同じゴシック体（Kosugi）の太字を本文の90%で使い、左右に各0.9emの余白を設けた細い四角枠で表示します。空所と並ぶ場合は `[mark label="21" /] [blank mode="bracket" label="1" /]` のように入力します。通常幅の組は途中で改行しません。
 
 | 空所の形 | 入力例 | 表示 |
 | --- | --- | --- |
-| 四角枠 | `[blank mode="boxed"]1[/blank]` | 従来の枠。省略時と旧記法も同じ |
-| 角括弧 | `[blank mode="bracket"]1[/blank]` | `[　１　]` |
-| 丸括弧 | `[blank mode="parenthesis"]10[/blank]` | `(　10　)`。別名 `parentheses` も可 |
-| 下線 | `[blank mode="underline"]A[/blank]` | A の下に罫線 |
+| 四角枠 | `[blank mode="boxed" label="1" /]` | 従来の枠。省略時と旧記法も同じ |
+| 角括弧 | `[blank mode="bracket" label="1" /]` | `[　１　]` |
+| 丸括弧 | `[blank mode="parenthesis" label="10" /]` | `(　10　)`。別名 `parentheses` も可 |
+| 下線 | `[blank mode="underline" label="A" /]` | A の下に罫線 |
+| 解答ラベル | `[blank mode="answer" label="A" /]` | A ― |
 
-`[blank mode="bracket" /]` のような無記名や `[blank mode="bracket" size="wide"]2[/blank]`、段落用の `size="full"` にも対応します。mark と blank の属性には半角引用符または “ ” を使えます。数字は半角で入力し、表示時に1桁を全角、2桁を半角に揃えます。空所の角括弧・丸括弧は半角で、中の番号とともに設問番号と同じゴシック体の太字で表示します。通常幅は各4emです。通しマークと形を明示した括弧・下線の番号は印刷時も登録番号を保持します。
+解答では `[blank mode="answer" label="A" /] [circled label="1" /]` と入力すると「A ― ①」と表示します。`[blank mode="answer"]A[/blank]` も同じです。ラベルは枠なしの Kosugi 太字、本文の90%、最小幅2em。横棒は表示時に自動で付きます。解答モードはラベル必須、通常幅のみです。番号の振り直し時は対応する通常空所の番号に従います。詳細は [ANSWERS.md](ANSWERS.md) を参照してください。
+
+`[blank mode="bracket" /]` のような無記名や `[blank mode="bracket" size="wide" label="2" /]`、段落用の `size="full"` にも対応します。mark と blank の属性には半角引用符または “ ” を使えます。数字は半角で入力し、表示時に1桁を全角、2桁を半角に揃えます。空所の角括弧・丸括弧は半角で、中の番号とともに設問番号と同じゴシック体の太字で表示します。通常幅は各4emです。通しマークと形を明示した括弧・下線の番号は印刷時も登録番号を保持します。
 
 
 | 用途 | 推奨 | 旧記法 |
 |---|---|---|
-| 番号付き | `[blank]1[/blank]` | `[[1]]` |
+| 番号付き | `[blank label="1" /]` | `[[1]]` |
 | 無記名 | `[blank /]` | `[[　]]` |
-| 3倍幅 | `[blank size="wide"]A[/blank]` | `[[--A--]]` |
+| 3倍幅 | `[blank size="wide" label="A" /]` | `[[--A--]]` |
 | 3倍幅・無記名 | `[blank size="wide" /]` | `[[-- --]]` |
-| 段落脱落 | `[blank size="full"]A[/blank]` | `[[=A=]]` |
+| 段落脱落 | `[blank size="full" label="A" /]` | `[[=A=]]` |
 | 丸文字入り | `[blank][circled label="e" /][/blank]` | `[[((e))]]` |
 
 段落脱落は前後に空行を置き、単独行で本文幅いっぱいに表示します。同じタグをリード文や設問の行中に置くと通常幅の参照になります。短い語句や1文の挿入には通常の空所を使います。本文と参照先は同じラベルに揃えます。
