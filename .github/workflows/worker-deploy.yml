@@ -49,6 +49,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.107.0'
           # Deploy the code version without invoking the separate routes API.
           command: |
             versions upload worker/index.ts --name medical-exam-worker --keep-vars --tag ${{ github.sha }}
