@@ -1331,7 +1331,7 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
 
 /* Match the ruled outline on exposed manuscript cell edges, including the last-row step. */
 .print-writing-space[data-print-answer-box] {
-  width: min(100%, 144mm);
+  width: 100%;
   border: 0;
 }
 [data-print-answer-box="placeholder"] { display: none; }
