@@ -8,10 +8,10 @@
   - `index.html` … 閲覧ページ（通常検索 / お気に入り / コーパス検索）
   - `setting/index.html` … 設定ページ（メイン設定 / 接続設定 / 入試問題一覧 / 問題登録 / コーパス検索設定）
   - `assets/css/main.css` … デザインシステム（配色はエメラルド+ブルー。フォントは Google Fonts で読み込み、`--sans`=ゴシック: ヒラギノ角ゴシック（ローカルにあれば）→ Noto Sans JP、`--serif`=問題文の明朝系: Century Schoolbook/ヒラギノ明朝（ローカルにあれば）→ 英字 Lora + 和文 Noto Serif JP の混植。font-family はグリフ単位でフォールバックするため、ローカル英字フォントは和文側の優先順位に影響しない）
-  - `assets/js/` … `store`(localStorage) / `auth`(Firebase Auth) / `api`(Worker) / `ui` / `markup` / `corpus` / `onboarding`(使い方ガイド) / `viewer` / `settings`
+  - `assets/js/` … `store`(localStorage) / `auth`(Google OAuth セッション) / `api`(Worker) / `ui` / `markup` / `corpus` / `onboarding`(使い方ガイド) / `viewer` / `settings`
 - **バックエンド**: `worker/index.ts`（Cloudflare Worker） + `schema.sql`（D1 / SQLite）。`wrangler.toml` で設定。
   - `.github/workflows/worker-deploy.yml` が `worker/**` 変更時に自動デプロイ。
-- **認証**: Firebase Authentication（Googleログイン）。Firestore 等のデータストアは使わず、ログイン識別のみに使用（`assets/js/auth.js`。config はコード内に直書き。値は公開情報のため秘匿不要）。閲覧ページ・設定ページの両方に組み込み済み（お気に入り、タブ並び順・お気に入りフォルダ印刷の表紙タイトルのアカウント同期に使用）。
+- **認証**: Exam本番はGoogle OAuthの許可制。閲覧・設定で同じWebセッションを使用する。[WEB-LOGIN.md](WEB-LOGIN.md) を参照。
 
 > フロントは各 HTML の `<head>` にキャッシュ無効化メタ + アセットURLの `?v=` クエリでキャッシュをクリアする。
 
@@ -76,24 +76,23 @@
 | `GET /api/search` | 全文検索（word,universityName,year,schedule。出現回数つき） |
 | `GET /api/corpus` | **全大問の英文テキスト一括取得**（クライアント側コーパス分析用） |
 | `POST /api/upload` / `GET /api/image/:key` | 問題画像を R2 へ保存 / 配信（`wrangler.toml` の `[[r2_buckets]] binding=IMAGES`） |
-| `GET/POST /api/favorites` `DELETE /api/favorites/:examId/:questionNumber` | ログインユーザーの大問お気に入り（要 `Authorization: Bearer <Firebase IDトークン>`）。GET は `favorites` に加え `folders`（フォルダ一覧）・`sections`（セクション見出し一覧）も返す |
+| `GET/POST /api/favorites` `DELETE /api/favorites/:examId/:questionNumber` | ログインユーザーの大問お気に入り（要 Google ログイン）。GET は `favorites` に加え `folders`（フォルダ一覧）・`sections`（セクション見出し一覧）も返す |
 | `POST /api/favorite-copies` `DELETE /api/favorite-copies/:id` | 同じお気に入り大問を別フォルダにも配置／そのコピーだけを削除（要ログイン）。元のお気に入りを外すと関連コピーもすべて削除する |
 | `POST /api/favorite-folders` `PUT/DELETE /api/favorite-folders/:id` `POST /api/favorite-folders/reorder` | お気に入りフォルダ／セクションの作成・改名・削除・並べ替え（要ログイン）。POST の `kind`（`"folder"`/`"section"`）で種別を指定し、改名・削除・並べ替えは両者で共通 |
 | `GET/PUT /api/user-settings` | ログインユーザーごとの端末をまたぐ設定（要ログイン。`tab_order_main`/`tab_order_setting`=タブ並び順、`print_titles`=お気に入りフォルダ印刷の表紙タイトル `{フォルダid:{top,mid,bottom}}`）。PUT は渡されたキーだけを部分更新する |
 
 データモデル: `universities`(name, reading=よみがな, abbreviation=略称表示用) 1—N `exams`(year, schedule) 1—N `questions`(question_number, label, problem_text, answer_text, commentary_text)。`label` は大問の表示ラベル（任意。例「1A」。空なら「大問」+`question_number` を表示する表示専用の上書き。並び順・識別は常に整数 `question_number` を使用）。`favorites`(uid, exam_id, question_number) は `questions.id` ではなく他APIと同じ `(exam_id, question_number)` で大問を識別し、星のON/OFFを1大問1行で管理する。`favorite_copies`(uid, favorite_id, folder_id, sort_order) は同じ大問を2か所目以降のフォルダにも置く追加の配置行で、元の `favorites` が消えれば関連コピーも削除する。`favorite_folders`(uid, name, parent_id, sort_order, kind) は自己参照の `parent_id`（NULL=ルート直下）で階層化し、`favorites` / `favorite_copies` にも同じ意味の `folder_id`/`sort_order` を持たせて、フォルダとお気に入りをまとめて1つの表示順（コンテナ=uid+parent_id/folder_id 内の `sort_order`）で並べる。`kind` は `'folder'`（中に要素を入れられる）と `'section'`（中身を持たない見出し）の別で、セクションも「コンテナ内の名前つき1要素」という点はフォルダと同じなのでテーブル・並べ替え・改名・削除の仕組みを共有し、この列だけで振る舞いを分ける（既存行はすべて `'folder'`）。`user_settings`(uid PRIMARY KEY, tab_order_main, tab_order_setting, print_titles) はログインユーザー1人につき1行で、`tab_order_*` はタブid配列、`print_titles` は `{フォルダid:{top,mid,bottom}}` のJSON文字列（値が文字列なら中央行のみの旧形式）（いずれも未設定は空文字列）。
 
-### 認証（Firebase Auth / Googleログイン）
+### 認証（Google OAuth）
 
-- クライアント: `assets/js/auth.js`（`window.Auth`）が Firebase の compat SDK（CDN）を初期化し、`signIn`/`signOut`/`getIdToken`/`onChange` を提供。Firestore は使わず、ログイン識別のみ。
-- サーバー: `worker/index.ts` が Firebase ID トークン（JWT/RS256）を **npm依存なし・Web Crypto API のみ**で検証する（`verifyFirebaseIdToken`）。署名鍵は Google の JWKS（`securetoken@system.gserviceaccount.com`）を Workers の Cache API でエッジキャッシュして取得。`getAuthUid(request)` が `Authorization: Bearer <idToken>` から検証済み `uid`（Firebaseの`sub`クレーム）を返す。
-- 認可が必要なのは `/api/favorites` `/api/favorite-folders` `/api/user-settings` 系のみ。閲覧・検索など既存APIは引き続き無認証。
+- ブラウザーは `assets/js/auth.js` から本番のセッション状態を確認する。未ログイン時は `/access/` が入口。閲覧・検索を含む保護対象APIはログイン必須で、操作権限は閲覧・編集・管理者の役割で決まる。
+- Firebaseは既存アカウントデータの引き継ぎ用。旧REST経由で未認証の閲覧に戻さない。Macと自動冊子作成の認証付き読み取り経路、権限、検証手順は [WEB-LOGIN.md](WEB-LOGIN.md) を正とする。
 
 ### MCP接続画面のログイン保持（Googleログインとは別）
 
 - `worker/mcp.ts` の `/oauth/authorize` は `EXAM_API_KEY` で本人確認し、要求された接続先・権限を毎回表示して明示的な許可を求める。初回は「ログイン状態を30日間保持する」が未選択。保持しても OAuth の許可を自動化しない。
 - `worker/oauth-browser-session.ts` は32バイトの暗号学的乱数を `__Host-exam_oauth_login` Cookie（`Secure; HttpOnly; SameSite=Lax; Path=/`、Domainなし）に保存。D1 の `mcp_oauth_browser_sessions` にはそのSHA-256ハッシュ・認証設定のHMACタグ・固定30日の期限だけを保存する。APIキー・OAuthトークンを localStorage/sessionStorage に保存しない。繰り返し許可しても期限を延長せず、APIキーまたは `EXAM_SESSION_SECRET` の変更でも無効になる。
-- CookieはMCP接続画面専用。既存のOAuthスコープ・5分の認可コード・24時間のアクセストークン、Firebase認証には流用しない。
+- CookieはMCP接続画面専用。既存のOAuthスコープ・5分の認可コード・24時間のアクセストークン、ExamのWeb認証には流用しない。
 - 認可・解除のPOSTは完全一致のOriginと、D1の10分・一回限りのフォームトークンで保護。トークンはブラウザ専用HttpOnly nonce、保持Cookie、認可パラメータ、操作に結びつけ、`DELETE … RETURNING` で原子的に消費する。Cookieのnonceは有効な間再利用して複数タブを許容する。
 - 保持中にチェックを外して許可すると保持を解除。画面内の解除ボタン、または `/oauth/logout` の確認画面からも解除でき、D1のセッション行を削除してCookieを失効する。すでに接続済みのアプリのアクセストークンは期限まで有効。
 - ログイン画面はHTTPS必須。`Referrer-Policy: same-origin` により同一オリジンのフォームOriginを維持し、外部コールバックへのReferer送信を防ぐ。CSPの `form-action` は自オリジンと検証済みコールバックのオリジンのみ（OAuthリダイレクトをブラウザが拒否しないため）。新たなSecretや外部ライブラリは不要。D1テーブル・索引は対象ルートで冪等に作成し、期限切れ行を削除する。
@@ -132,7 +131,7 @@
 **設定ページ「メイン設定」のリスト**（`assets/js/settings.js`）
 
 - 閲覧ページのタブ（`order-main`）・設定ページのタブ（`order-setting`）は、設定ページの「メイン設定」タブにある2つの縦リストでも並べ替えできる（タブ名の変更も同じ場所で行うため残している）。各項目は `.grip` ハンドルから同じ `UI.makeSortableList` で並べ替える。並べ替えるとその場で `Store.setTabOrder` に保存し、`page === "setting"` なら設定ページ自身のタブバーへ即時反映する。
-- 並べ替えのたびに `Store.pushTabOrderToAccount(page, order)` でログイン中なら Worker（`PUT /api/user-settings`）へも保存し、他端末でも同じ並び順になるようにする（未ログイン時は今までどおり localStorage のみ）。設定ページにも `assets/js/auth.js` を組み込み済み（Firebase Auth はブラウザに永続化されるため、閲覧ページで一度ログインしていれば設定ページでも自動的にログイン状態として扱われる。設定ページのトップバーにもログイン/ログアウトボタンを追加済み）。
+- 並べ替えのたびに `Store.pushTabOrderToAccount(page, order)` でログイン中なら Worker（`PUT /api/user-settings`）へも保存し、他端末でも同じ並び順になるようにする。ローカルの表示設定は localStorage に残るが、本番の閲覧と設定は共通のGoogleセッションと権限に従う。
 - ページ初期化時（`init()`）は常にまず localStorage の並び順で即座にタブを構築し、その後ログイン中であれば `Store.pullUserSettingsFromAccount()` で Worker から取得した値を stale-while-revalidate 方式で上書き・再描画する（`viewer.js` の `syncTabOrderFromAccount`／`settings.js` の同名関数。閲覧ページの `main` タブ順・設定ページの `main`/`setting` 両方のタブ順を対象）。
 
 ### 問題印刷タブ（`assets/js/viewer.js`）
@@ -231,7 +230,7 @@
 
 印刷アイコン左の「複数選択」は既定OFF。ONでは既存大学・年度・方式ツリーからIDで試験を選び、大学を跨いで保持し、年度一括選択ができる。通常画面へ常設パネルを増やさず、印刷セットアイコンから既存デザインのモーダルを開いて名前・保存/読込・一覧の↑↓による順番変更・アーカイブ/復元を管理する。閉じる/キャンセル/Escape/背景クリックは書込みせず下書きを保持し、保存・読込中は閉じる操作も停止する。表紙は冊子先頭の1枚のみで既存のクリック/ダブルクリック・キーボード編集を使い3行と任意の時間文字列を編集する（各120文字、長文は縮小）。各試験の見出しと境界改ページを両面に入れ、全問題→同順の全解答を既存のセクション選択と印刷設定で生成する。欠落・空の試験や取得失敗では全体を停止し再読込を案内する。
 
-Firebase認証付き `GET/POST /api/print-sets`、`GET/PUT /api/print-sets/:id` はユーザー所有の `print_sets` テーブルだけを扱う。選択ID（最大100）・順番・名前・表紙をJSONで保持する。新規は安定したUUIDで再送に対応、更新・アーカイブ・復元は版番号の原子的CASで別端末の上書きを409で停止する。永久削除はなく、試験消失でも参照を保持する。お気に入り・問題本文・既存時間設定への書込みはない。アカウント切替では前アカウントのセット下書きを破棄する。保存中は表紙を含む編集/印刷を止め、保存後GETで確認する。セット表紙は専用キーで下書きへ反映し、単一試験・お気に入りの表紙保存先へ書き込まない。
+認証付き `GET/POST /api/print-sets`、`GET/PUT /api/print-sets/:id` はユーザー所有の `print_sets` テーブルだけを扱う。選択ID（最大100）・順番・名前・表紙をJSONで保持する。新規は安定したUUIDで再送に対応、更新・アーカイブ・復元は版番号の原子的CASで別端末の上書きを409で停止する。永久削除はなく、試験消失でも参照を保持する。お気に入り・問題本文・既存時間設定への書込みはない。アカウント切替では前アカウントのセット下書きを破棄する。保存中は表紙を含む編集/印刷を止め、保存後GETで確認する。セット表紙は専用キーで下書きへ反映し、単一試験・お気に入りの表紙保存先へ書き込まない。
 
 schemaは既存Workerデプロイに含まれ、認証済み印刷セットAPIの初回利用で `CREATE TABLE IF NOT EXISTS` を実行する追加のみの移行。既存schema.sql全体を本番に再適用しない。新Secret/権限/サービスは不要。
 
