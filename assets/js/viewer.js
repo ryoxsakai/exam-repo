@@ -2690,7 +2690,8 @@
         var hasTaggedAnswerSpace = false;
         secs.forEach(function (s) {
           var field = printField(s.type, s.text, opts, q.problem_text);
-          if (field.indexOf('class="print-writing-space print-writing-space-tagged"') >= 0) hasTaggedAnswerSpace = true;
+          if (field.indexOf('class="print-writing-space print-writing-space-tagged"') >= 0 ||
+              field.includes('data-print-answer-grid="print" data-type="sentence"')) hasTaggedAnswerSpace = true;
           inner += field;
         });
         if (!answerSide && !hasTaggedAnswerSpace && opts.writingSpace && q.category === "英作文") {

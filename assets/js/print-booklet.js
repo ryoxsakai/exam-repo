@@ -144,7 +144,7 @@
           var keep = null;
           function hasContent(r) {
             return !!r.toString().trim() || !!r.cloneContents().querySelector(
-              "img,svg,table,.print-writing-space,.print-answer-box,.mark-number,.blank,hr"
+              "img,svg,table,.print-writing-space,.print-answer-box,.print-answer-grid,.mark-number,.blank,hr"
             );
           }
           for (var i = heads.length - 1; i >= 0; --i) {
