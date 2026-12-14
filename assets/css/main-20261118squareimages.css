@@ -1306,7 +1306,15 @@ exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .
   page-break-inside: avoid;
 }
 .print-writing-line { box-sizing: border-box; height: 8mm; }
-.print-writing-line + .print-writing-line { border-top: var(--answer-space-outline); }
+/* Paged.js serializes sibling combinators as CSSOM-only rules, lost when
+   a prepared booklet is reopened for PDF export. Keep the stroke in CSS. */
+.print-writing-line:not(:first-child) { border-top: var(--answer-space-outline); }
+@media print {
+  #print-area:not(.booklet-source) .question-block-header + .print-writing-space-tagged {
+    break-before: avoid;
+    page-break-before: avoid;
+  }
+}
 /* A long explicitly tagged box may span pages, but a ruled writing row must not split. */
 .print-writing-space-tagged {
   break-inside: auto;

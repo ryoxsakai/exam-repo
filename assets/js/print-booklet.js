@@ -77,7 +77,18 @@
           field.classList.add("booklet-short-lines");
         }
       });
-      css += "\n.booklet-source .booklet-short-lines{break-inside:avoid;page-break-inside:avoid;}";
+      // Paged.js can leave a question number alone on the previous page.
+      // Group only a short, directly adjacent heading and its first field.
+      Array.from(source.querySelectorAll(".print-writing-space-tagged")).forEach(function (field) {
+        var heading = field.previousElementSibling;
+        if (!heading || !heading.classList.contains("question-block-header") ||
+            field.children.length > 8 || heading.textContent.length > 240) return;
+        var item = doc.createElement("div");
+        item.className = "booklet-writing-item";
+        heading.before(item);
+        item.append(heading, field);
+      });
+      css += "\n.booklet-source .booklet-short-lines,.booklet-source .booklet-writing-item{break-inside:avoid;page-break-inside:avoid;}";
       var answerStart = source.querySelector(".print-exam-a, .print-part-a");
       if (answerStart) answerStart.setAttribute("data-booklet-answer-start", "true");
       var previewer = new frame.contentWindow.PagedModule.Previewer();
