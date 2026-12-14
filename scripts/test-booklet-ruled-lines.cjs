@@ -40,6 +40,29 @@ module.exports = async function checkRuledLines(browser) {
       assert.deepEqual(result.pages,['Before',(fieldOnly ? '' : 'Title') + 'LabelFirst text']);
       assert.ok(result.original);
     }
+    // A title or a label on its own must stay with the following text even
+    // when an intervening empty block or a nested field would split the two.
+    for (const label of [
+      '<span class="blk body-title"><b>Title</b></span>',
+      '<div class="question-block-header"><span class="question-badge">Title</span></div>',
+      '<span class="blk"><span class="blank-badge">Title</span></span>',
+      '<div class="exam-commentary-entry"><div class="exam-commentary-label">Title</div><div class="exam-commentary-body"></div></div>'
+    ]) {
+      const check = await page.evaluate(async label => {
+        const area = document.getElementById('print-area');
+        area.innerHTML = '<div class="print-part print-part-q"><div class="print-q">' +
+          '<div style="height:884px">Before</div><div class="print-field">' +
+          '<div class="print-field-label">Label</div><div class="exam-doc">' + label +
+          '<div style="height:.6em"></div><div style="height:190px;break-inside:avoid">First text</div>' +
+          '</div></div></div></div>';
+        const before = area.innerHTML;
+        const frame = await PrintBooklet.prepare(area, {pageNumbers:true});
+        const pages = Array.from(frame.contentDocument.querySelectorAll('.pagedjs_page_content'));
+        return { pages:pages.map(p => p.textContent), original:before === area.innerHTML };
+      }, label);
+      assert.deepEqual(check.pages, ['Before', 'LabelTitleFirst text'], label);
+      assert.ok(check.original);
+    }
     for (const rows of [4, 45]) {
       const data = await page.evaluate(async rows => {
         const area = document.getElementById('print-area');
