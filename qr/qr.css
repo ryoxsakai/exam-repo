@@ -16,13 +16,19 @@ a:focus-visible, button:focus-visible, input:focus-visible + span { outline:2px 
 .editions input { position:absolute; width:1px; height:1px; opacity:0; }
 .editions span { display:grid; place-items:center; min-height:43px; border-radius:9px; padding-inline:3px; color:var(--muted); font-size:.87rem; font-weight:600; text-align:center; }
 .editions input:checked + span { background:var(--surface); color:var(--accent); box-shadow:0 1px 3px #1535531c; }
-.years { position:relative; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding:3px; margin-inline:-3px; }
-.years::-webkit-scrollbar, .carousel::-webkit-scrollbar { display:none; }
-.years button { flex:1 0 auto; min-width:46px; min-height:44px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--muted); padding-inline:5px; font:650 .82rem/1.3 -apple-system,BlinkMacSystemFont,sans-serif; }
+.years { position:sticky; top:env(safe-area-inset-top, 0px); z-index:2; background:var(--bg); display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; padding:3px; margin-inline:-3px; }
+.years button { min-width:0; min-height:44px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--muted); padding-inline:1px; font:650 .82rem/1.3 -apple-system,BlinkMacSystemFont,sans-serif; }
 .years [aria-current="true"] { background:var(--accent); color:#fff; }
 .hint, .status { color:var(--muted); margin:5px 0 10px; font-size:.8rem; }
-.carousel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none; align-items:flex-start; }
-.year-page { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; padding:4px; }
+.browse { display:grid; grid-template-columns:44px minmax(0,1fr); gap:6px; align-items:start; margin-top:9px; }
+.kana { position:sticky; top:calc(env(safe-area-inset-top, 0px) + 58px); align-self:start; display:grid; gap:3px; max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 70px); overflow-y:auto; }
+.kana button { display:flex; justify-content:center; align-items:center; gap:4px; min-height:44px; width:44px; padding:0; background:transparent; border:1px solid transparent; border-radius:9px; color:var(--muted); font-size:.85rem; font-weight:650; }
+.kana button::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.kana button[aria-current="location"] { background:var(--pale); border-color:var(--line); color:var(--accent); }
+.school-list { min-width:0; }
+.kana-group { scroll-margin-top:calc(env(safe-area-inset-top, 0px) + 57px); }
+.kana-group + .kana-group { margin-top:15px; }
+.kana-title { color:var(--accent); font-size:.84rem; font-weight:700; line-height:1.35; margin:2px 0 7px 2px; }
 .exam-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .exam { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-height:68px; width:100%; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 3px; text-align:center; line-height:1.32; }
 .exam:hover, .exam:active { border-color:#8da8ca; background:#fafdff; }

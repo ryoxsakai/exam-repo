@@ -12,9 +12,9 @@
   <link rel="icon" type="image/png" href="./icon-periwinkle-180.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-periwinkle-180.png">
   <link rel="manifest" href="./manifest.webmanifest?v=2">
-  <link rel="stylesheet" href="./qr.css?v=1">
+  <link rel="stylesheet" href="./qr.css?v=2">
   <script defer src="./qrcode-generator-2.0.4.js"></script>
-  <script defer src="./qr.js?v=1"></script>
+  <script defer src="./qr.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -35,8 +35,10 @@
         <label><input type="radio" name="edition" value="M"><span>指導用マニュアル</span></label>
       </fieldset>
       <nav class="years" id="years" aria-label="年度を選ぶ"></nav>
-      <p class="hint" id="hint">年度は横にスワイプでも切り替えられます。</p>
-      <div id="carousel" class="carousel" aria-describedby="hint"></div>
+      <div class="browse">
+        <nav id="kana" class="kana" aria-label="大学名の五十音目次"></nav>
+        <div id="school-list" class="school-list"></div>
+      </div>
       <p class="hint home-note">iPhoneではSafariの共有メニューから「ホーム画面に追加」できます。</p>
     </section>
   </main>

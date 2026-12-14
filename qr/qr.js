@@ -12,6 +12,23 @@
     '聖マリアンナ医科':'MARIANNA', '自治医科':'JICHI', '藤田医科':'FUJITA', '近畿':'KINDAI',
     '金沢医科':'KANAZAWA', '関西医科':'KANSAI', '順天堂':'JUNTENDO'
   });
+  const readings = Object.freeze({
+    '久留米':'くるめ', '兵庫医科':'ひょうごいか', '北里':'きたさと', '国際医療福祉':'こくさいいりょうふくし',
+    '埼玉医科':'さいたまいか', '大阪医科薬科':'おおさかいかやっか', '岩手医科':'いわていか', '川崎医科':'かわさきいか',
+    '帝京':'ていきょう', '愛知医科':'あいちいか', '慶應義塾':'けいおうぎじゅく', '日本':'にほん',
+    '日本医科':'にほんいか', '昭和医科':'しょうわいか', '杏林':'きょうりん', '東京医科':'とうきょういか',
+    '東京女子医科':'とうきょうじょしいか', '東京慈恵会医科':'とうきょうじけいかいいか',
+    '東北医科薬科':'とうほくいかやっか', '東海':'とうかい',
+    '東邦':'とうほう', '獨協医科':'どっきょういか', '産業医科':'さんぎょういか', '福岡':'ふくおか',
+    '聖マリアンナ医科':'せいまりあんないか', '自治医科':'じちいか', '藤田医科':'ふじたいか', '近畿':'きんき',
+    '金沢医科':'かなざわいか', '関西医科':'かんさいいか', '順天堂':'じゅんてんどう'
+  });
+  const kanaRows = [
+    ['あ','あいうえお'],['か','かきくけこがぎぐげご'],['さ','さしすせそざじずぜぞ'],
+    ['た','たちつてとだぢづでど'],['な','なにぬねの'],['は','はひふへほばびぶべぼぱぴぷぺぽ'],
+    ['ま','まみむめも'],['や','やゆよ'],['ら','らりるれろ'],['わ','わをん']
+  ];
+  const kanaFor = name => kanaRows.find(([,letters]) => letters.includes(readings[name]?.[0]))?.[0];
   const schedules = Object.freeze({'1日目':'D1', '2日目':'D2', '前期':'EARLY', '後期':'LATE', '一般':'GENERAL'});
   const dateOrder = ['前期','1日目','2日目','一般','後期'];
   const editions = Object.freeze({Q:'問題冊子', M:'指導用マニュアル'});
@@ -25,7 +42,7 @@
     return el;
   };
   const storeKey = 'exam.qr.year.v1';
-  const current = {index:0, selectedButton:null, scrollTimer:0};
+  const current = {index:0, rows:[], selectedButton:null};
   const identityOf = (r) => [r.year,schools[r.university_name],schedules[r.schedule]].join(':');
   const qrText = (r, edition) => 'EXAM1:' + identityOf(r) + ':' + edition;
 
@@ -77,56 +94,76 @@
     ui('code').showModal();
   }
 
-  function select(index, scroll = true) {
+  function select(index, userAction = false) {
     if (!years[index]) return;
+    if (userAction && current.index === index) return;
     current.index = index;
-    clearTimeout(current.scrollTimer);
     [...ui('years').children].forEach((button,i) => {
       if (i === index) button.setAttribute('aria-current','true');
       else button.removeAttribute('aria-current');
     });
-    [...ui('carousel').children].forEach((panel,i) => {
-      panel.inert = i !== index;
-      panel.setAttribute('aria-hidden',String(i !== index));
-    });
     try { localStorage.setItem(storeKey,String(years[index])); } catch {}
-    const tabs = ui('years'), btn = tabs.children[index];
-    if (btn.offsetLeft < tabs.scrollLeft || btn.offsetLeft + btn.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
-      tabs.scrollLeft = Math.max(0, btn.offsetLeft - (tabs.clientWidth-btn.offsetWidth)/2);
+    const yearRows = current.rows.filter(r => r.year === years[index]).sort((a,b) =>
+      collator.compare(readings[a.university_name] || a.university_name,readings[b.university_name] || b.university_name) ||
+      dateOrder.indexOf(a.schedule)-dateOrder.indexOf(b.schedule));
+    renderYear(yearRows);
+    if (userAction) window.scrollTo({top:0,behavior:'instant'});
+  }
+
+  function renderYear(rows) {
+    const toc=ui('kana'), list=ui('school-list');
+    toc.replaceChildren(); list.replaceChildren();
+    toc.hidden = !rows.length;
+    if (!rows.length) {
+      list.append(make('p','status','この年度の対応日程はありません。'));
+      return;
     }
-    const carousel = ui('carousel');
-    // Share the current panel height so a shorter year has no trailing empty area.
-    carousel.style.height = carousel.children[index].offsetHeight + 'px';
-    if (scroll) carousel.scrollLeft = index * carousel.clientWidth;
+    const groups = [...kanaRows.map(([key])=>key),'他'];
+    const byGroup = new Map();
+    const dateCount = new Map();
+    for (const row of rows) {
+      const key = kanaFor(row.university_name) || '他';
+      if (!byGroup.has(key)) byGroup.set(key,[]);
+      byGroup.get(key).push(row);
+      dateCount.set(row.university_name,(dateCount.get(row.university_name)||0)+1);
+    }
+    for (const key of groups) {
+      const items = byGroup.get(key);
+      if (!items) continue;
+      const group=make('section','kana-group'); group.id='kana-group-'+key;
+      const heading=make('h2','kana-title',key); heading.id='kana-title-'+key;
+      group.setAttribute('aria-labelledby',heading.id);
+      const grid=make('div','exam-grid');
+      for (const row of items) {
+        const b=make('button','exam'); b.type='button';
+        b.setAttribute('aria-label',row.university_name+' '+row.schedule);
+        b.append(make('span','exam-name',row.university_name));
+        if (dateCount.get(row.university_name)>1 || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',row.schedule));
+        b.addEventListener('click',()=>showQr(row,b));
+        grid.append(b);
+      }
+      group.append(heading,grid); list.append(group);
+      const button=make('button','',key);
+      button.type='button';
+      button.setAttribute('aria-label',key==='他' ? 'その他の大学へ' : key+'行へ');
+      button.setAttribute('aria-controls',group.id);
+      button.addEventListener('click',()=>{
+        toc.querySelector('[aria-current]')?.removeAttribute('aria-current');
+        button.setAttribute('aria-current','location');
+        group.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      });
+      toc.append(button);
+    }
   }
 
   function build(rows) {
-    const nav = ui('years'), carousel = ui('carousel');
-    nav.replaceChildren(); carousel.replaceChildren();
-    years.forEach((year,index) => {
-      const b = make('button','',year);
-      b.type = 'button'; b.setAttribute('aria-label',year + '年度');
-      b.addEventListener('click',() => select(index));
+    current.rows=rows;
+    const nav=ui('years'); nav.replaceChildren();
+    years.forEach((year,index)=>{
+      const b=make('button','',year);
+      b.type='button'; b.setAttribute('aria-label',year+'年度');
+      b.addEventListener('click',()=>select(index,true));
       nav.append(b);
-      const panel = make('section','year-page');
-      panel.setAttribute('aria-label',year + '年度');
-      const yearRows = rows.filter(r => r.year === year).sort((a,b) =>
-        collator.compare(a.university_name,b.university_name) || dateOrder.indexOf(a.schedule)-dateOrder.indexOf(b.schedule));
-      const hasOtherDate = new Set(yearRows.filter((r,j,ys) =>
-        ys.some((s,k) => j !== k && s.university_name === r.university_name)).map(r=>r.university_name));
-      const grid = make('div','exam-grid');
-      for (const row of yearRows) {
-        const b = make('button','exam');
-        b.type = 'button';
-        b.setAttribute('aria-label',row.university_name + ' ' + row.schedule);
-        b.append(make('span','exam-name',row.university_name));
-        if (hasOtherDate.has(row.university_name) || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',row.schedule));
-        b.addEventListener('click',() => showQr(row,b));
-        grid.append(b);
-      }
-      if (yearRows.length) panel.append(grid);
-      else panel.append(make('p','status','この年度の対応日程はありません。'));
-      carousel.append(panel);
     });
     let saved;
     try { saved=Number(localStorage.getItem(storeKey)); } catch {}
@@ -162,17 +199,6 @@
     }
   }
 
-  const carousel = ui('carousel');
-  carousel.addEventListener('scroll',() => {
-    clearTimeout(current.scrollTimer);
-    current.scrollTimer = setTimeout(() => {
-      const i = Math.round(carousel.scrollLeft / carousel.clientWidth);
-      if (i !== current.index && years[i]) select(i,false);
-    },100);
-  },{passive:true});
-  window.addEventListener('resize',() => {
-    if (!ui('catalog').hidden) select(current.index);
-  });
   ui('retry').addEventListener('click',load);
   ui('code').addEventListener('close',() => {
     ui('matrix').replaceChildren();
