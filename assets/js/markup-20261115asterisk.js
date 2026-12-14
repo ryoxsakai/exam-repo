@@ -1186,6 +1186,9 @@
     // An explicit translation heading may itself be a question.
     if (translation) {
       if (/^《[^《》]+》$/.test(text) && /\p{L}/u.test(text)) return true;
+      // A reported quotation may end without a full stop. Normalization
+      // represents an underline enclosing the quoted words with __.
+      if (/[、，]\s*(?:__)?(?:「.+」|『.+』)(?:__)?$/.test(text)) return false;
       if (/^《|^[「『]|^（[0-9０-９A-Za-z]+）|^.{1,15}[:：]/u.test(text)) return false;
     }
     return /\p{L}/u.test(text) && !/[.。．!?！？…\[\]{}|\uE000]|##|\(\(|（（/.test(text)

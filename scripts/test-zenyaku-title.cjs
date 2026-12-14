@@ -14,6 +14,13 @@ const published = html.match(/src="(assets\/js\/markup[^"?]+)(?:\?[^"]*)?"/)[1];
 const frontends = [...new Set(['assets/js/markup.js',published])].map(file => {
   const context = {window:{}};
   vm.runInNewContext(fs.readFileSync(file,'utf8'),context);
+  const translation = text => context.window.Markup.render(text, {zenyaku:true, bodyTitles:true}).html;
+  const quote = translation('先生は言った、[underlined]「また明日」[/underlined]');
+  assert.doesNotMatch(quote, /body-title/, file);
+  assert.match(quote, /<u>「また明日」<\/u>/, file);
+  assert.doesNotMatch(translation('先生曰く， 『また明日』'), /body-title/, file);
+  assert.match(translation('《先生は言った、「また明日」》'), /body-title/, file);
+  assert.match(translation('研究と教育の未来'), /body-title/, file);
   return [file,context.window.Markup.extractZenyakuTitle];
 });
 const cases = [
