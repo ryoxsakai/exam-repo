@@ -1,10 +1,11 @@
+import { privateWebResponse, webAuthRoute, webIdentity, webPolicy, webRouteRequiresGuard, type GoogleWebEnv, type WebUser } from "./google-web-auth";
 import { handlePrintProfile } from "./print-profiles";
 import { planUniversitySchedulePrintDurationMerge, planUniversityPrintLabelMerge, handlePrintDuration, handleUniversityPrintDuration, ensurePrintDurationSchema, planUniversityPrintDurationMerge, planExamPrintDurationMerge, planExamPrintDurationMove } from "./print-duration";
 import { printSetPlacementSchema, printSetSchema, handlePrintSets } from "./print-sets";
 import { handleMcpRoute, safeEqual, type McpEnv } from "./mcp";
 import { extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, invalidateAllUniversityIndexes } from "./university-index";
 
-export interface Env extends McpEnv {
+export interface Env extends McpEnv, GoogleWebEnv {
   DB: D1Database;
   IMAGES?: R2Bucket;  // 問題画像の保存先（wrangler.toml の [[r2_buckets]] binding=IMAGES）
 }
@@ -964,8 +965,20 @@ async function handleIngest(request: Request, env: Env, origin: string | null): 
   });
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async function legacyProof(token: string) {
+  const uid = await verifyFirebaseIdToken(token);
+  if (!uid) return null;
+  try {
+    const claims = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(token.split(".")[1])));
+    const ids = claims.firebase?.identities?.["google.com"];
+    if (claims.email_verified !== true || claims.firebase?.sign_in_provider !== "google.com" ||
+        typeof claims.email !== "string" || !Array.isArray(ids) || ids.length !== 1 || typeof ids[0] !== "string") return null;
+    return { uid, email: claims.email.trim().toLowerCase(), googleSub: ids[0] };
+  } catch { return null; }
+}
+
+async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | null): Promise<Response> {
+    const personalUid = () => webUser ? Promise.resolve(webUser.uid) : getAuthUid(request);
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
     const path = url.pathname;
@@ -1048,14 +1061,14 @@ export default {
 
       const profileMatch = path.match(/^\/api\/favorite-print-profiles\/(\d+)$/);
       if (profileMatch) {
-        const result = await handlePrintProfile(request, env.DB, await getAuthUid(request), profileMatch[1]);
+        const result = await handlePrintProfile(request, env.DB, await personalUid(), profileMatch[1]);
         return json(result.body, result.status, origin);
       }
 
       // Print sets use only their additive table, with the existing Firebase identity.
       const printSetMatch = path.match(/^\/api\/print-sets(?:\/([^/]+))?$/);
       if (printSetMatch) {
-        const result = await handlePrintSets(request, env.DB, await getAuthUid(request), printSetMatch[1]);
+        const result = await handlePrintSets(request, env.DB, await personalUid(), printSetMatch[1]);
         return json(result.body, result.status, origin);
       }
 
@@ -1361,6 +1374,20 @@ export default {
           .bind(examId).first<{ university_id: number; year: number; schedule: string }>();
         if (!existing) return json({ error: "Exam not found" }, 404, origin);
 
+        // Delegated editing may update questions, not relocate or merge an exam.
+        if (webUser?.role === "editor") {
+          const currentUniversity = body.universityName === undefined ? null :
+            await env.DB.prepare("SELECT name FROM universities WHERE id=?").bind(existing.university_id).first<{name:string}>();
+          if ((body.universityName !== undefined && normalizeUniversityName(body.universityName) !== currentUniversity?.name) ||
+              (body.year !== undefined && Number(body.year) !== existing.year) ||
+              (body.schedule !== undefined && body.schedule !== existing.schedule)) {
+            return json({ error: "大学・年度・日程の変更は管理者のみ行えます。" }, 403, origin);
+          }
+          delete body.universityName;
+          delete body.year;
+          delete body.schedule;
+        }
+
         // 変更後の (大学・年度・方式) を確定（大学名が来ていれば取得 or 新規作成。まだ UPDATE はしない）
         let targetUniId = existing.university_id;
         const putUniName = normalizeUniversityName(body.universityName || "");
@@ -1612,7 +1639,7 @@ export default {
 
       // ── /api/user-settings（Googleログインしたユーザーごとの端末をまたぐ設定。現状はタブ並び順のみ） ──
       if (path === "/api/user-settings" && (request.method === "GET" || request.method === "PUT")) {
-        const uid = await getAuthUid(request);
+        const uid = await personalUid();
         if (!uid) return json({ error: "ログインが必要です。" }, 401, origin);
 
         if (request.method === "GET") {
@@ -1664,7 +1691,7 @@ export default {
 
       // ── /api/favorites（Googleログインしたユーザーの大問お気に入り） ──
       if (path === "/api/favorites" || /^\/api\/favorites\/\d+\/\d+$/.test(path)) {
-        const uid = await getAuthUid(request);
+        const uid = await personalUid();
         if (!uid) return json({ error: "ログインが必要です。" }, 401, origin);
 
         // GET /api/favorites（自分のお気に入り一覧 + フォルダ一覧。表示用に試験・大学情報を結合して返す）
@@ -1746,7 +1773,7 @@ export default {
 
       // ── /api/favorite-copies（同じお気に入り大問を別フォルダにも配置） ──
       if (path === "/api/favorite-copies" || /^\/api\/favorite-copies\/\d+$/.test(path)) {
-        const uid = await getAuthUid(request);
+        const uid = await personalUid();
         if (!uid) return json({ error: "ログインが必要です。" }, 401, origin);
 
         // POST /api/favorite-copies  body: { examId, questionNumber, folderId }
@@ -1798,7 +1825,7 @@ export default {
         path === "/api/favorite-folders/reorder" ||
         /^\/api\/favorite-folders\/\d+$/.test(path)
       ) {
-        const uid = await getAuthUid(request);
+        const uid = await personalUid();
         if (!uid) return json({ error: "ログインが必要です。" }, 401, origin);
 
         // POST /api/favorite-folders  body: { name, parentId, kind }
@@ -1988,6 +2015,27 @@ export default {
         return response;
       }
       return json({ error: "Internal server error", message: String(err) }, 500, origin);
+    }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      const auth = await webAuthRoute(request, env, async (token) => {
+        const proof = await legacyProof(token);
+        if (proof) await ensureMigrations(env);
+        return proof;
+      });
+      if (auth) return auth;
+      if (!webRouteRequiresGuard(request, env)) return legacyExamRequest(request, env, null);
+      const user = await webIdentity(request, env);
+      const rejection = webPolicy(request, user);
+      if (rejection) return rejection;
+      return privateWebResponse(await legacyExamRequest(request, env, user));
+    } catch {
+      return new Response(JSON.stringify({error:"Examの認証を確認できませんでした。"}),{
+        status:503, headers:{"Content-Type":"application/json","Cache-Control":"private, no-store"}
+      });
     }
   },
 };

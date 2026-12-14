@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="access.css?v=1">
+<title>Exam | Googleログイン</title>
+<script defer src="access.js?v=1"></script>
+</head>
+<body>
+<main>
+<header><p class="eyebrow">EXAM</p><h1>入試問題データベース</h1><p>許可された Google アカウントでご利用いただけます。</p></header>
+<p id="message" role="status" aria-live="polite">ログイン状態を確認しています。</p>
+<a id="login" class="primary" href="/api/auth/login" hidden>Googleでログイン</a>
+<section id="account" hidden aria-label="アカウント">
+<p id="identity"></p>
+<div class="actions"><a id="browse" href="/?exam-google=1" class="primary">Examを開く</a><a id="edit" href="/setting/?exam-google=1" hidden>編集画面</a></div>
+<p id="bridge-description" hidden>以前の Exam のお気に入り・印刷セットを引き継ぐには、同じ Google アカウントで移行してください。</p>
+<button id="bridge" type="button" hidden>既存のお気に入りを引き継ぐ</button>
+<form action="/api/auth/logout" method="post"><button type="submit">ログアウト</button></form>
+</section>
+<section id="admin" hidden aria-labelledby="admin-title">
+<h2 id="admin-title">アクセス管理</h2>
+<p>閲覧・編集を許可する Google アカウントを指定します。招待メールは送信しません。</p>
+<form id="member-form">
+<label>メールアドレス<input id="email" type="email" autocomplete="off" maxlength="254" required></label>
+<label>権限<select id="role"><option value="viewer">閲覧</option><option value="editor">閲覧・編集</option></select></label>
+<button class="primary" type="submit">許可を保存</button>
+</form>
+<ul id="members" aria-label="許可済みアカウント"></ul>
+</section>
+<a class="old" id="old" href="/">従来版に戻る</a>
+</main>
+</body></html>
