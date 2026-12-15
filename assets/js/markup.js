@@ -732,12 +732,43 @@
   }
 
   // インライン記法をHTMLへ。footnotes は配列で受け取り副作用で追加。
-  // Bind only the marker-to-text boundary, not the entire underlined phrase.
-  // Long underlined phrases must still wrap at their natural word boundaries.
-  function underlineJoin(out) {
+  // Keep a real inline box around the label and the first printable unit.
+  // A word joiner alone cannot reliably join an atomic parenthesis marker.
+  function appendUnderline(out, opening, body, closing) {
     var sub = out.lastIndexOf("<sub");
-    return sub >= 0 && out.endsWith("</sub>") &&
-      out.startsWith('<sub class="underline-marker">', sub) ? "&#8288;" : "";
+    if (sub < 0 || !out.endsWith("</sub>") ||
+        !out.startsWith('<sub class="underline-marker">', sub)) return out + opening + body + closing;
+    var token = /<[^>]+>|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);|[\s\S]/giu;
+    var openTags = [], first = "", found = false, match, split = body.length;
+    function canSplit() {
+      return openTags.every(function (tag) { return /^(em|strong|b|i|mark)$/.test(tag.name); });
+    }
+    while ((match = token.exec(body))) {
+      var part = match[0];
+      var tag = /^<(\/?)([a-z][a-z0-9-]*)\b/i.exec(part);
+      if (tag) {
+        var name = tag[2].toLowerCase();
+        if (found && (name === "wbr" || name === "br") && canSplit()) { split = match.index; break; }
+        if (/^(wbr|br|img|hr|input)$/.test(name)) continue;
+        if (tag[1]) openTags.pop();
+        else openTags.push({name:name, html:part});
+        continue;
+      }
+      if (found && canSplit() && (/^[ \t\u3000]$/.test(part) ||
+          (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(first) &&
+           !/^[、。，．,.!！?？）)］\]」』】]/u.test(part)))) {
+        split = match.index;
+        break;
+      }
+      if (!found && !/^\s$/.test(part)) { first = part; found = true; }
+    }
+    var leading = body.slice(0, split), rest = body.slice(split);
+    if (rest) {
+      leading += openTags.slice().reverse().map(function (tag) { return "</" + tag.name + ">"; }).join("");
+      rest = openTags.map(function (tag) { return tag.html; }).join("") + rest;
+    }
+    return out.slice(0, sub) + '<span class="underline-start">' + out.slice(sub) +
+      opening + leading + closing + '</span>' + (rest ? opening + rest + closing : "");
   }
 
   function inline(text, footnotes, leadLine) {
@@ -950,7 +981,7 @@
       }
       // 色指定付きの旧ハイライトは上で処理し、二重下線へ変更しない。
       if ((m = rem.match(/^==([^=]+)==(?!:\w)/))) {
-        out += underlineJoin(out) + '<span class="double-underline">' + inline(m[1], footnotes, leadLine) + "</span>";
+        out = appendUnderline(out, '<span class="double-underline">', inline(m[1], footnotes, leadLine), "</span>");
         rem = rem.slice(m[0].length); continue;
       }
       // __下線__
@@ -958,8 +989,8 @@
         // Slash-separated rearrangement words may wrap at token boundaries
         // without changing the stored text or introducing printable spaces.
         var arrangement = /^[(（][A-Za-z]+(?:\/[A-Za-z]+){2,}[)）]$/.test(m[1]);
-        out += underlineJoin(out) + "<u>" + (arrangement ? m[1].split("/").map(esc).join("/<wbr>") :
-          inline(m[1], footnotes, leadLine)) + "</u>";
+        out = appendUnderline(out, "<u>", arrangement ? m[1].split("/").map(esc).join("/<wbr>") :
+          inline(m[1], footnotes, leadLine), "</u>");
         rem = rem.slice(m[0].length); continue;
       }
       // Angle-bracket labels stay distinct from (1); only underline-adjacent labels are subscript.
@@ -991,12 +1022,12 @@
       }
       // ~~~ の旧波線も既存データの表示用に保持する。
       if ((m = rem.match(/^~~~([^~]+)~~~/))) {
-        out += underlineJoin(out) + '<span class="wavy-underline">' + inline(m[1], footnotes, leadLine) + "</span>";
+        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>");
         rem = rem.slice(m[0].length); continue;
       }
       // ~~波線~~
       if ((m = rem.match(/^~~([^~]+)~~/))) {
-        out += underlineJoin(out) + '<span class="wavy-underline">' + inline(m[1], footnotes, leadLine) + "</span>";
+        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>");
         rem = rem.slice(m[0].length); continue;
       }
       // ^^上付き^^
