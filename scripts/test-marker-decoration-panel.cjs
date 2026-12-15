@@ -25,9 +25,12 @@ const rows = markers.flatMap(marker => styles.map(style => ({marker, style, html
   if (!baseline) {
    const page=await browser.newPage({viewport:{width:390,height:900}});
    await page.route('**/*',r=>r.abort());
-   const originalCss=execFileSync('git',['show','80d864e2a059a7983257b48a7d7ccb4be32d9815:assets/css/main.css'],{cwd:root,encoding:'utf8'});
+   const legacyCss=execFileSync('git',['show','80d864e2a059a7983257b48a7d7ccb4be32d9815:assets/css/main.css'],{cwd:root,encoding:'utf8'});
+   // Hold bracket glyph choice constant while testing only the decoration layout.
+   const face = sheet => sheet.match(/@font-face\s*\{\s*font-family: "Exam Parentheses";[^}]+\}/)[0];
+   const originalCss=legacyCss.replace(face(legacyCss),face(css));
    await page.setContent(`<style id="sheet">${originalCss}</style><main id="print-area" class="exam-doc" style="display:block">${M.render(markers.join(' ')+' (1)__following text__').html}</main>`);
-   const measure=()=>page.locator('.marker-label').evaluateAll(nodes=>nodes.filter(n=>!n.closest('.marker-parentheses-fit')).map(n=>{const r=document.createRange();r.selectNodeContents(n);const glyph=r.getBoundingClientRect();return [n.parentElement.getBoundingClientRect().width,n.getBoundingClientRect().width,glyph.width,glyph.height];}));
+   const measure=async()=>{await page.evaluate(()=>document.fonts.ready);return page.locator('.marker-label').evaluateAll(nodes=>nodes.filter(n=>!n.closest('.marker-parentheses-fit')).map(n=>{const r=document.createRange();r.selectNodeContents(n);const glyph=r.getBoundingClientRect();return [n.parentElement.getBoundingClientRect().width,n.getBoundingClientRect().width,glyph.width,glyph.height];}));};
    for (const media of ['screen','print']) {
     await page.emulateMedia({media});await page.locator('#sheet').evaluate((n,c)=>n.textContent=c,originalCss);const before=await measure();
     await page.locator('#sheet').evaluate((n,c)=>n.textContent=c,css);const after=await measure();
