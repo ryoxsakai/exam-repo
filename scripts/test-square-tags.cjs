@@ -33,6 +33,26 @@ assert.match(M.render('H[subscript]2[/subscript]O').html, /H<sub>2<\/sub>O/);
 assert.match(M.render('[circled]a[/circled] word').html, /choice-inline/);
 assert.match(M.render('[image src="/a.png" width="85%" /]').html, /width:85%/);
 assert.match(M.render('[underlined label="①"]abc[/underlined]').html, /underline-marker">①/);
+for (const [label, glyph] of [
+  ['ア', '㋐'], ['イ', '㋑'], ['ウ', '㋒'], ['A', 'Ⓐ'], ['B', 'Ⓑ'], ['C', 'Ⓒ'],
+  ['a', 'ⓐ'], ['Ａ', 'Ⓐ'], ['0', '⓪'], ['1', '①'], ['１０', '⑩'], ['50', '㊿']
+]) {
+  const tag = `[underlined label="${label}" label-shape="circle"]word[/underlined]`;
+  const legacy = `[underlined label="${glyph}"]word[/underlined]`;
+  const result = M.render(tag);
+  assert.deepEqual(result.warnings, [], tag);
+  assert.equal(result.html, M.render(legacy).html, tag);
+  assert.ok(result.html.includes(`<sub class="underline-marker">${glyph}</sub><u>word</u>`), tag);
+  assert.equal(M.strip(tag), 'word', tag);
+}
+const doubled = '[underlined label=“ア” label-shape=“circle” style="double"]word[/underlined]';
+assert.equal(M.render(doubled).html, M.render('[underlined label="㋐" style="double"]word[/underlined]').html);
+assert.ok(M.render('[underlined label="A"]word[/underlined]').html.includes('underline-marker">A</sub>'));
+for (const bad of ['label-shape="square" label="A"', 'label-shape="circle"',
+  'label="ABC" label-shape="circle"', 'label="アイ" label-shape="circle"', 'label="51" label-shape="circle"',
+  'label="A" label-shape="circle" label-shape="circle"']) {
+  assert.ok(M.render(`[underlined ${bad}]word[/underlined]`).warnings.some(w => w.code === 'invalid_tag'), bad);
+}
 assert.equal(M.normalizeTags('`[bold]text[/bold]`'), '`[bold]text[/bold]`');
 assert.equal(M.normalizeTags('[[blank]]'), '[[blank]]');
 for (const bad of ['[bold]x', '[bold][italic]x[/bold][/italic]', '[answer-box max="401" /]', '[image src="javascript:alert" /]', '[underlined style="wrong"]x[/underlined]']) {
