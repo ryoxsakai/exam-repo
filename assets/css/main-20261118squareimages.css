@@ -1084,7 +1084,10 @@ exam-word-bank.word-bank {
   page-break-inside: avoid;
 }
 exam-word-bank.word-bank > span { width: max-content; white-space: nowrap; text-indent: 0; }
-exam-word-bank.word-bank-boxed { border: 1px solid currentColor; padding: .4em .7em; }
+exam-word-bank.word-bank-boxed,
+.word-bank-flow.word-bank-boxed { border: 1px solid currentColor; padding: .4em .7em; }
+/* A slash stays beside the item before it; natural wrapping uses the paper width. */
+.word-bank-flow { display: block; min-width: 0; margin: .45em 0; text-align: start; text-indent: 0; }
 @media print {
   exam-word-bank.word-bank { overflow: visible; }
 }
