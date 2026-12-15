@@ -178,7 +178,7 @@
   function compileOrderSlots(a, body, plain) {
     var mode = a.mode === undefined ? "boxed" : a.mode;
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
-        (a.size !== undefined && !/^(normal|wide)$/.test(a.size)) ||
+        (a.size !== undefined && !/^(normal|wide|extra-wide)$/.test(a.size)) ||
         /[\uE176-\uE17C\r\n]/.test(body)) return null;
     var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
     var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
@@ -196,7 +196,7 @@
     }
     rendered += body.slice(last);
     if (!count) return null;
-    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "wide" ? "w" : "n") + "\uE17A" + rendered + "\uE177";
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + "\uE17A" + rendered + "\uE177";
   }
 
   function compileTag(name, a, body, single, parent, plain) {
@@ -801,7 +801,7 @@
       opening + leading + closing + '</span>' + (rest ? opening + rest + closing : "");
   }
 
-  function orderSlotsHtml(mode, wide, body, after, footnotes, leadLine) {
+  function orderSlotsHtml(mode, size, body, after, footnotes, leadLine) {
     var tokens = /(?:\uE17B([busp])\uE17C)?\[\[(\uE170[0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)\]\]/gu;
     var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172" };
     var out = "", last = 0, m, consumed = 0, previous = false;
@@ -818,7 +818,7 @@
       if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
       else out += inline(gap, footnotes, leadLine);
       var mark = m[2][0] === "\uE170";
-      var cell = esc(open) + '<span class="order-slot' + (wide ? ' order-slot-wide' : '') +
+      var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
         (mark ? ' order-slot-mark' : '') + '">' +
         blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]) + '</span>';
       last = tokens.lastIndex;
@@ -847,8 +847,8 @@
       }
       out = maybeWidenTrailingSpace(out, rem[0]);
 
-      if ((m = rem.match(/^\uE176([busp])([wn])\uE17A([^\r\n\uE177]*)\uE177/))) {
-        var ordered = orderSlotsHtml(m[1], m[2] === "w", m[3], rem.slice(m[0].length), footnotes, leadLine);
+      if ((m = rem.match(/^\uE176([busp])([wnx])\uE17A([^\r\n\uE177]*)\uE177/))) {
+        var ordered = orderSlotsHtml(m[1], m[2], m[3], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
         rem = rem.slice(m[0].length + ordered.consumed); continue;
       }
@@ -2013,7 +2013,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wn]\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx]\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
     t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
