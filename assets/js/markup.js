@@ -49,6 +49,7 @@
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", annotation: "",
+    "order-slots": "mode size",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label",
     table: "borders", columns: "count widths", column: ""
   };
@@ -168,6 +169,34 @@
       if ((i + 1) % grid.columns === 0 || i + 1 === grid.labels.length) h += '</div>';
     });
     return h + '</div>';
+  }
+
+  // Display-only slot run. Numbered blanks use the same [[N]] representation
+  // that the print renumbering pass already follows; marks remain independent.
+  var ORDER_MODES = { boxed: "b", underline: "u", bracket: "s", parenthesis: "p" };
+  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3})|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?)\](?!\])/gu;
+  function compileOrderSlots(a, body, plain) {
+    var mode = a.mode === undefined ? "boxed" : a.mode;
+    if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
+        (a.size !== undefined && !/^(normal|wide)$/.test(a.size)) ||
+        /[\uE176-\uE17C\r\n]/.test(body)) return null;
+    var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
+    var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
+    while ((m = tokens.exec(scan))) {
+      rendered += body.slice(last, m.index);
+      last = tokens.lastIndex;
+      if (m[1]) {
+        rendered += m[1] === "[" ? "\uE178" : "\uE179";
+      } else {
+        count++;
+        var value = m[2] ? "\uE170" + m[2].slice(1) : (m[3] || "　");
+        var override = m[4] ? "\uE17B" + ORDER_MODES[m[4]] + "\uE17C" : "";
+        rendered += plain ? " " : override + "[[" + value + "]]";
+      }
+    }
+    rendered += body.slice(last);
+    if (!count) return null;
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "wide" ? "w" : "n") + "\uE17A" + rendered + "\uE177";
   }
 
   function compileTag(name, a, body, single, parent, plain) {
@@ -295,6 +324,7 @@
         var options = ["size", "align", "width", "caption"].filter(function (k) { return a[k]; })
           .map(function (k) { return k + "=" + (k === "caption" ? JSON.stringify(a[k]) : a[k]); });
         return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
+      case "order-slots": return compileOrderSlots(a, body, plain);
       case "word-bank": {
         if (!/[\r\n]/.test(body)) body = expandCompactBank(body);
         if ((parent && parent !== "column") || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
@@ -397,7 +427,7 @@
         while (rest) {
           var attr = rest.match(/^([a-z]+|label-shape)="([^"\r\n]*)"(?=\s|$)/);
           if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape)=“([^”\r\n]*)”(?=\s|$)/);
-          if (!attr && (name === "blank" || name === "mark")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
+          if (!attr && (name === "blank" || name === "mark" || name === "order-slots")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
@@ -771,6 +801,40 @@
       opening + leading + closing + '</span>' + (rest ? opening + rest + closing : "");
   }
 
+  function orderSlotsHtml(mode, wide, body, after, footnotes, leadLine) {
+    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[(\uE170[0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)\]\]/gu;
+    var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172" };
+    var out = "", last = 0, m, consumed = 0, previous = false;
+    while ((m = tokens.exec(body))) {
+      var gap = body.slice(last, m.index), rest = body.slice(tokens.lastIndex);
+      // A literal enclosing bracket is typography from the source, not an
+      // extra slot. Keep both sides with that cell when the line wraps.
+      var pairs = { "(": ")", "（": "）", "［": "］", "【": "】" };
+      var opening = gap.match(/[（(［【][ \t\u3000]*$/);
+      var open = opening && pairs[opening[0][0]] === rest.replace(/^[ \t\u3000]*/, "")[0] ? opening[0] : "";
+      if (open) gap = gap.slice(0, -open.length);
+      // Adjacent slots (even when separated by ordinary spaces) use a fixed
+      // inter-cell gap; the surrounding paragraph remains normal inline text.
+      if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
+      else out += inline(gap, footnotes, leadLine);
+      var mark = m[2][0] === "\uE170";
+      var cell = esc(open) + '<span class="order-slot' + (wide ? ' order-slot-wide' : '') +
+        (mark ? ' order-slot-mark' : '') + '">' +
+        blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]) + '</span>';
+      last = tokens.lastIndex;
+      var tail = blankTail(rest || after);
+      if (tail) {
+        cell = withBlankTail(cell, tail);
+        if (rest) last = tokens.lastIndex += tail[0].length;
+        else consumed = tail[0].length;
+      }
+      out += cell;
+      previous = true;
+    }
+    out += inline(body.slice(last), footnotes, leadLine);
+    return { html: '<span class="order-slots">' + out.replace(/\uE178/g, "[").replace(/\uE179/g, "]") + '</span>', consumed: consumed };
+  }
+
   function inline(text, footnotes, leadLine) {
     var out = "";
     var rem = text;
@@ -783,6 +847,11 @@
       }
       out = maybeWidenTrailingSpace(out, rem[0]);
 
+      if ((m = rem.match(/^\uE176([busp])([wn])\uE17A([^\r\n\uE177]*)\uE177/))) {
+        var ordered = orderSlotsHtml(m[1], m[2] === "w", m[3], rem.slice(m[0].length), footnotes, leadLine);
+        out += ordered.html;
+        rem = rem.slice(m[0].length + ordered.consumed); continue;
+      }
       // Opaque source fragments never enter typography or the exam notation parser.
       if (footnotes.literalPrefix && rem.indexOf(footnotes.literalPrefix) === 0) {
         var literalEnd = rem.indexOf("\uE001", footnotes.literalPrefix.length);
@@ -1083,7 +1152,7 @@
             /^[0-9]{2}(?=__|~~|==)/.test(rem.slice(end))) break;
         if (/[A-Za-z0-9ぁ-ゖァ-ヺ]/.test(ch) && /[\s“‘"'(（【「『]/.test(rem[end - 1]) &&
             (rem.slice(end + 1, end + 3) === "==" || rem.slice(end + 1, end + 3) === "__" || rem.slice(end + 1, end + 3) === "~~")) break;
-        if (ch === "[" || ch === "#" || ch === "=" || ch === "_" ||
+        if (ch === "\uE176" || ch === "[" || ch === "#" || ch === "=" || ch === "_" ||
             ch === ":" || ch === "~" || ch === "^" || ch === "{" || ch === "(" || ch === "（" || ch === "*" ||
             ch === "!" || ch === "|" || ch === "<" || ch === "〈" || ch === "《") break;
         end++;
@@ -1944,7 +2013,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true));
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wn]\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
     t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
@@ -1977,7 +2046,7 @@
     t = t.replace(/<[^>]*>/g, " ");                 // HTML タグ
     t = t.replace(/^@@\s?/gm, "");                  // @@ 字下げ抑制タグ
     t = t.replace(/----/g, " ");
-    return t;
+    return t.replace(/\uE178/g, "[").replace(/\uE179/g, "]");
   }
 
   // problem_text を section 境界で分割。collectReg が追加した {{セクション名}} 行を検出。
