@@ -20,9 +20,9 @@ if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('../panel/node_modules/playwright');const browser=await chromium.launch({headless:true,...(process.env.PANEL_CHROMIUM?{executablePath:process.env.PANEL_CHROMIUM}:{})});
  try{for(const width of [1280,390]){
  const page=await browser.newPage({viewport:{width,height:900}});await page.route('**/*',r=>r.abort());
- const text='(1)=='+('This phrase wraps across several lines with ordinary words. '.repeat(12))+'==\n\n::##Word::訳## __under__ ~~wave~~:::blue\n\n==legacy==:pink\n\n{{問1}} Choose [[1]].\n((1)) first\n((2)) second\n\n[underlined label="ア" label-shape="circle"]kana example[/underlined] [underlined label="A" label-shape="circle"]letter example[/underlined]';
+ const text='=='+('This phrase wraps across several lines with ordinary words. '.repeat(12))+'==\n\n::##Word::訳## __under__ ~~wave~~:::blue\n\n==legacy==:pink\n\n{{問1}} Choose [[1]].\n((1)) first\n((2)) second\n\n[underlined label="ア" label-shape="circle"]kana example[/underlined] [underlined label="A" label-shape="circle"]letter example[/underlined]';
  await page.setContent('<style>'+fs.readFileSync(root+'/'+css,'utf8')+'</style><div class="exam-doc" style="width:calc(100% - 40px);max-width:660px;margin:20px">'+M.render(text).html+'</div>');
- const metrics=await page.locator('.double-underline').evaluate(el=>{const s=getComputedStyle(el),r=document.createRange();r.selectNodeContents(el);return {style:s.textDecorationStyle,line:s.textDecorationLine,rows:new Set([...r.getClientRects()].map(r=>r.top)).size,overflow:document.documentElement.scrollWidth>innerWidth};});assert.equal(metrics.style,'double');assert.equal(metrics.line,'underline');assert.ok(metrics.rows>2);assert.equal(metrics.overflow,false);
+ const metrics=await page.locator('.double-underline').first().evaluate(el=>{const s=getComputedStyle(el),r=document.createRange();r.selectNodeContents(el);return {style:s.textDecorationStyle,line:s.textDecorationLine,rows:new Set([...r.getClientRects()].map(r=>r.top)).size,overflow:document.documentElement.scrollWidth>innerWidth};});assert.equal(metrics.style,'double');assert.equal(metrics.line,'underline');assert.ok(metrics.rows>2);assert.equal(metrics.overflow,false);
  for(const media of ['screen','print']){
   await page.emulateMedia({media});
   assert.deepEqual((await page.locator('sub.underline-marker').allTextContents()).slice(-2),['㋐','Ⓐ']);
@@ -34,7 +34,7 @@ if(process.argv.includes('--browser'))(async()=>{
  }
  // Reproduce a marker that fits at the line end while its underlined word does not.
  const samples = ['(あ)__admitted to__', '(ア) ==admitted to==', '((1))~~admitted to~~',
-   '[underlined label="A" label-shape="circle"]admitted to[/underlined]'];
+   '[underlined label="A" label-shape="circle"]admitted to[/underlined]', '(あ)__世界の言語__'];
  const fixtures = samples.map((label, i) =>
    '<section data-wrap-fixture><div class="mark-line">' +
    M.render('Which of the following is closest in meaning to ' + label + ' in this context?').html +
@@ -49,14 +49,16 @@ if(process.argv.includes('--browser'))(async()=>{
    await document.fonts.ready; window.Markup?.fitMarkerLabels(document);
    return fixtures.map(el=>{
     const row=el.querySelector('.mark-line'), marker=el.querySelector('sub.underline-marker');
-    const under=el.querySelector('u,.double-underline,.wavy-underline');
+    const under=el.querySelector('.underline-start :is(u,.double-underline,.wavy-underline)');
     const range=document.createRange(); range.setStart(under.firstChild,0);range.setEnd(under.firstChild,1);
+    row.style.width='800px';
+    const baseline=marker.getBoundingClientRect().top-range.getBoundingClientRect().top;
     let wraps=0, orphans=0;
     for(let w=185;w<=520;w+=2){
      row.style.width=w+'px';
      const a=marker.getBoundingClientRect(), b=range.getBoundingClientRect();
      if (b.top>row.getBoundingClientRect().top+15) wraps++;
-     if (a.top<b.top-2 || a.top>b.bottom+8) orphans++;
+     if (Math.abs(a.top-b.top-baseline)>7) orphans++;
     }
     return {wraps,orphans};
    });
@@ -121,7 +123,7 @@ for (const label of ['(1)', '（１２）', '(１）', '(A)', '(a)', '(ア)', '�
  assert.match(M.render(label + ' __word__').html, /underline-marker/, label);
  assert.match(M.render('[underlined label="' + label + '"]word[/underlined]').html, /underline-marker/, label);
 }
-assert.match(M.render('[underlined label="(section name)"]word[/underlined]').html, /<sub class="underline-marker">\(section name\)<\/sub>&#8288;<u>word<\/u>/);
-assert.match(M.render('~~(section name)~~__word__').html, /<sub class="underline-marker">\(section name\)<\/sub>&#8288;<u>word<\/u>/);
+assert.match(M.render('[underlined label="(section name)"]word[/underlined]').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
+assert.match(M.render('~~(section name)~~__word__').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
 console.log('PASS: prose parentheses remain on the baseline; implicit, Roman and explicit labels retain subscript');
 
