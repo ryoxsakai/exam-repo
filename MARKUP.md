@@ -71,6 +71,7 @@
 | 色指定 | `[highlight color="blue"]語[/highlight]` | `::語:::blue` |
 
 - 番号と線種は `[underlined label="(2)" style="double"]語句[/underlined]` のように併用できます。丸数字は `label="①"`。設問側の「下線部(2)」は通常の文字のまま残します。英語の指示文でも `the underlined part (2) [underlined]into Japanese[/underlined]` のように参照番号の後に空白を残し、指示の下線と区別します。段落の先頭にある番号付き下線も同じ書式です。印刷の振り直しで、下線に付いた括弧番号や「下線部(1)〜(3)」のような範囲は小問として数えません。`[question](3)[/question]` のように括弧ごと入力した見出しは番号を維持します。同じ数字の空所があっても、その見出しに対応する解答・解説の行頭の `(3)` を空所と一緒に振り直しません。
+- 下線直前の通常の括弧は、その中身が短い番号・記号（例：`(1)`、`(ア)`、`(a)`、`(iii)`）の場合だけ従来どおりラベルとして表示します。`(example words) [underlined]word[/underlined]` のような括弧内の語句は本文と同じ大きさで表示します。番号・記号以外を明示的なラベルにする場合は `[underlined label="…"]` を使います。
 - 発音問題は `c[underlined]o[/underlined]st` のように対象文字だけを囲みます。山括弧の番号は従来の `<1>`、`<<1>>`、`〈1〉`、`《1》` を使えます。
 - 色は yellow、blue、red、purple、pink、green、aqua の7色です。旧式の `==語==:blue` は色付き蛍光、色のない `==語==` は二重下線です。
 

@@ -50,3 +50,18 @@ for (const input of ['data__word__', 'かな__文字__']) {
  assert.doesNotMatch(M.render(input).html, /<sub /);
 }
 console.log('PASS: bare kana and lowercase markers; word endings stay normal');
+
+for (const bracket of ['(example words)', '(Japan)', '(power and)', '（語句の補足）']) {
+ for (const body of ['__word__', '[underlined]word[/underlined]', '==word==', '~~word~~']) {
+  const html = M.render(bracket + ' ' + body).html;
+  assert.ok(html.includes(bracket + ' '), html);
+  assert.doesNotMatch(html, /underline-marker/);
+ }
+}
+for (const label of ['(1)', '（１２）', '(A)', '(a)', '(ア)', '（あ）', '(iv)', '(III)', '(ⅲ)', '(①)']) {
+ assert.match(M.render(label + ' __word__').html, /underline-marker/, label);
+ assert.match(M.render('[underlined label="' + label + '"]word[/underlined]').html, /underline-marker/, label);
+}
+assert.match(M.render('[underlined label="(section name)"]word[/underlined]').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
+assert.match(M.render('~~(section name)~~__word__').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
+console.log('PASS: prose parentheses remain on the baseline; implicit, Roman and explicit labels retain subscript');
