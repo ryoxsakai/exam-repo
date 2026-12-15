@@ -26,8 +26,8 @@ if(process.argv.includes('--browser'))(async()=>{
  for(const media of ['screen','print']){
   await page.emulateMedia({media});
   assert.deepEqual((await page.locator('sub.underline-marker').allTextContents()).slice(-2),['㋐','Ⓐ']);
-  for(const word of ['kana example','letter example']){
-   const part=page.locator('u').filter({hasText:word});
+  for(const word of ['kana','letter']){
+   const part=page.locator('.underline-start > u').filter({hasText:word});
    assert.equal(await part.count(),1);
    assert.equal(await part.evaluate(el=>el.previousElementSibling.tagName),'SUB');
   }
