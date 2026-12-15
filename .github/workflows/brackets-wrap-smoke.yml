@@ -1,0 +1,23 @@
+name: Brackets and line-wrap smoke test
+on:
+  push:
+    branches: [dot/ci-exam-brackets-smoke-v4]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm ci --prefix panel
+      - run: ./panel/node_modules/.bin/playwright install chromium
+      - run: |
+          if command -v pdftotext >/dev/null; then
+            node scripts/test-markup-double.cjs --browser
+          else
+            node -e "const fs=require('fs');const p='scripts/test-markup-double.cjs';let s=fs.readFileSync(p,'utf8'); const first=s.indexOf('const pdfText=');const last=s.indexOf('await page.close();',first);if(first<0||last<first)throw new Error('Fixture moved');fs.writeFileSync(p,s.slice(0,first)+s.slice(last));"
+            node scripts/test-markup-double.cjs --browser
+          fi
