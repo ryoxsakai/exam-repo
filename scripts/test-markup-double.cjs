@@ -32,7 +32,56 @@ if(process.argv.includes('--browser'))(async()=>{
    assert.equal(await part.evaluate(el=>el.previousElementSibling.tagName),'SUB');
   }
  }
+ // Reproduce a marker that fits at the line end while its underlined word does not.
+ const samples = ['(あ)__admitted to__', '(ア) ==admitted to==', '((1))~~admitted to~~',
+   '[underlined label="A" label-shape="circle"]admitted to[/underlined]'];
+ const fixtures = samples.map((label, i) =>
+   '<section data-wrap-fixture><div class="mark-line">' +
+   M.render('Which of the following is closest in meaning to ' + label + ' in this context?').html +
+   '</div></section>').join('');
+ await page.locator('.exam-doc').evaluate((el, html) => {
+   el.insertAdjacentHTML('afterbegin', '<div id="wrap-fixtures">' + html + '</div>');
+   el.id = 'print-area'; el.style.display = 'block';
+ }, fixtures);
+ for(const media of ['screen','print']){
+  await page.emulateMedia({media});
+  const tested = await page.locator('[data-wrap-fixture]').evaluateAll(async fixtures => {
+   await document.fonts.ready; window.Markup?.fitMarkerLabels(document);
+   return fixtures.map(el=>{
+    const row=el.querySelector('.mark-line'), marker=el.querySelector('sub.underline-marker');
+    const under=el.querySelector('u,.double-underline,.wavy-underline');
+    const range=document.createRange(); range.setStart(under.firstChild,0);range.setEnd(under.firstChild,1);
+    let wraps=0, orphans=0;
+    for(let w=185;w<=520;w+=2){
+     row.style.width=w+'px';
+     const a=marker.getBoundingClientRect(), b=range.getBoundingClientRect();
+     if (b.top>row.getBoundingClientRect().top+15) wraps++;
+     if (a.top<b.top-2 || a.top>b.bottom+8) orphans++;
+    }
+    return {wraps,orphans};
+   });
+  });
+  for(const entry of tested){assert.ok(entry.wraps>0);assert.equal(entry.orphans,0,JSON.stringify(entry));}
+ }
+ await page.locator('#wrap-fixtures').evaluate(n=>n.remove());
+ await page.locator('#print-area').evaluate(el=>{el.removeAttribute('id');el.style.display='';});
+ // Font loading is independent of Google Fonts requests in a print iframe.
+ await page.evaluate(async()=>{
+   await document.fonts.load('16px "Exam Parentheses"','()[]（）［］');
+   for(const [id,glyph] of Object.entries({round:'()',square:'[]',fullRound:'（）',fullSquare:'［］',control:'X'})){
+    const n=document.createElement('span');n.id=id;n.textContent=glyph;document.querySelector('.exam-doc').append(n);
+   }
+ });
  await page.emulateMedia({media:'screen'});
+ const session=await page.context().newCDPSession(page);
+ await session.send('DOM.enable'); await session.send('CSS.enable');
+ const {root:domRoot}=await session.send('DOM.getDocument');
+ for(const id of ['round','square','fullRound','fullSquare','control']){
+   const {nodeId}=await session.send('DOM.querySelector',{nodeId:domRoot.nodeId,selector:'#'+id});
+   const {fonts}=await session.send('CSS.getPlatformFontsForNode',{nodeId});
+   assert.equal(fonts.some(f=>f.isCustomFont && /Kosugi/.test(f.postScriptName || f.familyName)),id!=='control',JSON.stringify({id,fonts}));
+ }
+ await session.detach();
  await page.screenshot({path:'/tmp/exam-double-'+width+'.png',fullPage:true});await page.locator('.exam-doc').evaluate(el=>{el.id='print-area';el.classList.add('print-out');});await page.emulateMedia({media:'print'});assert.ok(await page.locator('#print-area').isVisible());await page.pdf({path:'/tmp/exam-double-'+width+'.pdf',format:'A4',printBackground:true});const pdfText=require('node:child_process').execFileSync('pdftotext',['/tmp/exam-double-'+width+'.pdf','-'],{encoding:'utf8'});assert.match(pdfText,/This phrase wraps/);assert.match(pdfText,/legacy/);assert.match(pdfText,/kana example/);assert.match(pdfText,/letter example/);assert.doesNotMatch(pdfText,/::|==|##/);await page.close();
  }console.log('PASS: desktop/mobile wrapping, no overflow, screenshots and real A4 PDFs');}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
@@ -72,6 +121,7 @@ for (const label of ['(1)', '（１２）', '(１）', '(A)', '(a)', '(ア)', '�
  assert.match(M.render(label + ' __word__').html, /underline-marker/, label);
  assert.match(M.render('[underlined label="' + label + '"]word[/underlined]').html, /underline-marker/, label);
 }
-assert.match(M.render('[underlined label="(section name)"]word[/underlined]').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
-assert.match(M.render('~~(section name)~~__word__').html, /<sub class="underline-marker">\(section name\)<\/sub><u>word<\/u>/);
+assert.match(M.render('[underlined label="(section name)"]word[/underlined]').html, /<sub class="underline-marker">\(section name\)<\/sub>&#8288;<u>word<\/u>/);
+assert.match(M.render('~~(section name)~~__word__').html, /<sub class="underline-marker">\(section name\)<\/sub>&#8288;<u>word<\/u>/);
 console.log('PASS: prose parentheses remain on the baseline; implicit, Roman and explicit labels retain subscript');
+
