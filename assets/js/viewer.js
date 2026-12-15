@@ -2200,6 +2200,41 @@
   // どのセクションか分からなくなると困るため常にラベルを出す。
   var LABEL_HIDABLE = ["問題", "本文", "設問"];
 
+  // An older answer line can contain a parent followed by several boxed children.
+  // Give each compact label/answer pair its own nonbreaking item, just as it was
+  // intended to appear, without changing the stored spacing or arbitrary prose.
+  function renderAnswerWithInlineBoxedChildren(text, options, optimize) {
+    var ordinary = function (value) {
+      return optimize ? renderOptimizedAnswers(value, options) : Markup.render(value, options).html;
+    };
+    if (!/\[question-inverse\]/.test(text) || /##|:::/.test(text)) return ordinary(text);
+    var pending = [], output = [], changed = false;
+    String(text).split("\n").forEach(function (line) {
+      var match = line.match(/^\s*(\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])[ \t　]+(\[question-inverse\].*)$/);
+      if (!match) { pending.push(line); return; }
+      var cells = match[2].trim().split(/[ \t]*　+[ \t]*(?=\[question-inverse\])/);
+      var pairs = cells.map(function (cell) {
+        return cell.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t]+(\(\([^()\s]+\)\)|\[circled\][^\[\]\s]+\[\/circled\]|[A-Za-z0-9’'-]+(?: [A-Za-z0-9’'-]+){0,2})$/);
+      });
+      if (pairs.length < 2 || pairs.some(function (pair, i) {
+        return !pair || Number(pair[1]) !== i + 1 || pair[2].length > 32;
+      })) { pending.push(line); return; }
+      if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
+      pending = [];
+      changed = true;
+      output.push('<div class="exam-inline-child-row">' +
+        Markup.render(match[1], options).html +
+        '<div class="exam-inline-child-answers">' + pairs.map(function (pair) {
+          return '<span class="exam-inline-child-answer">' +
+            Markup.questionBadge({ label: pair[1], level: 2, inverse: true }) +
+            '<span>' + Markup.render(pair[2], options).html + '</span></span>';
+        }).join("") + '</div></div>');
+    });
+    if (!changed) return ordinary(text);
+    if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
+    return output.join("");
+  }
+
   function renderOptimizedAnswers(text, options) {
     // Named notes share one render scope, and free notes may contain literal
     // question-looking lines. Splitting either into answer cards changes meaning.
@@ -2352,8 +2387,8 @@
     }
     var renderOptions = markupOpts(label, dialogueSource);
     if (opts && !isAnswerSide(label)) renderOptions.answerLines = opts.answerLines;
-    var rendered = opts && opts.optimizeAnswers && label === "解答"
-      ? renderOptimizedAnswers(text, renderOptions)
+    var rendered = label === "解答"
+      ? renderAnswerWithInlineBoxedChildren(text, renderOptions, opts && opts.optimizeAnswers)
       : Markup.render(text, renderOptions).html;
     if (opts && opts.compactCommentary && label === "解説") {
       // Remove only blank-line spacers. Keep real line breaks, paragraphs, headings and tables.

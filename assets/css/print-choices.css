@@ -50,3 +50,12 @@
 
 /* Answer sequences such as [E]-[B] are not paragraph prefixes. */
 .print-answer-text .para-badge { margin-right: 0; }
+
+/* Legacy inline boxed children: equal badge spacing and wrap by complete answers. */
+.exam-inline-child-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1em; align-items: baseline; margin: .5em 0; }
+.exam-inline-child-row > .question-block-header { margin: 0; }
+.exam-inline-child-row > .question-block-header > .question-badge { margin-right: 0; }
+.exam-inline-child-answers { display: flex; flex-wrap: wrap; gap: .35em 1em; text-align: start; }
+.exam-inline-child-answer { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; break-inside: avoid; }
+.exam-inline-child-answer > .question-badge { margin: 0; }
+.exam-inline-child-answer .blk { text-indent: 0; }
