@@ -20,10 +20,20 @@ if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('../panel/node_modules/playwright');const browser=await chromium.launch({headless:true,...(process.env.PANEL_CHROMIUM?{executablePath:process.env.PANEL_CHROMIUM}:{})});
  try{for(const width of [1280,390]){
  const page=await browser.newPage({viewport:{width,height:900}});await page.route('**/*',r=>r.abort());
- const text='(1)=='+('This phrase wraps across several lines with ordinary words. '.repeat(12))+'==\n\n::##Word::訳## __under__ ~~wave~~:::blue\n\n==legacy==:pink\n\n{{問1}} Choose [[1]].\n((1)) first\n((2)) second';
+ const text='(1)=='+('This phrase wraps across several lines with ordinary words. '.repeat(12))+'==\n\n::##Word::訳## __under__ ~~wave~~:::blue\n\n==legacy==:pink\n\n{{問1}} Choose [[1]].\n((1)) first\n((2)) second\n\n[underlined label="ア" label-shape="circle"]kana example[/underlined] [underlined label="A" label-shape="circle"]letter example[/underlined]';
  await page.setContent('<style>'+fs.readFileSync(root+'/'+css,'utf8')+'</style><div class="exam-doc" style="width:calc(100% - 40px);max-width:660px;margin:20px">'+M.render(text).html+'</div>');
  const metrics=await page.locator('.double-underline').evaluate(el=>{const s=getComputedStyle(el),r=document.createRange();r.selectNodeContents(el);return {style:s.textDecorationStyle,line:s.textDecorationLine,rows:new Set([...r.getClientRects()].map(r=>r.top)).size,overflow:document.documentElement.scrollWidth>innerWidth};});assert.equal(metrics.style,'double');assert.equal(metrics.line,'underline');assert.ok(metrics.rows>2);assert.equal(metrics.overflow,false);
- await page.screenshot({path:'/tmp/exam-double-'+width+'.png',fullPage:true});await page.locator('.exam-doc').evaluate(el=>{el.id='print-area';el.classList.add('print-out');});await page.pdf({path:'/tmp/exam-double-'+width+'.pdf',format:'A4',printBackground:true});const pdfText=require('node:child_process').execFileSync('pdftotext',['/tmp/exam-double-'+width+'.pdf','-'],{encoding:'utf8'});assert.match(pdfText,/This phrase wraps/);assert.match(pdfText,/legacy/);assert.doesNotMatch(pdfText,/::|==|##/);await page.close();
+ for(const media of ['screen','print']){
+  await page.emulateMedia({media});
+  assert.deepEqual((await page.locator('sub.underline-marker').allTextContents()).slice(-2),['㋐','Ⓐ']);
+  for(const word of ['kana example','letter example']){
+   const part=page.locator('u').filter({hasText:word});
+   assert.equal(await part.count(),1);
+   assert.equal(await part.evaluate(el=>el.previousElementSibling.tagName),'SUB');
+  }
+ }
+ await page.emulateMedia({media:'screen'});
+ await page.screenshot({path:'/tmp/exam-double-'+width+'.png',fullPage:true});await page.locator('.exam-doc').evaluate(el=>{el.id='print-area';el.classList.add('print-out');});await page.emulateMedia({media:'print'});assert.ok(await page.locator('#print-area').isVisible());await page.pdf({path:'/tmp/exam-double-'+width+'.pdf',format:'A4',printBackground:true});const pdfText=require('node:child_process').execFileSync('pdftotext',['/tmp/exam-double-'+width+'.pdf','-'],{encoding:'utf8'});assert.match(pdfText,/This phrase wraps/);assert.match(pdfText,/legacy/);assert.match(pdfText,/kana example/);assert.match(pdfText,/letter example/);assert.doesNotMatch(pdfText,/::|==|##/);await page.close();
  }console.log('PASS: desktop/mobile wrapping, no overflow, screenshots and real A4 PDFs');}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

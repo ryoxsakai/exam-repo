@@ -43,7 +43,7 @@
   // Compile only complete, allow-listed tags. Never rewrite stored question data.
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
-    underlined: "label style", bold: "", italic: "", superscript: "", subscript: "",
+    underlined: "label style label-shape", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
@@ -196,6 +196,16 @@
         if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
         if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
         var label = a.label || "";
+        if ("label-shape" in a) {
+          if (a["label-shape"] !== "circle" || !label) return null;
+          var circleInput = label.replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (ch) {
+            return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+          });
+          // Do not interpret a multi-character word as a single kana label.
+          label = /^[0-9]{1,2}$/.test(circleInput) || circleInput.length === 1 ?
+            (circleInput === "0" ? "⓪" : circledChoiceLabel(circleInput)) : "";
+          if (!label) return null;
+        }
         if (label && !isImplicitUnderlinedLabel(label)) {
           // Preserve explicit arbitrary labels without relying on prose heuristics.
           label = plain ? (/^[（(][^()（）]+[）)]$/.test(label) ? label : "") :
@@ -341,7 +351,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:[a-z]+="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -385,7 +395,8 @@
       } else {
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
-          var attr = rest.match(/^([a-z]+)="([^"\r\n]*)"(?=\s|$)/);
+          var attr = rest.match(/^([a-z]+|label-shape)="([^"\r\n]*)"(?=\s|$)/);
+          if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && (name === "blank" || name === "mark")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
