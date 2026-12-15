@@ -7,13 +7,14 @@
    ===================================================================== */
 
 /* exam-shared:marker-fonts:start */
-/* Only round-parenthesis glyphs use the installed MS PMincho font.
-   No font file is distributed; unavailable local fonts fall back normally. */
+/* Bracket-only subset of Kosugi Regular (modified from Google Fonts).
+   Copyright 2010 The Kosugi Project Authors. Apache-2.0:
+   assets/fonts/kosugi-LICENSE.txt. Embedded for offline printing and panel use. */
 @font-face {
   font-family: "Exam Parentheses";
-  src: local("MS PMincho"), local("MS-PMincho"), local("ＭＳ Ｐ明朝");
-  font-weight: 100 900;
-  unicode-range: U+0028-0029, U+FF08-FF09;
+  src: url("data:font/woff;base64,d09GRgABAAAAAAXIAA8AAAAACBwABACDAAAAAAAAAAAAAAAAAAAAAAAAAABHU1VCAAAFPAAAAFQAAABiLcg3YE9TLzIAAAMwAAAARgAAAGBqHVtNY21hcAAAA3gAAABHAAAAXP2mAXhnYXNwAAAFNAAAAAgAAAAIAAAAEGdseWYAAAFYAAABJgAAAhJVTNXaaGVhZAAAArQAAAA2AAAANgi6ujJoaGVhAAADFAAAABwAAAAkB4cDjGhtdHgAAALsAAAAJgAAACYQvgkqbG9jYQAAApgAAAAcAAAAHAL8A4FtYXhwAAACgAAAABgAAAAgACYBHW5hbWUAAAPIAAABVgAAAro8lGFucG9zdAAABSAAAAATAAAAIP+HACZwcmVwAAADwAAAAAcAAAAHaAaMhXZoZWEAAAWsAAAAGgAAACQKAxIBdm10eAAABZAAAAAcAAAAHAeqBTJ4nK2QIW7DQBBFZ3eaBBVYjb3YseTINF5vQEiJpVWJLeMahkSFOUF9gUjtDcoDS4ICCoI2Ru0VkjO4cceuDSoVFJT/9/6fAQav9Za94z1cAwx8P5JqLoZDe+wI9rIqipVcrtfLLD9vNudcpseiOKYADAKi7r4pMVUqkv507jj2eJi3gCQ0k2n5SHHZwsTs6x37wARGxFiu7VmhvWfCmBifdVXp1rpjt10iCi0vcq3AGCZijVe6egDGyYGdY9A5+A8JWVS9xQO8dT2NxVb4pKvPjInLyRj4SxMoHuOBLqTEDbW4lFIaUfO4qbucyMLpd/jr7/C/fxc0TWB6Jpw5YuT73oSYzp+U5M9k39swfNGvY5O2I5y1Czn0g8qEcL7ophIMXx1yl94AAHicY2BkYGDgZZRhkGAAAUYGNAAABq0ARQAAAAAAGwA1AEYAVwBpAHsAjACeALkA0wDtAQkAAQAAAAQAgxAD3yVfDzz1AAMEAAAAAADINe8dAAAAAN1qho0AAP+FBAADhQAAAAYAAgAAAAAAAAQAAZgCAAC2AgAAKQIAAMECAAApBAACwQA2ACkANgK2ACkAKQApAAB4nGNgZGBgbv3fysDAwgACQJKRARWwAQA+hAIdeJxjYGH+yjiBgZWBgWkWUxoDA4MvhGZMY1BjnMGAChiROb4hkQoMDgwa/22ZW/+3MjAwtzJUw9QwSTOzASkFBmYAQL4LJgAAeJxjYGBgYmBgYAZiESDJCKZZGDyANB8DB1COjUGTIZoh9j/nf+v/tv//A8U1wHwOCP//zf8r/i9nZGQ4BYQg3UgAANZlFBAAuAH/hbAEjQB4nH2SQU7CUBCGvydogiIHMCy6cKGJVGxcyUZiXBhBjBoSEzcIWFGkxJYYNx7AY3gAT+BJPIRn8O/jxVCMZtL2n5l//pk3r8AKr+Qw+QLwpmeKDUV5U7xAiXeHcwR8OJynzJfDi6yZZYeXKJt1hwsUzb7DRQLTcHiVK/PicIm2+eSAiDHPPDIg5JYET72q7OjxuFCkr++xWDETMQbyTsWOuFOma/l1ZRIxI8Vj+RtWJ5FuzB7bsrQuZUy4xldVxIONRrKQoZRuhEbixIrfz3TbzPQ+EzMUHtJRr11pVWUBNZqa9VK9axl+Za4ie45sri0vnX9gJ/Fm1P9TbNJS55Z613+d+smar7NGikfacufnnL72N6Yhxa70Rqrp01PXiXDPTuLZjfXtfseq7DovW7OlyPzkgZ38r2k6M2q+vbNQ2WFGNb2FBkf6Ow454VzvylT1GzDZbDUAAHicY2BmAIP/LQxqDFgAACdfAa0AAAEAAf//AA94nB2LsQ2AMAwEzyiEEFAqBmAGSmpERckKLBBFWT+8opds31mPAZGdE7vu5yXgZGiNQcsY6pcLqeZysHVDn/rgFesURElNr2thlXGMTMzEH/OGB4kEAAGYACkAKQA2ADYANgLAADYAKQApACkCtgApeJxjYBRgYGL4x8AChCAAJhkZkAEjACGjASAAAA==") format("woff");
+  font-weight: 400;
+  unicode-range: U+0028-0029, U+005B, U+005D, U+FF08-FF09, U+FF3B, U+FF3D;
 }
 
 /* Angle-bracket glyphs use MS Mincho; labels keep the surrounding text font. */
@@ -851,6 +852,10 @@ body.sortlist-dragging-touch .sort-item * {
   font-weight: 700; font-synthesis: weight; font-variant-numeric: tabular-nums; font-variant-east-asian: normal;
   font-feature-settings: "palt" 0, "pkna" 0;
   letter-spacing: 0;
+}
+/* The delimiter font contains only () / []; inner values retain their font. */
+.exam-doc .blank-edge, .exam-doc .question-badge {
+  font-family: "Exam Parentheses", "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
 }
 .blank-commentary {
   display: inline-block; min-width: 2em; font-size: .9em; text-align: center;
