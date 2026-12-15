@@ -254,6 +254,20 @@ thrive
 | `[word-bank columns="5" boxed="true"]` | 枠と列数を併用 |
 | `[word-bank separator="slash"]` | 項目の間にスラッシュを表示 |
 | `[word-bank separator="comma"]` | 項目の間にカンマを表示 |
+| `[word-bank separator="dot"]` / `separator="space"` | 中点・空白で区切る |
+| `[word-bank layout="inline"]` / `layout="grid"` | 紙幅に合わせて通常の行として折り返す／従来の自動整列（既定） |
+| `frame="none"` / `frame="box"` | 外枠なし（既定）／語群全体を実線の四角枠で囲む |
+| `frame="brackets"` / `frame="parentheses"` | 語群の最初と最後だけを半角の `[ ]`／`( )` で囲む。指定時は通常の行で折り返す |
+
+`frame` と旧 `boxed` は併用しません。横に整列しない場合は `columns` を指定しません。スラッシュ・中点は直前の語句と同じ行に残します。括弧内の語句を分けすぎないよう、熟語・複合語は1項目1行で入力するのがおすすめです。例：
+
+```text
+[word-bank layout="inline" separator="slash" frame="brackets"]
+bring about
+the next day
+take over
+[/word-bank]
+```
 
 自動配置では1行に収まれば1行、複数行なら左から右へ順に並べて列の左端を揃えます。列間は1em以上です。最終行が1項目だけになる場合は、可能なら列数を減らします。用紙幅や文字サイズが変わると再計算し、印刷では原則として途中の改ページを避けます。
 
