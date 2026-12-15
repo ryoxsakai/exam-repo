@@ -327,7 +327,7 @@ PDF行番号回帰: `PANEL_CHROMIUM=/usr/bin/chromium node scripts/test-print-li
 
 ### 設問・解説を含む丸括弧内ラベルの幅（2026-10-23）
 
-`(1)`・`(a)`・`（ア）`等、英数字・かな1文字の丸括弧ラベルは、括弧込みでその場の文字サイズ1emに収める。実際のフォントでの自然幅を計測し、HTML文字の横幅だけを調整して、字の高さ・元の文字・フォント指定は保つ。2文字ラベルと山括弧番号は従来の内側最小幅1.0125emを維持する。リード文・本文・設問・解答・全訳・解説、表・太字等も共通のinline処理を使う。括弧のＭＳ Ｐ明朝は既存指定を維持し、下付きは従来どおり下線直前だけ。長い括弧内の文章・空の解答欄・URL・コード・`((選択肢))`は従来どおり、DB原文とstripも変更しない。公開JSは `markup-20261023parentheses.js`。検証は `test-parentheses-labels.cjs` と `test-marker-width.cjs`。
+`(1)`・`(a)`・`（ア）`等、英数字・かな1文字の丸括弧ラベルは、括弧込みでその場の文字サイズ1emに収める。実際のフォントでの自然幅を計測し、HTML文字の横幅だけを調整して、字の高さ・元の文字・フォント指定は保つ。2文字ラベルと山括弧番号は従来の内側最小幅1.0125emを維持する。リード文・本文・設問・解答・全訳・解説、表・太字等も共通のinline処理を使う。丸括弧・角括弧の書体は [MARKUP.md](MARKUP.md) の現行ルールを適用し、下付きは従来どおり下線直前だけ。長い括弧内の文章・空の解答欄・URL・コード・`((選択肢))`は従来どおり、DB原文とstripも変更しない。公開JSは `markup-20261023parentheses.js`。検証は `test-parentheses-labels.cjs` と `test-marker-width.cjs`。
 
 ### 山括弧番号とMS明朝（2026-10-23）
 
@@ -359,10 +359,14 @@ PDF行番号回帰: `PANEL_CHROMIUM=/usr/bin/chromium node scripts/test-print-li
 
 `{{}}` / `{{{}}}` / `{{{{}}}}` の設問ラベルは Kosugi（Kosugi Maruではない）を `font-weight: 700; font-synthesis: weight` で太字表示する。Google Fontsの公式配布は通常400だけなので、`family=Kosugi` で400を正しく読み込み、ブラウザの合成太字を使う。700用の実フォントがあるようには宣言しない。未取得時はMSゴシック・ヒラギノ角ゴ等へフォールバックする。
 
-公式 `apache/kosugi/METADATA.pb` はnormal400、`Kosugi-Regular.ttf` を指定。実ファイルは1024 units/emで、ASCII数字・英字は512、全角数字・英字は1024。数字1桁の全角「１」と半角2桁「12」は同幅になる。SHA-256は `f5e81d6a6b865d9b88c54d2d3c16bcaa3b239dfcefaf2a62976ac9dc7574bab7`。フォントは同梱しない。公式配布元: https://github.com/google/fonts/tree/main/apache/kosugi 。
+公式 `apache/kosugi/METADATA.pb` はnormal400、`Kosugi-Regular.ttf` を指定。実ファイルは1024 units/emで、ASCII数字・英字は512、全角数字・英字は1024。数字1桁の全角「１」と半角2桁「12」は同幅になる。SHA-256は `f5e81d6a6b865d9b88c54d2d3c16bcaa3b239dfcefaf2a62976ac9dc7574bab7`。設問用の全字形フォントは同梱しない。公式配布元: https://github.com/google/fonts/tree/main/apache/kosugi 。
 
 ラベルのみを対象に、連続数字1桁は全角、2桁以上は半角へ表示変換する（`問1→問１`、`０１→01`、`1２3→123`）。小数・桁区切りと区別できない `1.5` / `１．５` / `1,000` はその数字列全体を維持し、ハイフン等で区切る `1-2` は `１-２` とする。設問タグ内の英字は大文字・小文字とも全角へ表示変換する（`A→Ａ`、`b→ｂ`、`A1→Ａ１`）。既存の全角英字は維持する。変換は `questionLabel` 内だけで行い、保存原文・意味上のラベル・採番や解答対応の識別子・空所・選択肢・通常の丸括弧内の英字は変更しない。
 
 共通の `Markup.questionBadge` を通常表示とviewerの解答最適化で利用。親・子・孫、行中の参照、会話パネルと印刷で共通。フォントは閲覧・設定・会話パネルのHTMLで読み込む。会話パネルCSPはGoogle Fonts CSSとフォントの2ドメインだけをresourceDomainsに許可する（connectDomainsは空のまま）。右余白は `.question-block-header > .question-badge` の先頭見出しだけ1emとし、リード文・本文・設問文中の参照は0にする。最適化解答の先頭ラベルは `print-choices.css` の専用規則で1emを維持する。公開CSSは `main-20261110kosugi.css`、公開JSは `markup-20261110tagletters.js`。
 
 回帰: `node scripts/test-question-gothic.cjs`、`node scripts/test-question-gothic.cjs --browser`。英字52種・既存全角の冪等性・採番と元データの維持、公式フォントのハッシュ、PC/mobile・画面/印刷、1桁/2桁の同幅・3桁1.5倍幅・全角英字1em、フォールバック、選択可能なPDF文字を確認する。400/700/合成無効化の実画素比較とPDFのラスタ比較で合成太字も検証する。`QUESTION_GOTHIC_FONT` で同じ検証済みフォントファイルを指定できる。従来の通常丸括弧ラベルの1em処理は独立して維持する。
+
+### 括弧のKosugiサブセット（2026-12-15）
+
+公式の Kosugi-Regular.ttf から、`()[]（）［］` の8文字だけを WOFF にしたものを共通CSSの `Exam Parentheses` に埋め込みます。データ、括弧内の書体、山括弧は変更しません。ライセンスは [assets/fonts/kosugi-LICENSE.txt](assets/fonts/kosugi-LICENSE.txt)。再生成は `pyftsubset Kosugi-Regular.ttf --unicodes=U+0028-0029,U+005B,U+005D,U+FF08-FF09,U+FF3B,U+FF3D --flavor=woff --output-file=kosugi-brackets.woff --name-IDs='*' --name-legacy --name-languages='*'`。
