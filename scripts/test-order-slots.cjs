@@ -13,6 +13,7 @@ const tokyo = '[order-slots] The [][9][][10][] to pursue their [].[/order-slots]
 const fukuoka = '[order-slots mode="boxed"]If needed, [a][b][c] raise [d][e][f] certain.[/order-slots]';
 const parentheses = '[order-slots mode="boxed"]Case （[Aa]） ([#29]) [][＊].[/order-slots]';
 const wide = '[order-slots mode="bracket" size="wide"]Wide [][AB][].[/order-slots]';
+const extraWide = 'Still, [order-slots size="extra-wide"][1][2][3][4][5][/order-slots] [[--medical--]] [[--experts--]] [order-slots size="extra-wide"][8][/order-slots].';
 for (const [source, slots, marks] of [[iwate,7,3],[tokyo,6,0],[fukuoka,6,0],[parentheses,4,1],[wide,3,0]]) {
   const result = M.render(source);
   assert.deepEqual(result.warnings, [], source);
@@ -37,6 +38,11 @@ assert.match(render('[order-slots]( [#29] )[/order-slots]'), /blank-with-tail">\
 assert.ok(M.strip(iwate).replace(/\s+/g,' ').includes('It’s considerate you don’t even know.'));
 assert.match(render('[order-slots mode="parenthesis"]Really [z][/order-slots].'), /blank-with-tail.*?blank-parenthesis.*?blank-edge">\)/);
 assert.match(render(wide), /order-slot-wide.*?blank-bracket/);
+assert.deepEqual(M.render(extraWide).warnings,[]);
+assert.equal(matches(render(extraWide), /order-slot-extra-wide/g),6);
+assert.equal(matches(render(extraWide), /blank-badge-wide/g),2);
+assert.equal(M.strip(extraWide).replace(/\s+/g,' '),'Still, .');
+assert.equal(render(extraWide),render(M.normalizeTags(extraWide)));
 assert.equal(matches(render('[order-slots mode="underline"]Literal \\[9\\] and [][B].[/order-slots]'), /class="order-slot"/g), 2);
 assert.match(render('[order-slots]Literal \\[9\\] and [].[/order-slots]'), /Literal \[9\]/);
 assert.equal(render('Legacy [] and [[9]].'), render(M.normalizeTags('Legacy [] and [[9]].')));
@@ -80,7 +86,7 @@ if (!process.argv.includes('--browser')) process.exit(0);
       });
       await page.goto('https://order-slots.test/');
       const first=ctx.testPrint.renderDisplayContent('設問',iwate,{answerLines:'print'});
-      await page.setContent('<link rel="stylesheet" href="/main.css"><main id="print-area" class="print-out" style="display:block;margin:0"><div class="exam-doc" style="width:'+Math.min(width-26,630)+'px"><section id="iwate">'+first+'</section><section id="tokyo">'+render(tokyo)+'</section><section id="wrapped">'+render(parentheses)+'</section></div></main>');
+      await page.setContent('<link rel="stylesheet" href="/main.css"><main id="print-area" class="print-out" style="display:block;margin:0"><div class="exam-doc" style="width:'+Math.min(width-26,630)+'px"><section id="iwate">'+first+'</section><section id="tokyo">'+render(tokyo)+'</section><section id="wrapped">'+render(parentheses)+'</section><section id="extra-wide">'+render(extraWide)+'</section></div></main>');
       await page.addScriptTag({content:read('assets/js/markup.js')});
       await page.addScriptTag({content:read('assets/js/print-booklet.js')});
       async function check(media) {
@@ -96,6 +102,15 @@ if (!process.argv.includes('--browser')) process.exit(0);
         assert.ok(geometry.every(c=>Math.abs(c.w-geometry[0].w)<.2&&Math.abs(c.y-c.visual)<.3&&Math.abs(c.center)<.25),JSON.stringify(geometry));
         assert.ok(geometry.filter(s=>!s.text).every(s=>parseFloat(s.bottomLine)>0));
         if (width<=390) assert.ok(new Set(geometry.map(s=>Math.round(s.y))).size>1,'narrow view wraps between cells');
+        const wideCells=await page.locator('#extra-wide .blank-badge').evaluateAll(nodes=>nodes.map(n=>{
+          const box=n.getBoundingClientRect();
+          return {width:box.width,height:box.height,top:box.top,text:n.textContent.trim(),old:n.classList.contains('blank-badge-wide')};
+        }));
+        assert.equal(wideCells.length,8);
+        const legacy=wideCells.find(c=>c.old);
+        assert.deepEqual(wideCells.filter(c=>c.old).map(c=>c.text),['medical','experts']);
+        assert.ok(wideCells.every(c=>Math.abs(c.width-legacy.width)<.2&&Math.abs(c.height-legacy.height)<.2),JSON.stringify(wideCells));
+        assert.ok(Math.abs(wideCells[6].top-wideCells[7].top)<.2||Math.abs(wideCells[6].top-wideCells[7].top)>legacy.height*.5,JSON.stringify(wideCells));
         assert.match(await page.locator('#tokyo .blank-with-tail').last().textContent(),/\.$/);
       }
       await check('screen');
@@ -107,10 +122,12 @@ if (!process.argv.includes('--browser')) process.exit(0);
         const print=await page.evaluate(async()=>{
           const frame=await PrintBooklet.prepare(document.querySelector('#print-area'),{pageNumbers:true});
           const doc=frame.contentDocument;
-          return {pages:doc.querySelectorAll('.pagedjs_page').length,cells:doc.querySelectorAll('.pagedjs_page .order-slot').length,labels:[...doc.querySelectorAll('.pagedjs_page #iwate .mark-number')].map(n=>n.textContent)};
+          return {pages:doc.querySelectorAll('.pagedjs_page').length,cells:doc.querySelectorAll('.pagedjs_page .order-slot').length,widths:[...doc.querySelectorAll('.pagedjs_page #extra-wide .blank-badge')].map(n=>n.getBoundingClientRect().width),labels:[...doc.querySelectorAll('.pagedjs_page #iwate .mark-number')].map(n=>n.textContent)};
         });
         assert.ok(print.pages>=1,JSON.stringify(print));
-        assert.equal(print.cells,17,JSON.stringify(print));
+        assert.equal(print.cells,23,JSON.stringify(print));
+        assert.equal(print.widths.length,8,JSON.stringify(print));
+        assert.ok(print.widths.every(w=>Math.abs(w-print.widths[5])<.2),JSON.stringify(print));
         assert.deepEqual(print.labels,['29','30','31']);
       }
       await page.close();
