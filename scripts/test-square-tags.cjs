@@ -42,7 +42,7 @@ for (const [label, glyph] of [
   const result = M.render(tag);
   assert.deepEqual(result.warnings, [], tag);
   assert.equal(result.html, M.render(legacy).html, tag);
-  assert.ok(result.html.includes(`<sub class="underline-marker">${glyph}</sub><u>word</u>`), tag);
+  assert.ok(result.html.includes(`<sub class="underline-marker">${glyph}</sub>&#8288;<u>word</u>`), tag);
   assert.equal(M.strip(tag), 'word', tag);
 }
 const doubled = '[underlined label=“ア” label-shape=“circle” style="double"]word[/underlined]';
