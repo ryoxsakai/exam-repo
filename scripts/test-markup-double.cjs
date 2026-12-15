@@ -33,7 +33,7 @@ if(process.argv.includes('--browser'))(async()=>{
   }
  }
  await page.emulateMedia({media:'screen'});
- await page.screenshot({path:'/tmp/exam-double-'+width+'.png',fullPage:true});await page.locator('.exam-doc').evaluate(el=>{el.id='print-area';el.classList.add('print-out');});await page.pdf({path:'/tmp/exam-double-'+width+'.pdf',format:'A4',printBackground:true});const pdfText=require('node:child_process').execFileSync('pdftotext',['/tmp/exam-double-'+width+'.pdf','-'],{encoding:'utf8'});assert.match(pdfText,/This phrase wraps/);assert.match(pdfText,/legacy/);assert.match(pdfText,/kana example/);assert.match(pdfText,/letter example/);assert.doesNotMatch(pdfText,/::|==|##/);await page.close();
+ await page.screenshot({path:'/tmp/exam-double-'+width+'.png',fullPage:true});await page.locator('.exam-doc').evaluate(el=>{el.id='print-area';el.classList.add('print-out');});await page.emulateMedia({media:'print'});assert.ok(await page.locator('#print-area').isVisible());await page.pdf({path:'/tmp/exam-double-'+width+'.pdf',format:'A4',printBackground:true});const pdfText=require('node:child_process').execFileSync('pdftotext',['/tmp/exam-double-'+width+'.pdf','-'],{encoding:'utf8'});assert.match(pdfText,/This phrase wraps/);assert.match(pdfText,/legacy/);assert.match(pdfText,/kana example/);assert.match(pdfText,/letter example/);assert.doesNotMatch(pdfText,/::|==|##/);await page.close();
  }console.log('PASS: desktop/mobile wrapping, no overflow, screenshots and real A4 PDFs');}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
