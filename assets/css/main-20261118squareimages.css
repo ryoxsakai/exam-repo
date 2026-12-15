@@ -918,6 +918,7 @@ body.sortlist-dragging-touch .sort-item * {
 .exam-doc .double-underline { text-decoration-line: underline; text-decoration-style: double; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .exam-doc .wavy-underline { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1px; text-underline-offset: .14em; }
 .exam-doc .underline-marker { font-size: .72em; line-height: 0; vertical-align: sub; position: relative; top: calc(.14em + 2px); margin-right: -.08em; }
+.exam-doc .underline-start { display: inline-block; white-space: nowrap; text-indent: 0; }
 .exam-doc .underline-marker .choice-inline { margin: 0; font-size: 1em; vertical-align: baseline; }
 /* 出典表記（右寄せ・グレー・小） */
 .exam-doc .cite { display: block; overflow-wrap: anywhere; text-align: right; color: #94a3b8; font-size: .8em; text-indent: 0; }
