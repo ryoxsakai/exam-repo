@@ -196,8 +196,10 @@
         if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
         if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
         var label = a.label || "";
-        if (label && !/^[（(][^()（）]+[）)]$/.test(label)) {
-          label = plain ? "" : "[underlined-label]" + label + "[/underlined-label]";
+        if (label && !isImplicitUnderlinedLabel(label)) {
+          // Preserve explicit arbitrary labels without relying on prose heuristics.
+          label = plain ? (/^[（(][^()（）]+[）)]$/.test(label) ? label : "") :
+            "[underlined-label]" + label + "[/underlined-label]";
         }
         return label + pair(a.style === "double" ? "==" : a.style === "wavy" ? "~~" : "__");
       case "highlight":
@@ -497,6 +499,14 @@
         ' question-badge-outline' + (compact ? '' : ' question-badge-outline-wide') + '">' + label + '</span>';
     }
     return '<span class="question-badge' + questionLevelClass(tag.level) + '\">' + esc(questionLabel(tag.label)) + '</span>';
+  }
+
+  function isImplicitUnderlinedLabel(marker) {
+    var p = /^([（(])[ 	　]*([^()（）]+?)[ 	　]*([）)])$/.exec(marker);
+    if (!p) return false; // Existing labels may mix half- and full-width brackets.
+    var label = p[2];
+    return /^[0-9０-９]{1,3}$|^[A-Za-zＡ-Ｚａ-ｚぁ-ゖァ-ヺ①-⑳Ⅰ-ⅿ]$/.test(label) ||
+      /^(?=[ivxl])x{0,3}(?:ix|iv|v?i{0,3})$/i.test(label) || /^xl(?:ix|iv|v?i{0,3})?$/i.test(label);
   }
 
   // Shared by underline markers, question numbers and references in every section.
@@ -949,6 +959,7 @@
       // 下線・波線に隣接する番号・単独記号は下付き。旧 ~~(1)~~ 記法も解釈する。
       // 語内下線 c__o__st の c や ((5)) __th__ough の選択肢は番号にしない。
       if ((m = rem.match(/^(?:~~([（(][^~()（）]*[）)])~~|([（(][^()（）]*[）)])|[（(]{2}([^()（）]+)[）)]{2}|([0-9]{1,2}|[A-Za-zぁ-ゖァ-ヺ])(?=__|~~|==))[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/)) &&
+          (!m[2] || isImplicitUnderlinedLabel(m[2])) &&
           // "the underlined part (2) __into Japanese__": (2) refers to the passage.
           !(m[2] && /[ \t]$/.test(m[0]) && /\bunderlined\s+part\s+$/i.test(out) &&
             /^__in(?:to)? (?:Japanese|English)__/i.test(rem.slice(m[0].length))) &&
@@ -1004,8 +1015,11 @@
       // Short parenthesized labels use the same inner width outside underlines.
       // Keep prose, empty answer spaces and special ((choice)) notation intact.
       if ((m = rem.match(/^(?:\([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}\)|（[A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}）)/))) {
-        out += markerLabelHtml(m[0]);
-        rem = rem.slice(m[0].length); continue;
+        var followingParenthesis = rem.slice(m[0].length);
+        var proseBeforeUnderline = !isImplicitUnderlinedLabel(m[0]) &&
+          /^[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/.test(followingParenthesis);
+        out += proseBeforeUnderline ? esc(m[0]) : markerLabelHtml(m[0]);
+        rem = followingParenthesis; continue;
       }
 
       // プレーンテキスト（次の記法開始まで）
@@ -1322,6 +1336,10 @@
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
+      if (link[0] === "[underlined-label](" &&
+          /^[^\[\]\r\n]*\[\/underlined-label\]/.test(input.slice(linkStart.lastIndex))) continue;
+      if (link[0] === "[/underlined-label](" &&
+          /\[underlined-label\][^\[\]\r\n]+$/.test(input.slice(0, link.index))) continue;
       // A complete subscript such as [subscript](12)[/subscript] looks
       // like a Markdown link. Keep the paired tag intact for inline().
       if (link[0] === "[subscript](" &&
