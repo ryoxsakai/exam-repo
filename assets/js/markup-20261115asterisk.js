@@ -503,7 +503,7 @@
 
   function isImplicitUnderlinedLabel(marker) {
     var p = /^([（(])[ 	　]*([^()（）]+?)[ 	　]*([）)])$/.exec(marker);
-    if (!p || (p[1] === "(" ? ")" : "）") !== p[3]) return false;
+    if (!p) return false; // Existing labels may mix half- and full-width brackets.
     var label = p[2];
     return /^[0-9０-９]{1,3}$|^[A-Za-zＡ-Ｚａ-ｚぁ-ゖァ-ヺ①-⑳Ⅰ-ⅿ]$/.test(label) ||
       /^(?=[ivxl])x{0,3}(?:ix|iv|v?i{0,3})$/i.test(label) || /^xl(?:ix|iv|v?i{0,3})?$/i.test(label);

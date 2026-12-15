@@ -58,7 +58,7 @@ for (const bracket of ['(example words)', '(two words of)', '(he)', '(Japan)', '
   assert.doesNotMatch(html, /underline-marker/);
  }
 }
-for (const label of ['(1)', '（１２）', '(A)', '(a)', '(ア)', '（あ）', '(iv)', '(III)', '(ⅲ)', '(①)']) {
+for (const label of ['(1)', '（１２）', '(１）', '(A)', '(a)', '(ア)', '（あ）', '(iv)', '(III)', '(ⅲ)', '(①)']) {
  assert.match(M.render(label + ' __word__').html, /underline-marker/, label);
  assert.match(M.render('[underlined label="' + label + '"]word[/underlined]').html, /underline-marker/, label);
 }
