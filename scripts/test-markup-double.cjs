@@ -51,7 +51,7 @@ for (const input of ['data__word__', 'かな__文字__']) {
 }
 console.log('PASS: bare kana and lowercase markers; word endings stay normal');
 
-for (const bracket of ['(example words)', '(Japan)', '(power and)', '（語句の補足）']) {
+for (const bracket of ['(example words)', '(two words of)', '(he)', '(Japan)', '(power and)', '（語句の補足）']) {
  for (const body of ['__word__', '[underlined]word[/underlined]', '==word==', '~~word~~']) {
   const html = M.render(bracket + ' ' + body).html;
   assert.ok(html.includes(bracket + ' '), html);

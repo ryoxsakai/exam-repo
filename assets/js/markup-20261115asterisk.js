@@ -1015,8 +1015,11 @@
       // Short parenthesized labels use the same inner width outside underlines.
       // Keep prose, empty answer spaces and special ((choice)) notation intact.
       if ((m = rem.match(/^(?:\([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}\)|（[A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}）)/))) {
-        out += markerLabelHtml(m[0]);
-        rem = rem.slice(m[0].length); continue;
+        var followingParenthesis = rem.slice(m[0].length);
+        var proseBeforeUnderline = !isImplicitUnderlinedLabel(m[0]) &&
+          /^[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/.test(followingParenthesis);
+        out += proseBeforeUnderline ? esc(m[0]) : markerLabelHtml(m[0]);
+        rem = followingParenthesis; continue;
       }
 
       // プレーンテキスト（次の記法開始まで）
