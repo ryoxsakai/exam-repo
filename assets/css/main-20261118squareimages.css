@@ -890,6 +890,23 @@ body.sortlist-dragging-touch .sort-item * {
   box-sizing: border-box; width: 500%; height: 500%; border: 6px solid currentColor;
   transform: translate(-50%, -50%) scale(.2);
 }
+/* Ordering blanks remain inline with the sentence. Breaks only between cells. */
+.order-slot {
+  display: inline-block; position: relative;
+  box-sizing: border-box; inline-size: 4.35em; block-size: 1.35em;
+  margin-inline: .125em; vertical-align: -.15em;
+  text-indent: 0; white-space: nowrap; max-inline-size: 100%;
+}
+.order-slot-wide { inline-size: 6.4em; }
+.order-slot > :is(.blank-badge,.mark-number) {
+  position: absolute; inset-inline-start: 50%; bottom: 0; transform: translateX(-50%);
+}
+.order-slot > .blank-badge {
+  inline-size: 100%; min-inline-size: 0; margin: 0; vertical-align: baseline;
+}
+.order-slot > .blank-underline { inline-size: 100%; block-size: 1.05em; }
+/* The frame lands on the same bottom edge as an unnumbered underline. */
+.order-slot > .mark-number { margin: 0; max-inline-size: 100%; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
   min-height: 0; border: 0; overflow: visible;
