@@ -49,7 +49,7 @@
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", annotation: "",
-    "word-bank": "columns boxed separator", pronunciation: "", syllable: "label",
+    "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label",
     table: "borders", columns: "count widths", column: ""
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
@@ -288,12 +288,20 @@
         if ((parent && parent !== "column") || !body.trim() || /^\s*(?:\{\{|\[\/?(?:word-bank|boxed|annotation)\b|:::)/m.test(body)) return null;
         if (a.columns !== undefined && !/^[1-9]\d*$/.test(a.columns)) return null;
         if (a.boxed !== undefined && !/^(true|false)$/.test(a.boxed)) return null;
-        if (a.separator !== undefined && !/^(slash|comma)$/.test(a.separator)) return null;
+        if (a.separator !== undefined && !/^(slash|comma|dot|space)$/.test(a.separator)) return null;
+        if (a.layout !== undefined && !/^(inline|grid)$/.test(a.layout)) return null;
+        if (a.frame !== undefined && !/^(none|box|brackets|parentheses)$/.test(a.frame)) return null;
+        var punctFrame = /^(brackets|parentheses)$/.test(a.frame || "");
+        var inlineBank = a.layout === "inline" || punctFrame;
+        if ((inlineBank && a.columns) || (punctFrame && a.layout === "grid") ||
+            (a.frame !== undefined && a.boxed !== undefined)) return null;
         if (plain) return body;
         // Canonical order lets the line parser accept only validated attributes.
         return "[word-bank" + (a.columns ? ' columns="' + a.columns + '"' : "") +
           (a.boxed === "true" ? ' boxed="true"' : "") +
-          (a.separator ? ' separator="' + a.separator + '"' : "") + "]" + body + "[/word-bank]";
+          (a.separator ? ' separator="' + a.separator + '"' : "") +
+          (inlineBank ? ' layout="inline"' : "") +
+          (a.frame ? ' frame="' + a.frame + '"' : "") + "]" + body + "[/word-bank]";
       }
       case "syllable":
         return parent === "pronunciation" && /^(?:[1-9]|[1-4]\d|50)$/.test(a.label || "") &&
@@ -1461,19 +1469,26 @@
           }
         }
       }
-      var bank = trimmed.match(/^\[word-bank(?: columns="([1-9]\d*)")?( boxed="true")?(?: separator="(slash|comma)")?\]$/);
+      var bank = trimmed.match(/^\[word-bank(?: columns="([1-9]\d*)")?( boxed="true")?(?: separator="(slash|comma|dot|space)")?( layout="inline")?(?: frame="(none|box|brackets|parentheses)")?\]$/);
       if (bank) {
         var stop = i + 1;
         while (stop < lines.length && !/^\s*(?:\[\/?(?:word-bank|boxed|annotation)\b|\{\{|:::)/.test(lines[stop])) stop++;
         var entries = lines.slice(i + 1, stop).map(function (s) { return s.trim(); }).filter(Boolean);
         if (entries.length && stop < lines.length && lines[stop].trim() === "[/word-bank]") {
-          var punctuation = bank[3] === "slash" ? " /" : bank[3] === "comma" ? "," : "";
-          html += '<exam-word-bank role="list" aria-label="語群" class="word-bank' +
-            (bank[2] ? ' word-bank-boxed' : '') + '"' + (bank[1] ? ' data-columns="' + bank[1] + '"' : '') + '>' +
+          var flow = Boolean(bank[4]), frame = bank[5], tag = flow ? "div" : "exam-word-bank";
+          var open = frame === "brackets" ? "[" : frame === "parentheses" ? "(" : "";
+          var close = frame === "brackets" ? "]" : frame === "parentheses" ? ")" : "";
+          var nbsp = flow ? "&nbsp;" : " ";
+          var punctuation = bank[3] === "slash" ? nbsp + "/" : bank[3] === "comma" ? "," :
+            bank[3] === "dot" ? nbsp + "・" : "";
+          html += '<' + tag + ' role="list" aria-label="語群" class="word-bank' +
+            (flow ? ' word-bank-flow' : '') +
+            (bank[2] || frame === "box" ? ' word-bank-boxed' : '') + '"' +
+            (bank[1] ? ' data-columns="' + bank[1] + '"' : '') + '>' +
             entries.map(function (entry, n) {
-              return '<span role="listitem">' + inline(entry, footnotes) +
-                (n + 1 < entries.length ? punctuation : "") + '</span>';
-            }).join(" ") + '</exam-word-bank>';
+              return '<span role="listitem">' + (n === 0 ? open : "") + inline(entry, footnotes) +
+                (n + 1 < entries.length ? punctuation : close) + '</span>';
+            }).join(" ") + '</' + tag + '>';
           i = stop;
           paraStart = true;
           continue;
