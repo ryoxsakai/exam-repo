@@ -1624,7 +1624,7 @@
         var turns = dialogueEnd < lines.length && lines[dialogueEnd].trim() === "[/dialogue]" &&
           dialogueTurns(lines.slice(i + 1, dialogueEnd).join("\n"));
         if (turns) {
-          html += '<div class="exam-dialogue">' + turns.map(function (turn) {
+          html += '<div class="exam-dialogue' + (opts && opts.commentary ? ' exam-commentary-dialogue' : '') + '">' + turns.map(function (turn) {
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
             return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
               '</span></strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
