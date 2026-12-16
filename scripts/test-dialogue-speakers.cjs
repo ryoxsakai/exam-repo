@@ -126,3 +126,22 @@ for (const file of ['assets/js/markup.js', active]) {
   assert.doesNotMatch(render(input.replace('A: Hi.', 'ordinary line')), /class="exam-dialogue"/);
   assert.doesNotMatch(render(input.replace('[/dialogue]', '')), /class="exam-dialogue"/);
 }
+
+for (const file of ['assets/js/markup.js', active]) {
+  const ctx = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx);
+  const {render, strip} = ctx.window.Markup;
+  const input = '[dialogue]\n\n@@Taylor: Hello: there.\n\n　\n[no-indent /]  Chen： Did you see [[1]]?\n[no-indent/]Jin: Yes.\n\n[/dialogue]';
+  const html = render(input).html;
+  assert.equal((html.match(/class="exam-dialogue-turn"/g) || []).length, 3);
+  assert.equal((html.match(/--dialogue-gap:1.2em/g) || []).length, 1);
+  assert.match(html, /Taylor<\/span>/);
+  assert.match(html, /Chen<\/span>/);
+  assert.doesNotMatch(html, /@@/);
+  assert.doesNotMatch(strip(input), /@@|\[\/?dialogue\]|no-indent/);
+  assert.match(strip(input), /Hello: there\.\n\n　\nChen：/);
+  for (const line of ['@@: missing label', 'ordinary continuation', '8:30 At the station', '@@**Scene: at home**']) {
+    assert.doesNotMatch(render(input.replace('[no-indent/]Jin: Yes.', line)).html, /class="exam-dialogue"/);
+  }
+}
+console.log('PASS: blank-line spacing, legacy no-indent markers, stripping and malformed dialogue fallback');

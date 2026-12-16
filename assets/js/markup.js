@@ -201,10 +201,18 @@
 
   function dialogueTurns(body) {
     var lines = body.trim().split(/\r?\n/);
-    var turns = lines.map(function (line) {
-      return line.trim().match(/^([^:：\[\]<>]{1,80}?)[ \t　]*([:：])[ \t　]*(\S.*)$/u);
-    });
-    return turns.length && turns.every(Boolean) ? turns : null;
+    var turns = [], gap = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) { gap++; continue; }
+      line = line.replace(/^@@[ \t　]*/, "");
+      if (/^\d{1,2}[:：]\d{2}(?!\d)|^\*\*/u.test(line)) return null;
+      var turn = line.match(/^([^@:：\[\]<>]{1,80}?)[ \t　]*([:：])[ \t　]*(\S.*)$/u);
+      if (!turn || !turn[1].trim()) return null;
+      turns.push({ name: turn[1], colon: turn[2], speech: turn[3], gap: gap });
+      gap = 0;
+    }
+    return turns.length ? turns : null;
   }
 
   function compileTag(name, a, body, single, parent, plain) {
@@ -382,7 +390,7 @@
           '[columns count="' + count + '"' + (widths ? ' widths="' + widths + '"' : "") + "]" + body + "[/columns]";
       case "dialogue":
         return (!parent || parent === "column") && dialogueTurns(body)
-          ? (plain ? body : "[dialogue]" + body + "[/dialogue]") : null;
+          ? (plain ? body.replace(/^([ \t　]*)@@[ \t　]*/gm, "$1") : "[dialogue]" + body + "[/dialogue]") : null;
       case "boxed": return "[boxed]" + body + "[/boxed]";
       default: return null;
     }
@@ -1588,9 +1596,10 @@
           dialogueTurns(lines.slice(i + 1, dialogueEnd).join("\n"));
         if (turns) {
           html += '<div class="exam-dialogue">' + turns.map(function (turn) {
-            return '<div class="exam-dialogue-turn"><strong class="exam-dialogue-name"><span>' + esc(turn[1]) +
-              '</span></strong><strong class="exam-dialogue-separator">' + esc(turn[2]) +
-              '</strong><span class="exam-dialogue-speech">' + inline(turn[3], footnotes) + '</span></div>';
+            var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
+            return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name) +
+              '</span></strong><strong class="exam-dialogue-separator">' + esc(turn.colon) +
+              '</strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
           }).join("") + '</div>';
           i = dialogueEnd;
           paraStart = true;
