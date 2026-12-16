@@ -52,6 +52,13 @@ assert.match(html,/blank-badge">２</);
 assert.equal(M.strip(src).trim(),'');
 assert.equal(M.render(M.normalizeTags(src)).html,html);
 assert.equal(M.render('[blank mode="boxed"]1[/blank]').html,M.render('[[1]]').html);
+const bracketWidthInput = '[blank mode="bracket" label="12" /] [blank mode="bracket" label="A" /] [blank mode="bracket" label="a" /] [blank mode="bracket" label="((a))" /]';
+const bracketWidthHtml = M.render(bracketWidthInput).html;
+for (const label of ['１２','Ａ','ａ']) assert.ok(bracketWidthHtml.includes('blank-value">'+label+'</span>'));
+assert.match(bracketWidthHtml,/choice-inline.*ⓐ/);
+assert.match(M.render('[blank mode="parenthesis" label="12" /] [blank mode="parenthesis" label="A" /]').html,/blank-value">12<.*blank-value">A</s);
+assert.equal(read('assets/js/markup.js'),read('assets/js/markup-20261115asterisk.js'));
+
 assert.match(M.render('[blank mode="bracket" size="wide" /]').html,/blank-badge-wide blank-bracket/);
 assert.match(M.render('[blank size="full" mode="underline"]A[/blank]').html,/blank-badge-line blank-underline/);
 assert.match(M.render('[blank mode="parentheses" /]').html,/blank-parenthesis/);
@@ -72,7 +79,7 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+'</div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'</div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
@@ -80,7 +87,10 @@ if(process.argv.includes('--browser')) (async()=>{
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
         assert.ok(widths.length>=2 && widths[0]>0 && widths.every(w=>w===widths[0]), selector+': '+widths);
       }
-      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')']);
+      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')','[',']','[',']','[',']','[',']']);
+      assert.deepEqual(await page.locator('.blank-bracket .blank-value').allTextContents(), ['１','１２','Ａ','ａ','ⓐ']);
+      const bracketWidths = await page.locator('.blank-bracket').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
+      assert.ok(bracketWidths[0]>0 && bracketWidths.every(w=>w===bracketWidths[0]));
       const metrics = await page.evaluate(() => {
         const style = sel => getComputedStyle(document.querySelector(sel));
         const mark = style('.mark-number');
@@ -101,9 +111,10 @@ if(process.argv.includes('--browser')) (async()=>{
         const style = getComputedStyle(node);
         return [style.fontFamily, style.fontWeight, parseFloat(style.fontSize)/parseFloat(getComputedStyle(node.parentNode).fontSize)];
       }));
+      const primaryFaceStack = family => family.replace(/^"Exam Parentheses", /, '');
       assert.equal(labels.length,2);
       for (const [family,weight,ratio] of labels) {
-        assert.equal(family,metrics.family);
+        assert.equal(primaryFaceStack(family),primaryFaceStack(metrics.family));
         assert.equal(weight,'700');
         assert.ok(Math.abs(ratio-.9)<.001);
       }
@@ -111,7 +122,7 @@ if(process.argv.includes('--browser')) (async()=>{
       assert.equal(metrics.stroke,0);
       assert.ok(Math.abs(metrics.frame-1.2)<.01);
       assert.deepEqual(metrics.otherStrokes,[0,0,0]);
-      for (const face of metrics.faces) assert.deepEqual(face,[metrics.family,'700']);
+      for (const [family,weight] of metrics.faces) assert.deepEqual([primaryFaceStack(family),weight],[primaryFaceStack(metrics.family),'700']);
       assert.ok(Math.abs(metrics.ratio-.9)<.001);
       assert.ok(metrics.padding.every(v=>Math.abs(v-.9)<.001));
       assert.ok(Math.abs(metrics.innerWidth-2.8)<.05);

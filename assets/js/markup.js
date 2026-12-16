@@ -621,7 +621,12 @@
 
   // Only an entire explicit ((choice)) label is interpreted inside a blank.
   // Ordinary (e), prose and other markup stay literal; no recursive rendering.
-  function blankLabelHtml(label) {
+  function blankLabelHtml(label, fullwidth) {
+    if (fullwidth && !/^[（(]{2}[^()（）]+[）)]{2}$/.test(label)) {
+      return esc(label.replace(/[0-9A-Za-z]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
+      }));
+    }
     if (/^[0-9０-９]{1,2}$/.test(label)) {
       var digits = label.normalize("NFKC");
       return digits.length === 1 ? String.fromCharCode(digits.charCodeAt(0) + 0xFEE0) : digits;
@@ -647,7 +652,7 @@
     var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
     return '<span class="' + cls + ' blank-' + mode + '">' +
       (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
-      '<span class="blank-value">' + blankLabelHtml(label.slice(1)) + '</span>' +
+      '<span class="blank-value">' + blankLabelHtml(label.slice(1), mode === "bracket") + '</span>' +
       (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
   }
 
