@@ -1860,6 +1860,11 @@ exam-word-bank.word-bank-boxed,
 .exam-doc .marker-fit-inner { font-variant-east-asian: normal; font-feature-settings: normal; display: inline-block; width: max-content; white-space: nowrap; transform: none; text-decoration: var(--marker-decoration, none); text-underline-offset: var(--marker-offset, auto); }
 .exam-doc .marker-parentheses-fit .marker-label { display: inline; min-width: 0; text-decoration: none; }
 .exam-doc .marker-fit-open, .exam-doc .marker-fit-close { margin: 0; }
+/* Optional Kosugi styling does not change the surrounding prose or geometry. */
+.exam-doc .gothic-text,
+.exam-doc .gothic-text :is(.marker-label,.choice-inline) {
+  font-family: "Exam Parentheses", "Kosugi", "MS Gothic", "ＭＳ ゴシック", sans-serif;
+}
 /* exam-shared:markers:end */
 
 /* Boxed sentence-insertion text: keep each source unit intact on paper. */

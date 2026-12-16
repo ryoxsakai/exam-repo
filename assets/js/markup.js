@@ -43,7 +43,7 @@
   // Compile only complete, allow-listed tags. Never rewrite stored question data.
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
-    underlined: "label style label-shape", bold: "", italic: "", superscript: "", subscript: "",
+    underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
@@ -227,6 +227,7 @@
     var pair = function (s) { return s + body + s; };
     switch (name) {
       case "bold": return pair("**");
+      case "gothic": return !body.trim() || /\[\/?gothic(?:[ \t]|\])/.test(body) ? null : plain ? body : "[gothic]" + body + "[/gothic]";
       case "italic": return pair("||||");
       case "superscript": return pair("^^");
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
@@ -251,7 +252,10 @@
             (circleInput === "0" ? "⓪" : circledChoiceLabel(circleInput)) : "";
           if (!label) return null;
         }
-        if (label && !isImplicitUnderlinedLabel(label)) {
+        if ("label-font" in a && (a["label-font"] !== "gothic" || !label.trim())) return null;
+        if (label && a["label-font"] === "gothic" && !plain) {
+          label = "[underlined-gothic-label]" + label + "[/underlined-gothic-label]";
+        } else if (label && !isImplicitUnderlinedLabel(label)) {
           // Preserve explicit arbitrary labels without relying on prose heuristics.
           label = plain ? (/^[（(][^()（）]+[）)]$/.test(label) ? label : "") :
             "[underlined-label]" + label + "[/underlined-label]";
@@ -400,7 +404,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -444,8 +448,8 @@
       } else {
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
-          var attr = rest.match(/^([a-z]+|label-shape)="([^"\r\n]*)"(?=\s|$)/);
-          if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape)=“([^”\r\n]*)”(?=\s|$)/);
+          var attr = rest.match(/^([a-z]+|label-shape|label-font)="([^"\r\n]*)"(?=\s|$)/);
+          if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape|label-font)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && (name === "blank" || name === "mark" || name === "order-slots")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
@@ -793,7 +797,7 @@
     var token = /<[^>]+>|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);|[\s\S]/giu;
     var openTags = [], first = "", found = false, match, split = body.length;
     function canSplit() {
-      return openTags.every(function (tag) { return /^(em|strong|b|i|mark)$/.test(tag.name); });
+      return openTags.every(function (tag) { return /^(em|strong|b|i|mark)$/.test(tag.name) || tag.html === '<span class="gothic-text">'; });
     }
     while ((match = token.exec(body))) {
       var part = match[0];
@@ -904,10 +908,16 @@
           rem = rem.slice(styledQuestion.raw.length); continue;
         }
       }
-      if ((m = rem.match(/^\[(subscript|circled|underlined-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
+      if ((m = rem.match(/^\[gothic\]((?:(?!\[\/?gothic(?:[ \t]|\]))[^\r\n])+)\[\/gothic\]/)) && m[1].trim()) {
+        out += '<span class="gothic-text">' + inline(m[1], footnotes, leadLine) + '</span>';
+        rem = rem.slice(m[0].length); continue;
+      }
+      if ((m = rem.match(/^\[(subscript|circled|underlined-label|underlined-gothic-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
         out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
           m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
-          '<sub class="underline-marker">' + markerLabelHtml(m[2]) + '</sub>';
+          '<sub class="underline-marker">' +
+          (m[1] === "underlined-gothic-label" ? '<span class="gothic-text">' + markerLabelHtml(m[2]) + '</span>' :
+            markerLabelHtml(m[2])) + '</sub>';
         rem = rem.slice(m[0].length); continue;
       }
       // Keep position labels independent of blank renumbering, but use the
@@ -1477,10 +1487,11 @@
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
-      if (link[0] === "[underlined-label](" &&
-          /^[^\[\]\r\n]*\[\/underlined-label\]/.test(input.slice(linkStart.lastIndex))) continue;
-      if (link[0] === "[/underlined-label](" &&
-          /\[underlined-label\][^\[\]\r\n]+$/.test(input.slice(0, link.index))) continue;
+      if (/^\[underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
+          /^[^\[\]\r\n]*\[\/underlined-(?:gothic-)?label\]/.test(input.slice(linkStart.lastIndex))) continue;
+      if (/^\[\/underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
+          /\[underlined-(?:gothic-)?label\][^\[\]\r\n]+$/.test(input.slice(0, link.index))) continue;
+      if (link[0] === "[gothic](" && /^[^\r\n]*\[\/gothic\]/.test(input.slice(linkStart.lastIndex))) continue;
       // A complete subscript such as [subscript](12)[/subscript] looks
       // like a Markdown link. Keep the paired tag intact for inline().
       if (link[0] === "[subscript](" &&
@@ -2063,7 +2074,7 @@
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
     t = t.replace(/\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/g,
       function (raw, open, label, close) { return open.length === close.length ? " " : raw; });
-    t = t.replace(/\[underlined-label\][^\[\]]+\[\/underlined-label\]/g, " ");
+    t = t.replace(/\[underlined-(?:gothic-)?label\][^\[\]]+\[\/underlined-(?:gothic-)?label\]/g, " ");
     t = t.replace(/(?<!\{)(?:\{\{\{\{[^{}\n]*\}\}\}\}|\{\{\{[^{}\n]*\}\}\}|\{\{[^{}\n]*\}\})(?!})/g, " ");           // 問見出し
     t = t.replace(/\[\[[^\]]*\]\]/g, " ");          // 空所
     t = t.replace(/^\s*\[[^\[\]]+\]\s?/gm, "");     // 段落番号 [1]（行頭・単角括弧）
