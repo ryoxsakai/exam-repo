@@ -52,9 +52,9 @@ assert.match(html,/blank-badge">２</);
 assert.equal(M.strip(src).trim(),'');
 assert.equal(M.render(M.normalizeTags(src)).html,html);
 assert.equal(M.render('[blank mode="boxed"]1[/blank]').html,M.render('[[1]]').html);
-const bracketWidthInput = '[blank mode="bracket" label="12" /] [blank mode="bracket" label="A" /] [blank mode="bracket" label="a" /] [blank mode="bracket" label="((a))" /]';
+const bracketWidthInput = '[blank mode="bracket" label="7" /] [blank mode="bracket" label="１２" /] [blank mode="bracket" label="12" /] [blank mode="bracket" label="A" /] [blank mode="bracket" label="a" /] [blank mode="bracket" label="((a))" /]';
 const bracketWidthHtml = M.render(bracketWidthInput).html;
-for (const label of ['１２','Ａ','ａ']) assert.ok(bracketWidthHtml.includes('blank-value">'+label+'</span>'));
+assert.deepEqual(Array.from(bracketWidthHtml.matchAll(/blank-value">([^<]+)<\/span>/g), match => match[1]), ['７','12','12','Ａ','ａ']);
 assert.match(bracketWidthHtml,/choice-inline.*ⓐ/);
 assert.match(M.render('[blank mode="parenthesis" label="12" /] [blank mode="parenthesis" label="A" /]').html,/blank-value">12<.*blank-value">A</s);
 assert.equal(read('assets/js/markup.js'),read('assets/js/markup-20261115asterisk.js'));
@@ -87,8 +87,8 @@ if(process.argv.includes('--browser')) (async()=>{
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
         assert.ok(widths.length>=2 && widths[0]>0 && widths.every(w=>w===widths[0]), selector+': '+widths);
       }
-      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')','[',']','[',']','[',']','[',']']);
-      assert.deepEqual(await page.locator('.blank-bracket .blank-value').allTextContents(), ['１','１２','Ａ','ａ','ⓐ']);
+      assert.deepEqual(await page.locator('.blank-edge').allTextContents(),['[',']','(',')',...Array.from({length:6},()=>['[',']']).flat()]);
+      assert.deepEqual(await page.locator('.blank-bracket .blank-value').allTextContents(), ['１','７','12','12','Ａ','ａ','ⓐ']);
       const bracketWidths = await page.locator('.blank-bracket').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
       assert.ok(bracketWidths[0]>0 && bracketWidths.every(w=>w===bracketWidths[0]));
       const metrics = await page.evaluate(() => {
