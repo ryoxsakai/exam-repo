@@ -3,7 +3,7 @@ const SITE = 'https://exam.lrnr.jp';
 const CALLBACK = SITE + '/api/auth/callback';
 const FLOW = '__Host-exam_google_flow';
 const SESSION = '__Host-exam_web_session';
-const FLOW_TTL = 600, SESSION_TTL = 8 * 3600;
+const FLOW_TTL = 600, MEMBER_SESSION_TTL = 8 * 3600, OWNER_SESSION_TTL = 90 * 24 * 3600;
 const ALPHABET = /^[A-Za-z0-9_-]{43}$/;
 export interface GoogleWebEnv {
   DB: D1Database;
@@ -119,16 +119,19 @@ async function callback(req:Request,env:GoogleWebEnv){
       body:new URLSearchParams({code,client_id:env.EXAM_GOOGLE_CLIENT_ID!,client_secret:env.EXAM_GOOGLE_CLIENT_SECRET!,redirect_uri:CALLBACK,grant_type:'authorization_code',code_verifier:flow.verifier})});
     if(!token.ok)return finish('error');
     const user=await verify((await token.json<{id_token?:string}>()).id_token,env.EXAM_GOOGLE_CLIENT_ID!,flow.nonce);
-    if(!await roleFor(env,user.email))return finish('denied');
+    const role=await roleFor(env,user.email);
+    if(!role)return finish('denied');
+    // The requested extended session is for the owner only. Other members and OAuth flows keep their existing expiry.
+    const sessionTtl=role==='admin'?OWNER_SESSION_TTL:MEMBER_SESSION_TTL;
     await env.DB.prepare('INSERT OR IGNORE INTO exam_web_identities(sub,email,uid) VALUES(?,?,?)').bind(user.sub,user.email,'google:'+user.sub).run();
     const identity=await env.DB.prepare('SELECT sub,email FROM exam_web_identities WHERE sub=?').bind(user.sub).first<{sub:string;email:string}>();
     if(identity?.email!==user.email)return finish('denied');
     const raw=random(), t=now();
     await env.DB.batch([
       env.DB.prepare('DELETE FROM exam_web_sessions WHERE digest IN (SELECT digest FROM exam_web_sessions WHERE expires<=? LIMIT 100)').bind(t),
-      env.DB.prepare('INSERT INTO exam_web_sessions VALUES(?,?,?,?,?)').bind(await digest(raw),user.sub,user.displayName,user.photoURL,t+SESSION_TTL)
+      env.DB.prepare('INSERT INTO exam_web_sessions VALUES(?,?,?,?,?)').bind(await digest(raw),user.sub,user.displayName,user.photoURL,t+sessionTtl)
     ]);
-    return redirect('/access/?login=ok',[cookie(FLOW,'',0),cookie(SESSION,raw,SESSION_TTL)]);
+    return redirect('/access/?login=ok',[cookie(FLOW,'',0),cookie(SESSION,raw,sessionTtl)]);
   }catch{return finish('error');}
 }
 async function readBody(r:Request) {
