@@ -35,15 +35,28 @@ if (!process.argv.includes('--browser')) {
   console.log('PASS: angle/round distinctions, underline-only subscript, all sections, protected literals, source stripping and public assets');
 } else {
   const {chromium} = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
+  const {execFileSync} = require('node:child_process');
   (async () => {
     const browser = await chromium.launch({headless: true, ...(process.env.PANEL_CHROMIUM ? {executablePath: process.env.PANEL_CHROMIUM} : {})});
     try {
       for (const width of [1280, 390]) {
         const page = await browser.newPage({viewport: {width, height: 900}});
         await page.route('**/*', route => route.abort());
-        await page.setContent('<style>' + css + '</style><main id="print-area" class="exam-doc print-out" style="display:block;margin:20px;max-width:660px">' + rendered + '</main>');
+        await page.setContent('<style>' + css + '</style><main id="print-area" class="exam-doc print-out" style="display:block;margin:20px;max-width:660px">' + rendered + '<p id="angles"><span id="angle-ascii">&lt;&gt;</span><span id="angle-wide">＜＞</span><span id="angle-ja">〈〉</span><span id="angle-double">《》</span><span id="angle-letter">AB12</span></p></main>');
+        const client = await page.context().newCDPSession(page);
+        await client.send('DOM.enable'); await client.send('CSS.enable');
+        const {root:{nodeId}} = await client.send('DOM.getDocument');
+        const used = async selector => {const node=await client.send('DOM.querySelector',{nodeId,selector});return (await client.send('CSS.getPlatformFontsForNode',{nodeId:node.nodeId})).fonts;};
         for (const media of ['screen', 'print']) {
           await page.emulateMedia({media});
+          await page.evaluate(()=>document.fonts.ready);
+          for (const selector of ['#angle-ascii','#angle-wide','#angle-ja','.marker-angle-glyph']) {
+            const fonts = await used(selector);
+            assert.ok(fonts.some(f=>f.isCustomFont && /Kosugi/i.test(f.familyName+' '+f.postScriptName)), selector + ' uses embedded Kosugi: ' + JSON.stringify(fonts));
+          }
+          for (const selector of ['#angle-double','#angle-letter','.marker-angle .marker-label']) {
+            assert.ok((await used(selector)).every(f=>!/Kosugi/i.test(f.familyName+' '+f.postScriptName)), selector + ' keeps prior font');
+          }
           const data = await page.evaluate(() => ({
             text: document.querySelector('main').textContent,
             fonts: [...document.querySelectorAll('.marker-angle-glyph')].map(n => getComputedStyle(n).fontFamily),
@@ -55,14 +68,16 @@ if (!process.argv.includes('--browser')) {
           assert.equal(data.underlines, 6);
           assert.ok(data.fitted);
           assert.ok(data.text.includes('<1>') && data.text.includes('<<1>>') && data.text.includes('(1)'));
-          assert.ok(data.fonts.every(font => font.startsWith('"Exam Angle Brackets"')));
+          assert.ok(data.fonts.every(font => font.startsWith('"Exam Parentheses", "Exam Angle Brackets"')));
         }
         await page.emulateMedia({media: 'screen'});
         await page.screenshot({path: '/tmp/exam-angles-' + width + '.png', fullPage: true});
         await page.pdf({path: '/tmp/exam-angles-' + width + '.pdf', format: 'A4'});
+        const printed = execFileSync('pdftotext',['/tmp/exam-angles-' + width + '.pdf','-'],{encoding:'utf8'});
+        assert.match(printed, /<>＜＞〈〉/u);
         await page.close();
       }
-      console.log('PASS: angle labels and MS Mincho font selection, desktop/mobile screen/print, no overflow, PDF rendering');
+      console.log('PASS: angle labels and Kosugi font selection, desktop/mobile screen/print, no overflow, PDF rendering');
     } finally { await browser.close(); }
   })().catch(error => { console.error(error); process.exitCode = 1; });
 }

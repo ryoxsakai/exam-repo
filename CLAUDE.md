@@ -329,9 +329,9 @@ PDF行番号回帰: `PANEL_CHROMIUM=/usr/bin/chromium node scripts/test-print-li
 
 `(1)`・`(a)`・`（ア）`等、英数字・かな1文字の丸括弧ラベルは、括弧込みでその場の文字サイズ1emに収める。実際のフォントでの自然幅を計測し、HTML文字の横幅だけを調整して、字の高さ・元の文字・フォント指定は保つ。2文字ラベルと山括弧番号は従来の内側最小幅1.0125emを維持する。リード文・本文・設問・解答・全訳・解説、表・太字等も共通のinline処理を使う。丸括弧・角括弧の書体は [MARKUP.md](MARKUP.md) の現行ルールを適用し、下付きは従来どおり下線直前だけ。長い括弧内の文章・空の解答欄・URL・コード・`((選択肢))`は従来どおり、DB原文とstripも変更しない。公開JSは `markup-20261023parentheses.js`。検証は `test-parentheses-labels.cjs` と `test-marker-width.cjs`。
 
-### 山括弧番号とMS明朝（2026-10-23）
+### 山括弧番号の書体と配置
 
-`<1>` / `<<1>>`、`〈1〉` / `《1》` は丸括弧番号と区別して描画する。数字1〜2桁のみ。下線直前だけ従来の下付き、設問等の参照と文補充空所は通常の高さ。括弧のグリフだけＭＳ 明朝のローカルフォントを優先し、数字は周囲の書体・既存のラベル幅を保つ。未導入端末は代替明朝体。全セクション・表・印刷で共通。新アセットは `markup-20261024angles.js` と `main-20261024angles.css`。検証: `node scripts/test-angle-markers.cjs`、`PLAYWRIGHT_MODULE=/path/to/playwright node scripts/test-angle-markers.cjs --browser`。
+`<1>` / `<<1>>`、`〈1〉` / `《1》` は丸括弧番号と区別して描画する。数字1〜2桁のみ。下線直前だけ従来の下付き、設問等の参照と文補充空所は通常の高さ。一重の山括弧はKosugi、二重山括弧 `《》` は従来どおりＭＳ 明朝（なければ代替明朝体）。数字は周囲の書体・既存のラベル幅を保つ。全セクション・表・印刷で共通。新アセットは `markup-20261024angles.js` と `main-20261024angles.css`。検証: `node scripts/test-angle-markers.cjs`、`PLAYWRIGHT_MODULE=/path/to/playwright node scripts/test-angle-markers.cjs --browser`。
 
 ### ダッシュの表示統一（2026-10-23）
 
@@ -369,4 +369,4 @@ PDF行番号回帰: `PANEL_CHROMIUM=/usr/bin/chromium node scripts/test-print-li
 
 ### 括弧のKosugiサブセット（2026-12-15）
 
-公式の Kosugi-Regular.ttf から、`()[]（）［］` の8文字だけを WOFF にしたものを共通CSSの `Exam Parentheses` に埋め込みます。データ、括弧内の書体、山括弧は変更しません。ライセンスは [assets/fonts/kosugi-LICENSE.txt](assets/fonts/kosugi-LICENSE.txt)。再生成は `pyftsubset Kosugi-Regular.ttf --unicodes=U+0028-0029,U+005B,U+005D,U+FF08-FF09,U+FF3B,U+FF3D --flavor=woff --output-file=kosugi-brackets.woff --name-IDs='*' --name-legacy --name-languages='*'`。
+公式の Kosugi-Regular.ttf から、`()[]<>（）［］＜＞〈〉` の14文字だけを WOFF にしたものを共通CSSの `Exam Parentheses` に埋め込みます。データ、括弧内の書体、二重山括弧 `《》` は変更しません。ライセンスは [assets/fonts/kosugi-LICENSE.txt](assets/fonts/kosugi-LICENSE.txt)。再生成は `pyftsubset Kosugi-Regular.ttf --unicodes=U+0028-0029,U+003C,U+003E,U+005B,U+005D,U+3008-3009,U+FF08-FF09,U+FF1C,U+FF1E,U+FF3B,U+FF3D --flavor=woff --output-file=kosugi-brackets.woff --name-IDs='*' --name-legacy --name-languages='*'`。
