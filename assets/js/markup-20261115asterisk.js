@@ -1492,6 +1492,12 @@
       if (/^\[\/underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
           /\[underlined-(?:gothic-)?label\][^\[\]\r\n]+$/.test(input.slice(0, link.index))) continue;
       if (link[0] === "[gothic](" && /^[^\r\n]*\[\/gothic\]/.test(input.slice(linkStart.lastIndex))) continue;
+      // A paired gothic close followed by a parenthetical is not a Markdown link.
+      if (link[0] === "[/gothic](") {
+        var gothicOpen = input.lastIndexOf("[gothic]", link.index);
+        var gothicBody = gothicOpen < 0 ? "" : input.slice(gothicOpen + "[gothic]".length, link.index);
+        if (gothicBody.trim() && !/[\r\n]|\[\/?gothic(?:[ \t]|\])/.test(gothicBody)) continue;
+      }
       // A complete subscript such as [subscript](12)[/subscript] looks
       // like a Markdown link. Keep the paired tag intact for inline().
       if (link[0] === "[subscript](" &&

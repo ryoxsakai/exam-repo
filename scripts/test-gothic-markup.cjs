@@ -24,6 +24,13 @@ assert.equal(M.strip(tagged),M.strip(ordinary));
 assert.equal(M.strip('Start [gothic]ア[/gothic] end.'),'Start ア end.');
 assert(!render('`[gothic]ア[/gothic]`').html.includes('class="gothic-text"'));
 assert(render('Start [gothic]([bold]ア[/bold])[/gothic] end.').html.includes('<span class="gothic-text">(<strong>ア</strong>)</span>'));
+assert(render('[gothic]ア[/gothic](注)').html.includes(plainFace+'(注)'));
+assert(render('[gothic][bold]ア[/bold][/gothic](注)').html.includes('<span class="gothic-text"><strong>ア</strong></span>(注)'));
+assert(render('[gothic](注)[/gothic](別注)').html.includes('<span class="gothic-text">(注)</span>(別注)'));
+const linkControl = '[gothic](https://example.org/a_(b))';
+assert.equal(render(linkControl).html,'<span class="blk">'+linkControl+'</span>');
+const closingLinkControl = '[/gothic](https://example.org)';
+assert.equal(render(closingLinkControl).html,'<span class="blk">'+closingLinkControl+'</span>');
 for(const example of [tagged,choice,paren,circled]) {
   assert.deepEqual(render(example).warnings,[]);
   assert.equal(render(M.normalizeTags(example)).html,render(example).html);
@@ -46,7 +53,7 @@ if (!process.argv.includes('--browser')) process.exit();
    await page.emulateMedia({media});
    const long='Alpha beta gamma delta epsilon. '.repeat(6);
    const wrap='[underlined label="エ" label-font="gothic"][gothic]'+long+'[/gothic][/underlined] after.';
-   const html=[tagged,ordinary,paren,circled,prefix+tagged,choice,wrap].map(x=>'<div class="case">'+render(x).html+'</div>').join('');
+   const html=[tagged,ordinary,paren,circled,prefix+tagged,choice,wrap,'[gothic]ア[/gothic](注)'].map(x=>'<div class="case">'+render(x).html+'</div>').join('');
    await page.setContent('<style>'+css+'</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:260px;font:16px/2 Georgia">'+html+'</div></div>');
    const proof=await page.locator('.case').evaluateAll(rows=>rows.map(row=>{
     const get=(q)=>row.querySelector(q);
@@ -63,6 +70,8 @@ if (!process.argv.includes('--browser')) process.exit();
    match(proof[2].inner); assert.equal(proof[2].text,'Georgia');
    match(proof[3].label);assert.equal(proof[4].delta,0);assert.equal(proof[5].choice,'①'); match(proof[5].choiceFace);
    assert(proof[6].first<100);
+   assert.equal(await page.locator(".case").nth(7).textContent(),"ア(注)");
+   match(await page.locator(".case").nth(7).locator(".gothic-text").evaluate(n=>getComputedStyle(n).fontFamily));
    if(media==='print') assert((await page.pdf({format:'A4'})).length>1000);
   }
  } finally {await browser.close();}
