@@ -816,6 +816,9 @@ body.sortlist-dragging-touch .sort-item * {
   white-space: nowrap; text-indent: 0;
 }
 .exam-commentary-body > .blk { overflow-wrap: anywhere; }
+.exam-commentary-dialogue .exam-dialogue-name {
+  font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
 @media print {
   .exam-commentary-body { orphans: 2; widows: 2; }
 }
