@@ -31,7 +31,9 @@ const rows = markers.flatMap(marker => styles.map(style => ({marker, style, html
    const angleFace = sheet => sheet.match(/@font-face\s*\{\s*font-family: "Exam Angle Brackets";[^}]+\}/)[0];
    const angleGlyph = sheet => sheet.match(/\.exam-doc \.marker-angle-glyph\s*\{[^}]+\}/)[0];
    const originalCss=legacyCss.replace(face(legacyCss),face(css))
-     .replace(angleFace(legacyCss),angleFace(css)).replace(angleGlyph(legacyCss),angleGlyph(css));
+     .replace(angleFace(legacyCss),angleFace(css)).replace(angleGlyph(legacyCss),angleGlyph(css))
+     // The current renderer gives round-label contents their own font policy.
+     + css.match(/\.exam-doc \.marker-parentheses \.marker-label\s*\{[^}]+\}/)[0];
    await page.setContent(`<style id="sheet">${originalCss}</style><main id="print-area" class="exam-doc" style="display:block">${M.render(markers.join(' ')+' (1)__following text__').html}</main>`);
    const measure=async()=>{await page.evaluate(()=>document.fonts.ready);return page.locator('.marker-label').evaluateAll(nodes=>nodes.filter(n=>!n.closest('.marker-parentheses-fit')).map(n=>{const r=document.createRange();r.selectNodeContents(n);const glyph=r.getBoundingClientRect();return [n.parentElement.getBoundingClientRect().width,n.getBoundingClientRect().width,glyph.width,glyph.height];}));};
    for (const media of ['screen','print']) {
