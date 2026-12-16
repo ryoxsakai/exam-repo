@@ -13,6 +13,9 @@
     try {
       var doc = frame.contentDocument;
       doc.open(); doc.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"></head><body><div id="booklet-pages"></div></body></html>'); doc.close();
+      if (document.documentElement.getAttribute("data-exam-font") === "kosugi") {
+        doc.documentElement.setAttribute("data-exam-font", "kosugi");
+      }
       var base = doc.createElement("base"); base.href = document.baseURI; doc.head.appendChild(base);
       var styles = await Promise.all(Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async function (link) {
         var url = new URL(link.href);

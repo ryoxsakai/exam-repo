@@ -1974,20 +1974,7 @@
       }
       if (!speaker && opts && opts.zenyaku) speaker = translatedSpeaker(trimmed, translationLabels);
       if (speaker) noIndent = true;
-      if (opts && opts.bodyTitles && !noIndent && !badgeNum && !choiceCount && isBodyTitle(trimmed, opts.zenyaku)) {
-        // A title remains part of the passage, not a <strong> lead block.
-        html += '<span class="blk body-title"><b>' + inline(trimmed, footnotes) + '</b></span>';
-        paraStart = true;
-        continue;
-      }
-      // 字下げ：本文・和訳ではバッジの無い「英字始まり」の段落先頭のみ字下げ
-      // （日本語の指示文などは左寄せにする）。それ以外のセクションは英語大文字始まりのみ。
-      // 引用符（" ' " '）で始まる段落も、直後が英字なら英文段落とみなし字下げする。
-      // 全訳は段落番号付きの行と《…》見出しを除き、従来どおり字下げする。
-      var indent = !noIndent && ((opts && opts.zenyaku)
-        ? !badgeNum && !/^\[[^\[\]]{1,2}\]/.test(trimmed) && !/^《/.test(trimmed)
-        : (paraStart && (paraNum ? (!badgeNum && /^["'“‘]?[A-Za-z]/.test(trimmed)) : /^["'“‘]?[A-Z]/.test(trimmed))));
-      var prefix = badgeNum ? '<span class="para-badge">' + esc(badgeNum) + "</span>" : "";
+      var bodyTitle = opts && opts.bodyTitles && !noIndent && !badgeNum && !choiceCount && isBodyTitle(trimmed, opts.zenyaku);
       // The lead wrapper can contain a literal note marker (*) or nested bold.
       // Render its contents separately so those characters cannot break the wrapper.
       var content = leadLine
@@ -1997,7 +1984,26 @@
         : speaker
         ? esc(speaker.prefix || "") + '<strong class="dialogue-speaker">' + esc(speaker[1] + speaker[2]) + '</strong>' +
           inline(trimmed.slice(speaker[0].length), footnotes)
-        : inline(line, footnotes, leadLine);
+        : inline(bodyTitle ? trimmed : line, footnotes, leadLine);
+      // A subscript label attached to the first underlined word is not the
+      // beginning of the prose. Use the text after that marker for indentation.
+      var leadingUnderline = /^\s*<span class="underline-start"><sub class="underline-marker">.*?<\/sub>/.exec(content);
+      var proseStart = leadingUnderline
+        ? content.slice(leadingUnderline[0].length).replace(/^(?:<[^>]+>|[ \t\u3000])+/, "")
+        : trimmed;
+      if (bodyTitle && !leadingUnderline) {
+        html += '<span class="blk body-title"><b>' + content + '</b></span>';
+        paraStart = true;
+        continue;
+      }
+      // 字下げ：本文・和訳ではバッジの無い「英字始まり」の段落先頭のみ字下げ
+      // （日本語の指示文などは左寄せにする）。それ以外のセクションは英語大文字始まりのみ。
+      // 引用符（" ' " '）で始まる段落も、直後が英字なら英文段落とみなし字下げする。
+      // 全訳は段落番号付きの行と《…》見出しを除き、従来どおり字下げする。
+      var indent = !noIndent && ((opts && opts.zenyaku)
+        ? !badgeNum && !/^\[[^\[\]]{1,2}\]/.test(trimmed) && !/^《/.test(trimmed)
+        : (paraStart && (paraNum ? (!badgeNum && /^["'“‘]?[A-Za-z]/.test(proseStart)) : /^["'“‘]?[A-Z]/.test(proseStart))));
+      var prefix = badgeNum ? '<span class="para-badge">' + esc(badgeNum) + "</span>" : "";
       html += '<span class="blk' + (bulletLine ? " bullet-line" : "") + (indent ? " indent" : "") + (speaker ? " dialogue-line" : "") + (leadLine ? " lead-line" : "") + '">' + prefix + content + "</span>";
       paraStart = false;
     }
