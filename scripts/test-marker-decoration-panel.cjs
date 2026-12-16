@@ -28,7 +28,10 @@ const rows = markers.flatMap(marker => styles.map(style => ({marker, style, html
    const legacyCss=execFileSync('git',['show','80d864e2a059a7983257b48a7d7ccb4be32d9815:assets/css/main.css'],{cwd:root,encoding:'utf8'});
    // Hold bracket glyph choice constant while testing only the decoration layout.
    const face = sheet => sheet.match(/@font-face\s*\{\s*font-family: "Exam Parentheses";[^}]+\}/)[0];
-   const originalCss=legacyCss.replace(face(legacyCss),face(css));
+   const angleFace = sheet => sheet.match(/@font-face\s*\{\s*font-family: "Exam Angle Brackets";[^}]+\}/)[0];
+   const angleGlyph = sheet => sheet.match(/\.exam-doc \.marker-angle-glyph\s*\{[^}]+\}/)[0];
+   const originalCss=legacyCss.replace(face(legacyCss),face(css))
+     .replace(angleFace(legacyCss),angleFace(css)).replace(angleGlyph(legacyCss),angleGlyph(css));
    await page.setContent(`<style id="sheet">${originalCss}</style><main id="print-area" class="exam-doc" style="display:block">${M.render(markers.join(' ')+' (1)__following text__').html}</main>`);
    const measure=async()=>{await page.evaluate(()=>document.fonts.ready);return page.locator('.marker-label').evaluateAll(nodes=>nodes.filter(n=>!n.closest('.marker-parentheses-fit')).map(n=>{const r=document.createRange();r.selectNodeContents(n);const glyph=r.getBoundingClientRect();return [n.parentElement.getBoundingClientRect().width,n.getBoundingClientRect().width,glyph.width,glyph.height];}));};
    for (const media of ['screen','print']) {
@@ -59,7 +62,7 @@ const rows = markers.flatMap(marker => styles.map(style => ({marker, style, html
     if (baseline && surface==='panel') assert.ok(missingStyles, 'reproduce omitted panel marker styles');
     else assert.equal(missingStyles,false,`${surface} includes complete marker layout and font faces`);
     if (!baseline) {
-     assert.ok(layout.angleFonts.every(n=>n.startsWith('"Exam Angle Brackets"')));
+     assert.ok(layout.angleFonts.every(n=>n.startsWith('"Exam Parentheses", "Exam Angle Brackets"')));
      assert.equal(layout.markerFont, '"Noto Serif JP", serif');
      layout.decoration.forEach((n,i)=>{assert.equal(n.line,'underline'); assert.equal(n.style,['solid','double','wavy'][i%3]);});
     }
