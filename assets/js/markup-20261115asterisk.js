@@ -621,18 +621,16 @@
 
   // Only an entire explicit ((choice)) label is interpreted inside a blank.
   // Ordinary (e), prose and other markup stay literal; no recursive rendering.
-  function blankLabelHtml(label, fullwidth) {
-    if (fullwidth && !/^[（(]{2}[^()（）]+[）)]{2}$/.test(label)) {
-      return esc(label.replace(/[0-9A-Za-z]/g, function (ch) {
-        return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
-      }));
-    }
+  function blankLabelHtml(label, fullwidthLetters) {
     if (/^[0-9０-９]{1,2}$/.test(label)) {
       var digits = label.normalize("NFKC");
       return digits.length === 1 ? String.fromCharCode(digits.charCodeAt(0) + 0xFEE0) : digits;
     }
     var choice = String(label).match(/^[（(]{2}([^()（）]+)[）)]{2}$/);
-    return choice ? choiceLabelHtml(choice[1], "choice-inline") : esc(label);
+    if (choice) return choiceLabelHtml(choice[1], "choice-inline");
+    return esc(fullwidthLetters ? label.replace(/[A-Za-z]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
+    }) : label);
   }
 
   function blankHtml(label, suffix) {
