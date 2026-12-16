@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="../assets/css/main-20261118squareimages.css?v=20261216-dialogue-r2" />
   <link rel="stylesheet" href="../assets/css/image-layout.css?v=20260922a" />
+  <link rel="stylesheet" href="../assets/css/exam-font.css?v=1" />
+  <script src="../assets/js/exam-font.js?v=1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -68,6 +70,16 @@
           <button class="btn primary" id="cfg-subtitle-save"><i class="fa-solid fa-floppy-disk"></i> 保存</button>
         </div>
         <p class="hint" style="margin-top:8px">閲覧ページ・設定ページのヘッダーに反映されます（Worker にも保存し全端末で共有）。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><i class="fa-solid fa-font ic"></i> 問題の書体</h3></div>
+        <label for="cfg-exam-font" class="field-label">本文・設問・解答・解説の書体</label>
+        <select id="cfg-exam-font" aria-describedby="cfg-exam-font-hint">
+          <option value="serif">明朝（従来どおり）</option>
+          <option value="kosugi">ゴシック（Kosugi）</option>
+        </select>
+        <p class="hint" id="cfg-exam-font-hint">この端末の閲覧画面・印刷に反映します。</p>
       </div>
 
       <div class="card">
@@ -600,7 +612,7 @@
   <script src="../assets/js/auth.js?v=20261214-google-pilot"></script>
   <script src="../assets/js/api.js?v=20261214-google-pilot"></script>
   <script src="../assets/js/ui.js?v=20260726a"></script>
-  <script src="../assets/js/markup-20261115asterisk.js?publication=blank-bracket-single-20261216"></script>
+  <script src="../assets/js/markup-20261115asterisk.js?publication=bracket-single-underline-indent-20261216"></script>
   <script src="../assets/js/corpus.js?v=20260613j"></script>
   <script src="../assets/js/difficulty.js?v=20260923a"></script>
   <script src="../assets/js/settings.js?v=20261214-essay-count"></script>

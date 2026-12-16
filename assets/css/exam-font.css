@@ -1,0 +1,4 @@
+/* Use the shared content font variable in the viewer, previews and print. */
+:root[data-exam-font="kosugi"] {
+  --serif: "Exam Parentheses", "Kosugi", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+}

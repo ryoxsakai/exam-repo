@@ -13,6 +13,25 @@ const lines = [
   '[paragraph type="sec" label="7" indent="false" /] ',
   '[paragraph type="sec" label="7" indent="true" /] ',
 ].map(prefix => prefix + copy);
+const bodyOpts = {bodyTitles:true, paraNum:true};
+const markerStart = [
+  '[underlined label="(2)"]Alpha beta[/underlined]',
+  '[underlined label="ア" label-shape="circle"]Alpha beta[/underlined]',
+  '[underlined label="Ⓐ" style="double"][bold]Alpha[/bold] beta[/underlined]',
+  '[underlined label="(a)" style="wavy"]alpha beta[/underlined]',
+  '(あ)__Alpha beta__',
+  '((1))__Alpha beta__',
+];
+const markerRows = markerStart.map(start => M.render(start + ' ' + copy, bodyOpts).html);
+for (const html of markerRows) assert.match(html,/^<span class="blk indent"><span class="underline-start"><sub class="underline-marker">/);
+const marker = markerStart[0] + ' ' + copy;
+assert.match(M.render(markerStart[4],bodyOpts).html,/^<span class="blk indent">/);
+assert.match(M.render('@@ ' + marker,bodyOpts).html,/^<span class="blk">/);
+assert.match(M.render('[paragraph /] ' + marker,bodyOpts).html,/^<span class="blk">/);
+assert.match(M.render('[paragraph indent="true" /] ' + marker,bodyOpts).html,/^<span class="blk paragraph-first-indent">/);
+assert.match(M.render('Previous line.\n' + marker,bodyOpts).html,/<\/span><span class="blk"><span class="underline-start">/);
+assert.match(M.render('Previous paragraph.\n\n' + marker,bodyOpts).html,/<\/div><span class="blk indent"><span class="underline-start">/);
+assert.match(M.render('[underlined label="(2)"]日本語[/underlined]です。',bodyOpts).html,/^<span class="blk">/);
 const arrangement = '(These/words/should/remain/individually/readable/while/a/long/sequence/wraps)';
 const underlined = M.render('[underlined]' + arrangement + '[/underlined]').html;
 assert.equal(underlined.match(/<wbr>/g).length, arrangement.split("/").length - 1);
@@ -74,6 +93,20 @@ if (!process.argv.includes('--browser')) process.exit();
       assert(spans.every(s=>s.underline==='underline'));
       if (width <= 330) assert(spans.every(s=>s.lines>1), JSON.stringify(spans));
       assert(spans.at(-1).lines>1);
+      await page.setContent('<style>' + fs.readFileSync('assets/css/main.css','utf8') +
+        '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+
+        markerRows.join('') + M.render('[paragraph /] ' + marker,bodyOpts).html +
+        M.render('[paragraph indent="true" /] ' + marker,bodyOpts).html + '</div></div>');
+      const markerOffsets = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
+        const start=row.querySelector('.underline-start');
+        const marker=start.querySelector('.underline-marker').getBoundingClientRect();
+        return {x:start.getBoundingClientRect().left-row.getBoundingClientRect().left,
+          y:marker.top, textY:start.lastElementChild.getBoundingClientRect().top};
+      }));
+      assert(markerOffsets.every(o=>o.y>o.textY)); // subscript remains with the first word
+      assert(markerOffsets.slice(0,markerRows.length).every(o=>near(o.x,24)),JSON.stringify({width,media,markerOffsets}));
+      assert(near(markerOffsets.at(-2).x,0)); // explicit paragraph default
+      assert(near(markerOffsets.at(-1).x,24)); // explicit first-line indent
       if (media==='print') assert((await page.pdf({format:'A4'})).length>1000);
     }
   } finally { await browser.close(); }
