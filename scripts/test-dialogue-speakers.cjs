@@ -121,7 +121,9 @@ for (const file of ['assets/js/markup.js', active]) {
   const html = render(input);
   assert.match(html, /class="exam-dialogue"/);
   assert.equal((html.match(/class="exam-dialogue-turn"/g) || []).length, 3);
-  assert.match(html, /Professor Green<\/span><\/strong><strong class="exam-dialogue-separator">：<\/strong><span class="exam-dialogue-speech">Did you say <strong>yes<\/strong>/);
+  assert.match(html, /Professor Green：<\/span><\/strong><span class="exam-dialogue-speech">Did you say <strong>yes<\/strong>/);
+  assert.match(html, /A:<\/span><\/strong><span class="exam-dialogue-speech">Hi\./);
+  assert.doesNotMatch(html, /exam-dialogue-separator/);
   assert.match(html, /Yes: twice\./);
   assert.doesNotMatch(render(input.replace('A: Hi.', 'ordinary line')), /class="exam-dialogue"/);
   assert.doesNotMatch(render(input.replace('[/dialogue]', '')), /class="exam-dialogue"/);
@@ -135,8 +137,8 @@ for (const file of ['assets/js/markup.js', active]) {
   const html = render(input).html;
   assert.equal((html.match(/class="exam-dialogue-turn"/g) || []).length, 3);
   assert.equal((html.match(/--dialogue-gap:1.2em/g) || []).length, 1);
-  assert.match(html, /Taylor<\/span>/);
-  assert.match(html, /Chen<\/span>/);
+  assert.match(html, /Taylor:<\/span>/);
+  assert.match(html, /Chen：<\/span>/);
   assert.doesNotMatch(html, /@@/);
   assert.doesNotMatch(strip(input), /@@|\[\/?dialogue\]|no-indent/);
   assert.match(strip(input), /Hello: there\.\n\n　\nChen：/);
