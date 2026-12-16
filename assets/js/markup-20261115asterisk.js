@@ -1597,9 +1597,8 @@
         if (turns) {
           html += '<div class="exam-dialogue">' + turns.map(function (turn) {
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
-            return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name) +
-              '</span></strong><strong class="exam-dialogue-separator">' + esc(turn.colon) +
-              '</strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
+            return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
+              '</span></strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
           }).join("") + '</div>';
           i = dialogueEnd;
           paraStart = true;

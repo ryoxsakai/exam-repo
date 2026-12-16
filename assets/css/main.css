@@ -732,9 +732,8 @@ body.sortlist-dragging-touch .sort-item * {
 .exam-doc .exam-dialogue { display: table; width: 100%; table-layout: auto; text-indent: 0; }
 .exam-doc .exam-dialogue-turn { display: table-row; }
 .exam-doc .exam-dialogue-turn > * { display: table-cell; vertical-align: top; padding-block-start: var(--dialogue-gap, 0); }
-.exam-doc .exam-dialogue-name { width: 1%; }
+.exam-doc .exam-dialogue-name { width: 1%; padding-inline-end: .5em; }
 .exam-doc .exam-dialogue-name > span { display: inline-block; width: max-content; max-width: min(26vw, 16em); overflow-wrap: anywhere; }
-.exam-doc .exam-dialogue-separator { width: 1%; padding-inline-end: .5em; white-space: nowrap; }
 .exam-doc .exam-dialogue-speech { overflow-wrap: anywhere; }
 
 .exam-doc .blk.dialogue-line { text-indent: 0; }
