@@ -48,7 +48,7 @@
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
     "answer-grid": "type labels count columns rows style position",
-    "answer-lines": "rows count", "answer-box": "min max", boxed: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label",
     table: "borders", columns: "count widths", column: ""
@@ -199,6 +199,14 @@
     return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + "\uE17A" + rendered + "\uE177";
   }
 
+  function dialogueTurns(body) {
+    var lines = body.trim().split(/\r?\n/);
+    var turns = lines.map(function (line) {
+      return line.trim().match(/^([^:：\[\]<>]{1,80}?)[ \t　]*([:：])[ \t　]*(\S.*)$/u);
+    });
+    return turns.length && turns.every(Boolean) ? turns : null;
+  }
+
   function compileTag(name, a, body, single, parent, plain) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
@@ -206,7 +214,7 @@
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
-    if (!/^(boxed|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
+    if (!/^(boxed|dialogue|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
     if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
     var pair = function (s) { return s + body + s; };
     switch (name) {
@@ -372,6 +380,9 @@
         if (!columns) return null;
         return plain ? "\n" + columns.join("\n\n") + "\n" :
           '[columns count="' + count + '"' + (widths ? ' widths="' + widths + '"' : "") + "]" + body + "[/columns]";
+      case "dialogue":
+        return (!parent || parent === "column") && dialogueTurns(body)
+          ? (plain ? body : "[dialogue]" + body + "[/dialogue]") : null;
       case "boxed": return "[boxed]" + body + "[/boxed]";
       default: return null;
     }
@@ -401,7 +412,7 @@
         last = token.lastIndex = close.lastIndex;
         continue;
       }
-      var block = /^(word-bank|boxed|divider|notes|answer-grid|answer-lines|answer-box|table|columns|column)$/.test(name);
+      var block = /^(word-bank|boxed|dialogue|divider|notes|answer-grid|answer-lines|answer-box|table|columns|column)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
       if (block) {
         var before = scan.slice(scan.lastIndexOf("\n", start) + 1, start);
@@ -1570,6 +1581,22 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      if (trimmed === "[dialogue]") {
+        var dialogueEnd = i + 1;
+        while (dialogueEnd < lines.length && !/^\[\/?dialogue\]$/.test(lines[dialogueEnd].trim())) dialogueEnd++;
+        var turns = dialogueEnd < lines.length && lines[dialogueEnd].trim() === "[/dialogue]" &&
+          dialogueTurns(lines.slice(i + 1, dialogueEnd).join("\n"));
+        if (turns) {
+          html += '<div class="exam-dialogue">' + turns.map(function (turn) {
+            return '<div class="exam-dialogue-turn"><strong class="exam-dialogue-name"><span>' + esc(turn[1]) +
+              '</span></strong><strong class="exam-dialogue-separator">' + esc(turn[2]) +
+              '</strong><span class="exam-dialogue-speech">' + inline(turn[3], footnotes) + '</span></div>';
+          }).join("") + '</div>';
+          i = dialogueEnd;
+          paraStart = true;
+          continue;
+        }
+      }
       var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"\]$/);
       var columnsLayout = trimmed.match(/^\[columns count="([23])"(?: widths="([1-4](?::[1-4]){1,2})")?\]$/);
       if (tableLayout || columnsLayout) {

@@ -112,3 +112,17 @@ for (const file of ['assets/js/markup.js', active]) {
   assert.doesNotMatch(render('**CF：** Content\n**Question：** Question'), /dialogue-speaker|<strong[^>]*>[^<]*<strong/);
 }
 console.log('PASS: guarded interview aliases use either colon width in source, translation and mixed-width dialogue');
+
+for (const file of ['assets/js/markup.js', active]) {
+  const ctx = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx);
+  const render = text => ctx.window.Markup.render(text).html;
+  const input = '[dialogue]\nA: Hi.\nProfessor Green：  Did you say [bold]yes[/bold]?\nA: Yes: twice.\n[/dialogue]';
+  const html = render(input);
+  assert.match(html, /class="exam-dialogue"/);
+  assert.equal((html.match(/class="exam-dialogue-turn"/g) || []).length, 3);
+  assert.match(html, /Professor Green<\/span><\/strong><strong class="exam-dialogue-separator">：<\/strong><span class="exam-dialogue-speech">Did you say <strong>yes<\/strong>/);
+  assert.match(html, /Yes: twice\./);
+  assert.doesNotMatch(render(input.replace('A: Hi.', 'ordinary line')), /class="exam-dialogue"/);
+  assert.doesNotMatch(render(input.replace('[/dialogue]', '')), /class="exam-dialogue"/);
+}
