@@ -1548,7 +1548,7 @@
     }
     // Commentary uses one source/render scope (including named notes) while
     // keeping all lines of an explanation inside its numbered entry.
-    var commentaryOpen = false;
+    var commentaryOpen = false, commentaryWidths = {}, commentaryEntries = [];
     function closeCommentaryEntry() {
       if (commentaryOpen) { html += "</div></div>"; commentaryOpen = false; }
     }
@@ -1569,6 +1569,15 @@
       }, question.outline ? .42 : 0) : 0;
       var gutter = pair ? " exam-commentary-pair" : width > 5.1 ? " exam-commentary-widest" :
         width > 4 ? " exam-commentary-wider" : width > 2.95 ? " exam-commentary-wide" : "";
+      // Reserve one full-width character beyond the widest label at this depth.
+      // Use the Kosugi half/full-width metrics and retain block flow for print.
+      var labelWidth = question && (question.inverse || question.outline && /^(?:[A-Za-z0-9]|[0-9]{2})$/.test(question.label))
+        ? 1.1 : question ? Array.from(questionLabel(question.label)).reduce(function (sum, char) {
+          return sum + (/[\x20-\x7e]/.test(char) ? .5 : 1);
+        }, question.outline ? .5 : 0) : /class="mark-number"/.test(badge) ? 2.75 : 1.8;
+      if (pair) labelWidth += 3.1;
+      commentaryWidths[level] = Math.max(commentaryWidths[level] || 0, labelWidth);
+      commentaryEntries.push({ offset: html.length, level: level });
       html += '<div class="exam-commentary-entry exam-commentary-level-' + level + gutter + '">' +
         '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
       commentaryOpen = true;
@@ -1615,7 +1624,7 @@
         var turns = dialogueEnd < lines.length && lines[dialogueEnd].trim() === "[/dialogue]" &&
           dialogueTurns(lines.slice(i + 1, dialogueEnd).join("\n"));
         if (turns) {
-          html += '<div class="exam-dialogue">' + turns.map(function (turn) {
+          html += '<div class="exam-dialogue' + (opts && opts.commentary ? ' exam-commentary-dialogue' : '') + '">' + turns.map(function (turn) {
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
             return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
               '</span></strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
@@ -2027,6 +2036,12 @@
 
     closeCommentaryEntry();
     closeQuestionGroups(1);
+    for (var ce = commentaryEntries.length - 1; ce >= 0; ce--) {
+      var item = commentaryEntries[ce];
+      var offset = html.indexOf('">', item.offset) + 1; // after the entry class attribute
+      html = html.slice(0, offset) + ' style="--commentary-gutter:' +
+        (commentaryWidths[item.level] + 1).toFixed(2) + 'em"' + html.slice(offset);
+    }
     // Resolve after parsing so a same-section reference may precede its
     // definition. A failed group stays visible and does not consume any notes.
     var calledNotes = {};
