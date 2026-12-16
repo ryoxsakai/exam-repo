@@ -34,8 +34,9 @@
   }
 
   function matchesQuestionLabel(row, input) {
-    if (row.university_name !== "獨協医科" && /^\d+$/.test(input)) return Number(row.question_number) === Number(input);
     var label = normalizeQuestionLabel(qLabel(row));
+    var kyorinReading = row.university_name === "杏林" && /^\d+[AB]$/.test(label);
+    if (row.university_name !== "獨協医科" && !kyorinReading && /^\d+$/.test(input)) return Number(row.question_number) === Number(input);
     return label === input || (/^\d+$/.test(input) && label.replace(/[A-Z]$/, "") === input);
   }
 
@@ -615,7 +616,7 @@
       var rows = (data.results || []).map(function (r) {
         return {
           exam_id: r.exam_id, question_id: r.question_id,
-          question_number: r.question_number, category: r.category || "",
+          question_number: r.question_number, label: r.label || "", category: r.category || "",
           university_name: r.university_name, year: r.year,
           schedule: r.schedule, occurrences: r.total_occurrences || 0
         };
