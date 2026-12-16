@@ -28,8 +28,11 @@ const mockFetch=async(url,options)=>{
   return Response.json({id_token:v+'.'+sign('RSA-SHA256',Buffer.from(v),privateKey).toString('base64url')});
 };
 const code=buildSync({entryPoints:[require('node:path').join(__dirname,'../worker/google-web-auth.ts')],bundle:true,write:false,format:'cjs'}).outputFiles[0].text;
+let testTime;
+class TestDate extends Date { static now() { return testTime ?? Date.now(); } }
+const DAY=24*3600;
 const moduleProxy={exports:{}};
-vm.runInNewContext(code,{module:moduleProxy,exports:moduleProxy.exports,crypto:globalThis.crypto,Request,Response,Headers,URL,URLSearchParams,AbortSignal,atob,btoa,TextEncoder,TextDecoder,fetch:mockFetch});
+vm.runInNewContext(code,{Date:TestDate,module:moduleProxy,exports:moduleProxy.exports,crypto:globalThis.crypto,Request,Response,Headers,URL,URLSearchParams,AbortSignal,atob,btoa,TextEncoder,TextDecoder,fetch:mockFetch});
 const A=moduleProxy.exports;
 let legacy=null;
 async function call(path,jar=new Map(),body,origin=SITE,base=SITE) {
@@ -44,6 +47,7 @@ async function call(path,jar=new Map(),body,origin=SITE,base=SITE) {
 async function login(email,sub,extra={}, check='ok'){
   const jar=new Map();
   const first=await call('/api/auth/login',jar);assert.equal(first.status,303);
+  assert(first.headers.getSetCookie().some(c=>/^__Host-exam_google_flow=/.test(c)&&/Max-Age=600$/.test(c)));
   const params=new URL(first.headers.get('Location')).searchParams;
   assert.equal(params.get('scope'),'openid email profile');
   assert.equal(params.get('redirect_uri'),SITE+'/api/auth/callback');
@@ -60,6 +64,13 @@ async function login(email,sub,extra={}, check='ok'){
   assert.equal(r.headers.get('Location'),'/access/?login='+check);
   assert.match(r.headers.get('Cache-Control'),/no-store/);
   assert.equal(swap,before+1);
+  const session=r.headers.getSetCookie().find(c=>c.startsWith('__Host-exam_web_session='));
+  if(check==='ok'){
+    const ttl=email===OWNER?90*DAY:8*3600;
+    assert(session?.endsWith('; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+ttl));
+    const {expires}=sqlite.prepare('SELECT expires FROM exam_web_sessions WHERE sub=?').get(sub);
+    assert(expires>=now+ttl && expires<=Math.floor(Date.now()/1000)+ttl);
+  } else assert.equal(session,undefined);
   assert.equal((await call(callback,jar)).headers.get('Location'),'/access/?login=invalid');
   return jar;
 }
@@ -92,6 +103,16 @@ function req(path,method='GET',origin,base=SITE){
   const user=async jar=>(await(await call('/api/auth/status',jar)).json()).user;
   assert.equal((await user(v)).role,'viewer');
   assert.equal((await user(edit)).role,'editor');
+  const ownerExpiry=sqlite.prepare('SELECT expires FROM exam_web_sessions WHERE sub=?').get('owner-sub').expires;
+  try {
+    testTime=(ownerExpiry-90*DAY+9*3600)*1000;
+    assert.equal((await user(owner)).role,'admin');
+    assert.equal(await user(v),null);
+    testTime=(ownerExpiry-DAY)*1000;
+    assert.equal((await user(owner)).role,'admin');
+    testTime=ownerExpiry*1000;
+    assert.equal(await user(owner),null);
+  } finally { testTime=undefined; }
   assert.equal((await call('/api/auth/members',edit)).status,403);
   assert.equal(A.webPolicy(req('/api/exams/1','PUT',SITE),await user(v)).status,403);
   assert.equal(A.webPolicy(req('/api/exams/1','PUT',SITE),await user(edit)),null);
