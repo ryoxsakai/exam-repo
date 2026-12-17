@@ -2,3 +2,7 @@
 :root[data-exam-font="kosugi"] {
   --serif: "Exam Parentheses", "Kosugi", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
 }
+
+/* Inline IPA in commentary; separate from the main content font. */
+.exam-ipa-token { white-space: nowrap; }
+.exam-ipa { font-family: "Gentium Plus", "Charis SIL", "Doulos SIL", "Noto Sans", serif; }

@@ -198,6 +198,10 @@
 The preceding sentence ends here. [insert-slot label=“a”/] The next sentence begins here.
 ```
 
+### 解説の発音記号（IPA）
+
+解説で `//ˌɪn.təˈfɪə//` と入力すると、通常画面・通常印刷・冊子印刷ではスラッシュ1本ずつで囲み、中身だけIPA用の Gentium Plus で表示します。第一・第二強勢記号や音節区切りは入力どおりです。`（3）` などの強勢位置は自動計算せず、タグの外に入力します。従来の `/…/` は通常の文字のままで、問題面など解説以外では `//…//` も変換しません。
+
 ### 音節の下に丸数字を置く発音・強勢問題
 
 `[pronunciation]` 内で `[syllable label="1"]fa[/syllable]` のように、音節と選択肢番号を対にします。各項目は改行で区切るか続けて記述します。

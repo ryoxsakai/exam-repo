@@ -895,6 +895,15 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
+      // In commentary only, doubled delimiters request IPA typography.
+      if (footnotes.ipaCommentary && rem.startsWith("//") &&
+          !/[:/\p{Script=Latin}\p{N}]/u.test(text.charAt(text.length - rem.length - 1)) &&
+          (m = rem.match(/^\/\/((?=[^/\r\n]*\p{Script=Latin})[\p{Script=Latin}\p{M}\u0250-\u02FF .‿\-]+)\/\/(?![\/\p{Script=Latin}\p{N}])/u)) &&
+          m[1] === m[1].trim()) {
+        out += '<span class="exam-ipa-token">/<span class="exam-ipa">' + esc(m[1]) + '</span>/</span>';
+        rem = rem.slice(m[0].length); continue;
+      }
+
       if (rem.indexOf("[pronunciation]") === 0 &&
           (m = rem.match(/^\[pronunciation\]([^\r\n]*?)\[\/pronunciation\]/))) {
         var sound = pronunciationParts(m[1]);
@@ -1187,6 +1196,8 @@
         var ch = rem[end];
         if ((footnotes.literalPrefix && rem.indexOf(footnotes.literalPrefix, end) === end) ||
             /^(?:https?:\/\/|ftp:\/\/|mailto:|www\.)/i.test(rem.slice(end))) break;
+        if (footnotes.ipaCommentary && ch === "/" && rem[end + 1] === "/" &&
+            !/[:/\p{Script=Latin}\p{N}]/u.test(rem[end - 1])) break;
         // 文中の A__語__ / 1__語__ / 12__語__ も番号の直前で区切る。
         if (/[0-9]/.test(ch) && /[\s“‘"'(（【「『]/.test(rem[end - 1]) &&
             /^[0-9]{2}(?=__|~~|==)/.test(rem.slice(end))) break;
@@ -1477,6 +1488,7 @@
     var source = normalizeTags(text, footnotes.warnings, false, grids);
     // 発音問題の単語は t__oe__ のように語末まで下線が続く。
     // 通常の裸小文字ラベルと区別するため、明示オプションか原本の指示文で判定する。
+    footnotes.ipaCommentary = !!(opts && opts.commentary);
     footnotes.phoneticWords = !!(opts && opts.phoneticWords) || /下線部の発音/.test(source);
     footnotes.literalPrefix = "\uE000";
     while (source.indexOf(footnotes.literalPrefix) >= 0) footnotes.literalPrefix += "\uE000";
