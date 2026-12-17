@@ -11,5 +11,10 @@
   font-display: swap;
   src: url("../fonts/charis-sil/CharisSIL-Regular.woff2") format("woff2");
 }
-.exam-ipa-token { white-space: nowrap; }
+.exam-ipa-token {
+  white-space: nowrap;
+  font-family: "Exam Parentheses", "Kosugi", "MS Gothic", "Yu Gothic", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+}
 .exam-ipa { font-family: "Charis SIL", "Doulos SIL", "Times New Roman", serif; font-style: normal; font-weight: 400; }
