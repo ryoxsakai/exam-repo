@@ -834,7 +834,8 @@ body.sortlist-dragging-touch .sort-item * {
   /* 中身が空（[[]] [[----]] 等）でも縦につぶれないよう最小高を確保 */
   min-height: 2em;
   background: #fff; color: #000; border: 1.5px solid #000; border-radius: 1.5px;
-  font-size: .82em; font-family: var(--sans); font-weight: 600; vertical-align: .04em; line-height: 1;
+  --blank-badge-font: "Exam Parentheses", "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  font-size: .82em; font-family: var(--blank-badge-font); font-weight: 600; vertical-align: .04em; line-height: 1;
   text-indent: 0; overflow: hidden;
 }
 /* 中身が空でもテキストのベースラインを確保し、文字入りと縦位置を揃える
@@ -929,6 +930,7 @@ body.sortlist-dragging-touch .sort-item * {
 .order-slot > .mark-number { margin: 0; max-inline-size: 100%; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
+  --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;
   min-height: 0; border: 0; overflow: visible;
 }
 .blank-badge.blank-underline { border-bottom: .6pt solid currentColor; }
@@ -1061,7 +1063,7 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
   display: inline; vertical-align: baseline;
 }
 /* [[((e))]] reuses circled choices without shrinking/changing the outer blank.
-   In print it inherits the blank's Arial stack instead of the screen UI font. */
+   A circled choice inherits the surrounding blank's font in both views. */
 .blank-badge > .choice-inline { margin: 0; font-family: inherit; color: inherit; font-size: 1em; }
 .choice-label-unicode .choice-label-text { transform: none; }
 /* Unicodeがないひらがな等のフォールバックも、Unicode丸囲み文字と同じ見た目に揃える。 */
@@ -1260,9 +1262,8 @@ exam-word-bank.word-bank-boxed,
   background: #fff; border: 1px solid var(--line); border-radius: 14px;
   box-shadow: var(--shadow-sm); padding: 36px 40px; font-family: var(--serif); color: #000; line-height: 1.9;
 }
-/* 印刷（プレビュー・実際の印刷とも）では空所バッジ（[[1]] [[A]] 等）の文字を Arial にする。
-   閲覧モーダルの空所（.blank-badge、既定 --sans）には影響しない。 */
-.print-doc .blank-badge { font-family: "Exam Parentheses", Arial, Helvetica, sans-serif; }
+/* 四角枠の空所は閲覧・印刷で同じ書体、その他の形は従来どおり。 */
+.print-doc .blank-badge { font-family: var(--blank-badge-font); }
 .print-cover {
   text-align: center; padding: 64px 16px; margin-bottom: 24px;
   border-bottom: 2px dashed var(--line);
@@ -1611,7 +1612,7 @@ exam-word-bank.word-bank-boxed,
   #print-area .blank-badge {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
     background: #fff !important; color: #000 !important; border-color: #000 !important;
-    font-family: "Exam Parentheses", Arial, Helvetica, sans-serif;
+    font-family: var(--blank-badge-font);
   }
   #print-area mark.hl {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;

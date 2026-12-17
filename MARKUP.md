@@ -165,7 +165,7 @@
 
 | 空所の形 | 入力例 | 表示 |
 | --- | --- | --- |
-| 四角枠 | `[blank mode="boxed" label="1" /]` | 従来の枠。省略時と旧記法も同じ |
+| 四角枠 | `[blank mode="boxed" label="1" /]` | 文字はKosugi。閲覧・通常印刷・冊子印刷で共通。省略時と旧記法も同じ |
 | 角括弧 | `[blank mode="bracket" label="1" /]` | `[　１　]` |
 | 丸括弧 | `[blank mode="parenthesis" label="10" /]` | `(　10　)`。別名 `parentheses` も可 |
 | 下線 | `[blank mode="underline" label="A" /]` | A の下に罫線 |
