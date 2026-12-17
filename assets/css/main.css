@@ -1063,7 +1063,7 @@ mark.hl { padding: .08em .22em; border-radius: .25em; }
   display: inline; vertical-align: baseline;
 }
 /* [[((e))]] reuses circled choices without shrinking/changing the outer blank.
-   In print it inherits the blank's Arial stack instead of the screen UI font. */
+   A circled choice inherits the surrounding blank's font in both views. */
 .blank-badge > .choice-inline { margin: 0; font-family: inherit; color: inherit; font-size: 1em; }
 .choice-label-unicode .choice-label-text { transform: none; }
 /* Unicodeがないひらがな等のフォールバックも、Unicode丸囲み文字と同じ見た目に揃える。 */
