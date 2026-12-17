@@ -50,7 +50,7 @@
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size",
-    "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label",
+    "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders", columns: "count widths", column: ""
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
@@ -62,6 +62,17 @@
       text.includes("　") ? /　+/ : /[ \t]+/;
     var words = text.split(splitOn).map(function (s) { return s.trim(); }).filter(Boolean);
     return words.length ? "\n" + words.join("\n") + "\n" : "";
+  }
+
+  function validIpa(body) {
+    return body === body.trim() && /\p{Script=Latin}/u.test(body) &&
+      /^[\p{Script=Latin}\p{M}\u0250-\u02FF .‿\-]+$/u.test(body);
+  }
+
+  function ipaHtml(body, delimiters) {
+    var brackets = delimiters === "brackets";
+    return '<span class="exam-ipa-token">' + (brackets ? "[" : "/") +
+      '<span class="exam-ipa">' + esc(body) + '</span>' + (brackets ? "]" : "/") + '</span>';
   }
 
   function pronunciationParts(body) {
@@ -370,6 +381,9 @@
           (inlineBank ? ' layout="inline"' : "") +
           (a.frame ? ' frame="' + a.frame + '"' : "") + "]" + body + "[/word-bank]";
       }
+      case "ipa":
+        if ((a.delimiters !== undefined && !/^(slash|brackets)$/.test(a.delimiters)) || !validIpa(body)) return null;
+        return plain ? body : "[ipa" + (a.delimiters === "brackets" ? ' delimiters="brackets"' : "") + "]" + body + "[/ipa]";
       case "syllable":
         return parent === "pronunciation" && /^(?:[1-9]|[1-4]\d|50)$/.test(a.label || "") &&
           /^[\p{L}\p{M}]+$/u.test(body) ? '[syllable label="' + a.label + '"]' + body + '[/syllable]' : null;
@@ -895,12 +909,17 @@
         out += esc(m[0]); rem = rem.slice(m[0].length); continue;
       }
 
+      if (footnotes.ipaCommentary && rem.startsWith("[ipa") &&
+          (m = rem.match(/^\[ipa(?: delimiters="(brackets)")?\]([^\r\n\[\]]+)\[\/ipa\]/)) && validIpa(m[2])) {
+        out += ipaHtml(m[2], m[1]);
+        rem = rem.slice(m[0].length); continue;
+      }
       // In commentary only, doubled delimiters request IPA typography.
       if (footnotes.ipaCommentary && rem.startsWith("//") &&
           !/[:/\p{Script=Latin}\p{N}]/u.test(text.charAt(text.length - rem.length - 1)) &&
           (m = rem.match(/^\/\/((?=[^/\r\n]*\p{Script=Latin})[\p{Script=Latin}\p{M}\u0250-\u02FF .‿\-]+)\/\/(?![\/\p{Script=Latin}\p{N}])/u)) &&
           m[1] === m[1].trim()) {
-        out += '<span class="exam-ipa-token">/<span class="exam-ipa">' + esc(m[1]) + '</span>/</span>';
+        out += ipaHtml(m[1], "slash");
         rem = rem.slice(m[0].length); continue;
       }
 
