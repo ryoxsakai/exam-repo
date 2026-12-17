@@ -65,8 +65,9 @@
   }
 
   function validIpa(body) {
-    return body === body.trim() && /\p{Script=Latin}/u.test(body) &&
-      /^[\p{Script=Latin}\p{M}\u0250-\u02FF .‿\-]+$/u.test(body);
+    // Some IPA letterforms (such as θ) are classified as Greek by Unicode.
+    return body === body.trim() && /[\p{Script=Latin}βθχφ]/u.test(body) &&
+      /^[\p{Script=Latin}βθχφ\p{M}\u0250-\u02FF .‿\-]+$/u.test(body);
   }
 
   function ipaHtml(body, delimiters) {
@@ -916,9 +917,9 @@
       }
       // In commentary only, doubled delimiters request IPA typography.
       if (footnotes.ipaCommentary && rem.startsWith("//") &&
-          !/[:/\p{Script=Latin}\p{N}]/u.test(text.charAt(text.length - rem.length - 1)) &&
-          (m = rem.match(/^\/\/((?=[^/\r\n]*\p{Script=Latin})[\p{Script=Latin}\p{M}\u0250-\u02FF .‿\-]+)\/\/(?![\/\p{Script=Latin}\p{N}])/u)) &&
-          m[1] === m[1].trim()) {
+          !/[:/\p{Script=Latin}βθχφ\p{N}]/u.test(text.charAt(text.length - rem.length - 1)) &&
+          (m = rem.match(/^\/\/([^/\r\n]+)\/\/(?![\/\p{Script=Latin}βθχφ\p{N}])/u)) &&
+          validIpa(m[1])) {
         out += ipaHtml(m[1], "slash");
         rem = rem.slice(m[0].length); continue;
       }
@@ -1216,7 +1217,7 @@
         if ((footnotes.literalPrefix && rem.indexOf(footnotes.literalPrefix, end) === end) ||
             /^(?:https?:\/\/|ftp:\/\/|mailto:|www\.)/i.test(rem.slice(end))) break;
         if (footnotes.ipaCommentary && ch === "/" && rem[end + 1] === "/" &&
-            !/[:/\p{Script=Latin}\p{N}]/u.test(rem[end - 1])) break;
+            !/[:/\p{Script=Latin}βθχφ\p{N}]/u.test(rem[end - 1])) break;
         // 文中の A__語__ / 1__語__ / 12__語__ も番号の直前で区切る。
         if (/[0-9]/.test(ch) && /[\s“‘"'(（【「『]/.test(rem[end - 1]) &&
             /^[0-9]{2}(?=__|~~|==)/.test(rem.slice(end))) break;
