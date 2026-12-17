@@ -1,0 +1,5 @@
+Charis SIL Regular version 6.101, the same release as Crossover, from SIL International.
+https://software.sil.org/downloads/r/charis/CharisSIL-6.101.zip
+Unmodified archive member: CharisSIL-6.101/web/CharisSIL-Regular.woff2
+Git blob: 8ec1c8539d8ee4e99d0c26b8325f863ab7eea025
+SIL Open Font License 1.1; see OFL.txt.
