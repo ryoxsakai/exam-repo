@@ -138,6 +138,29 @@ for(const literal of ['`[[=A=]]`','https://example.test/[[=A=]]','![[[=A=]]](htt
 assert.doesNotMatch(M.render('@@**Choose [[=A=]] now.**').html,/blank-badge-line/);
 assert.doesNotMatch(M.render('| Blank | Label |\n| --- | --- |\n| [[=A=]] | A |').html,/blank-badge-line/);
 assert.match(M.render('==double underline==').html,/double-underline/);
+
+// Explicit underlines never turn adjacent prose or references into subscript labels.
+const plainUnderline = [
+  ['[question]問2[/question] 下線部[question level="2" badge="outline"]22[/question]の[underlined]文中の[/underlined]意味',
+   /の<u>文中の<\/u>意味/],
+  ['(2) [underlined]into Japanese[/underlined]', / <u>into Japanese<\/u>/],
+  ['c[underlined]o[/underlined]st', /c<u>o<\/u>st/],
+  ['a[underlined style="double"]term[/underlined]', /a<span class="double-underline">term<\/span>/],
+  ['① [underlined style="wavy"]word[/underlined]', /wavy-underline">word<\/span>/]
+];
+for (const [input, expected] of plainUnderline) {
+  const html = M.render(input).html;
+  assert.match(html, expected);
+  assert.doesNotMatch(html, /underline-marker|\uE17D/);
+}
+for (const labeled of ['(1)__word__', '[underlined label="(1)"]word[/underlined]',
+  '[underlined label="ア" label-shape="circle" label-font="gothic"]word[/underlined]']) {
+  assert.match(M.render(labeled).html, /underline-start.*underline-marker.*<u>word<\/u>/);
+}
+const mergedUnderline = M.mergeLeadSections([{type:'リード文',text:'語の[underlined]意味[/underlined]'},
+  {type:'設問',text:'次の中から選びなさい。'}])[0].text;
+assert.match(mergedUnderline, /の\[underlined\]/);
+assert.match(M.render(mergedUnderline).html, /の<u>意味<\/u>/);
 const prose='First paragraph.\n\n[[=A=]]\n\nNext paragraph.\n[[= =]]\nLast paragraph.\n\n[13] [[= =]]';
 const rendered=M.render(prose,{paraNum:true}).html;
 assert.equal((rendered.match(/blank-badge-line/g)||[]).length,3);

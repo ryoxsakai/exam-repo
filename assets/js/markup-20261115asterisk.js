@@ -215,7 +215,7 @@
     return turns.length ? turns : null;
   }
 
-  function compileTag(name, a, body, single, parent, plain) {
+  function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
@@ -253,14 +253,19 @@
           if (!label) return null;
         }
         if ("label-font" in a && (a["label-font"] !== "gothic" || !label.trim())) return null;
+        if (!plain && !rendering) {
+          // Lead sections can be normalized before saving; keep author-facing tags there.
+          return "[underlined" + Object.keys(a).map(function (key) { return " " + key + '="' + a[key] + '"'; }).join("") + "]" + body + "[/underlined]";
+        }
         if (label && a["label-font"] === "gothic" && !plain) {
           label = "[underlined-gothic-label]" + label + "[/underlined-gothic-label]";
-        } else if (label && !isImplicitUnderlinedLabel(label)) {
+        } else if (label && (!plain || !isImplicitUnderlinedLabel(label))) {
           // Preserve explicit arbitrary labels without relying on prose heuristics.
           label = plain ? (/^[（(][^()（）]+[）)]$/.test(label) ? label : "") :
             "[underlined-label]" + label + "[/underlined-label]";
         }
-        return label + pair(a.style === "double" ? "==" : a.style === "wavy" ? "~~" : "__");
+        // An explicit unlabeled underline cannot borrow a label from the preceding text.
+        return (label || (!plain ? "\uE17D" : "")) + pair(a.style === "double" ? "==" : a.style === "wavy" ? "~~" : "__");
       case "highlight":
         if (a.color && !/^(yellow|blue|red|purple|pink|green|aqua)$/.test(a.color)) return null;
         return pair("::") + (a.color ? ":" + a.color : "");
@@ -482,7 +487,7 @@
       }
       var parent = stack.length && stack[stack.length - 1].name;
       if (parent === "blank" && name !== "circled") bad = true;
-      var value = bad || parent === name ? null : compileTag(name, attrs, body, single, parent, plain);
+      var value = bad || parent === name ? null : compileTag(name, attrs, body, single, parent, plain, !!grids);
       // Keep the original tag through repeated normalization. Render only validated standalone grids.
       if (name === "answer-grid" && value) {
         if (grids) grids.set(raw, value);
@@ -790,7 +795,8 @@
   // インライン記法をHTMLへ。footnotes は配列で受け取り副作用で追加。
   // Keep a real inline box around the label and the first printable unit.
   // A word joiner alone cannot reliably join an atomic parenthesis marker.
-  function appendUnderline(out, opening, body, closing) {
+  function appendUnderline(out, opening, body, closing, unlabeled) {
+    if (unlabeled) return out + opening + body + closing;
     var sub = out.lastIndexOf("<sub");
     if (sub < 0 || !out.endsWith("</sub>") ||
         !out.startsWith('<sub class="underline-marker">', sub)) return out + opening + body + closing;
@@ -1080,9 +1086,11 @@
           rem = rem.slice(close + 2 + (suffix ? suffix[0].length : 0)); continue;
         }
       }
+      var unlabeledUnderline = rem[0] === "\uE17D";
+      if (unlabeledUnderline) rem = rem.slice(1);
       // 色指定付きの旧ハイライトは上で処理し、二重下線へ変更しない。
       if ((m = rem.match(/^==([^=]+)==(?!:\w)/))) {
-        out = appendUnderline(out, '<span class="double-underline">', inline(m[1], footnotes, leadLine), "</span>");
+        out = appendUnderline(out, '<span class="double-underline">', inline(m[1], footnotes, leadLine), "</span>", unlabeledUnderline);
         rem = rem.slice(m[0].length); continue;
       }
       // __下線__
@@ -1091,7 +1099,7 @@
         // without changing the stored text or introducing printable spaces.
         var arrangement = /^[(（][A-Za-z]+(?:\/[A-Za-z]+){2,}[)）]$/.test(m[1]);
         out = appendUnderline(out, "<u>", arrangement ? m[1].split("/").map(esc).join("/<wbr>") :
-          inline(m[1], footnotes, leadLine), "</u>");
+          inline(m[1], footnotes, leadLine), "</u>", unlabeledUnderline);
         rem = rem.slice(m[0].length); continue;
       }
       // Angle-bracket labels stay distinct from (1); only underline-adjacent labels are subscript.
@@ -1123,12 +1131,12 @@
       }
       // ~~~ の旧波線も既存データの表示用に保持する。
       if ((m = rem.match(/^~~~([^~]+)~~~/))) {
-        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>");
+        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>", unlabeledUnderline);
         rem = rem.slice(m[0].length); continue;
       }
       // ~~波線~~
       if ((m = rem.match(/^~~([^~]+)~~/))) {
-        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>");
+        out = appendUnderline(out, '<span class="wavy-underline">', inline(m[1], footnotes, leadLine), "</span>", unlabeledUnderline);
         rem = rem.slice(m[0].length); continue;
       }
       // ^^上付き^^
@@ -1184,7 +1192,7 @@
             /^[0-9]{2}(?=__|~~|==)/.test(rem.slice(end))) break;
         if (/[A-Za-z0-9ぁ-ゖァ-ヺ]/.test(ch) && /[\s“‘"'(（【「『]/.test(rem[end - 1]) &&
             (rem.slice(end + 1, end + 3) === "==" || rem.slice(end + 1, end + 3) === "__" || rem.slice(end + 1, end + 3) === "~~")) break;
-        if (ch === "\uE176" || ch === "[" || ch === "#" || ch === "=" || ch === "_" ||
+        if (ch === "\uE17D" || ch === "\uE176" || ch === "[" || ch === "#" || ch === "=" || ch === "_" ||
             ch === ":" || ch === "~" || ch === "^" || ch === "{" || ch === "(" || ch === "（" || ch === "*" ||
             ch === "!" || ch === "|" || ch === "<" || ch === "〈" || ch === "《") break;
         end++;
