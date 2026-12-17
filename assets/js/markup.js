@@ -70,10 +70,33 @@
       /^[\p{Script=Latin}βθχφ\p{M}\u0250-\u02FF .‿\-]+$/u.test(body);
   }
 
+  // This is display typography only; the stored IPA keeps standard stress marks.
+  var IPA_VOWEL = /^[iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɚɝɩɷᵻᵿɿʅ]/u;
+  function ipaDisplayStress(body) {
+    return body.replace(/([ˈˌ]+)([^ˈˌ.\s‿-]*)/gu, function (original, stress, syllable) {
+      if (stress.length !== 1) return original;
+      var letters = /(\P{M})(\p{M}*)/gu, letter;
+      while ((letter = letters.exec(syllable))) {
+        var normalized = letter[0].normalize("NFD");
+        if (!IPA_VOWEL.test(normalized)) {
+          // A syllabic consonant may already be the nucleus of this syllable.
+          if (/[\u030D\u0329]/u.test(normalized)) return original;
+          continue;
+        }
+        if (/[\u0311\u032F]/u.test(normalized)) continue; // Non-syllabic vowel/glide.
+        if (/[\u0300\u0301]/u.test(normalized)) return original; // Don't stack stress.
+        var accent = stress === "ˈ" ? "\u0301" : "\u0300";
+        var accented = letter[0].replace(/(?=[\u035C\u0361]|$)/u, accent);
+        return syllable.slice(0, letter.index) + accented + syllable.slice(letters.lastIndex);
+      }
+      return original;
+    });
+  }
+
   function ipaHtml(body, delimiters) {
     var brackets = delimiters === "brackets";
     return '<span class="exam-ipa-token">' + (brackets ? "[" : "/") +
-      '<span class="exam-ipa">' + esc(body) + '</span>' + (brackets ? "]" : "/") + '</span>';
+      '<span class="exam-ipa">' + esc(ipaDisplayStress(body)) + '</span>' + (brackets ? "]" : "/") + '</span>';
   }
 
   function pronunciationParts(body) {

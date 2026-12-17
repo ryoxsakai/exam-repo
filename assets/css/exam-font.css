@@ -4,5 +4,12 @@
 }
 
 /* Inline IPA in commentary; separate from the main content font. */
+@font-face {
+  font-family: "Charis SIL";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/charis-sil/CharisSIL-Regular.woff2") format("woff2");
+}
 .exam-ipa-token { white-space: nowrap; }
-.exam-ipa { font-family: "Gentium Plus", "Charis SIL", "Doulos SIL", "Noto Sans", serif; }
+.exam-ipa { font-family: "Charis SIL", "Doulos SIL", "Times New Roman", serif; font-style: normal; font-weight: 400; }
