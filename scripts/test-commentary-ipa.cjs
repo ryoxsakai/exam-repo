@@ -32,7 +32,7 @@ const positives = [
   ],
   [
     "[ipa]ˈwel.θi[/ipa]（1）",
-    "ˈwel.θi",
+    "wél.θi",
     "/",
     "/"
   ],
@@ -44,7 +44,7 @@ const positives = [
   ],
   [
     "[ipa delimiters=\"slash\"]ˌɪn.təˈfɪə[/ipa]",
-    "ˌɪn.təˈfɪə",
+    "ɪ̀n.təfɪ́ə",
     "/",
     "/"
   ],
@@ -57,6 +57,108 @@ const positives = [
   [
     "[ipa]β θ χ φ ɣ ð ɛ æ ə ɚ ɡ ŋ ɑ ɔ ʊ ɹ ɜ ʒ ɲ ã n̩ t͡ʃ ǀ ʔ ɾ ɬ ʍ[/ipa]",
     "β θ χ φ ɣ ð ɛ æ ə ɚ ɡ ŋ ɑ ɔ ʊ ɹ ɜ ʒ ɲ ã n̩ t͡ʃ ǀ ʔ ɾ ɬ ʍ",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]pəˈfɔːm[/ipa]",
+    "pəfɔ́ːm",
+    "/",
+    "/"
+  ],
+  [
+    "//ˌæk.sɪˈden.təl//",
+    "æ̀k.sɪdén.təl",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈt͡ʃaɪld[/ipa]",
+    "t͡ʃáɪld",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈa͡ɪ[/ipa]",
+    "á͡ɪ",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈã[/ipa]",
+    "ã́",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈi̯a[/ipa]",
+    "i̯á",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈn̩a[/ipa]",
+    "ˈn̩a",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈl̍ɪ[/ipa]",
+    "ˈl̍ɪ",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈθ[/ipa]",
+    "ˈθ",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈt.a[/ipa]",
+    "ˈt.a",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈt a[/ipa]",
+    "ˈt a",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈt‿a[/ipa]",
+    "ˈt‿a",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈt-a[/ipa]",
+    "ˈt-a",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈtˌa[/ipa]",
+    "ˈtà",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈˌta[/ipa]",
+    "ˈˌta",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈkátə[/ipa]",
+    "ˈkátə",
+    "/",
+    "/"
+  ],
+  [
+    "[ipa]ˈkátə[/ipa]",
+    "ˈkátə",
     "/",
     "/"
   ]
@@ -99,4 +201,5 @@ for (const record of [
   const commentary = ctx.testIpa.questionSections(record, false).find(s => s.type === '解説');
   assert.ok(ctx.testIpa.printField(commentary.type, commentary.text, {}).includes('<span class="exam-ipa">θ</span>'));
 }
-console.log('IPA commentary typography verified for screen and print');
+assert.equal(ctx.Markup.normalizeTags('[ipa]ˌɪn.təˈfɪə[/ipa]'), '[ipa]ˌɪn.təˈfɪə[/ipa]');
+console.log('IPA commentary typography and display-only stress verified for screen and print');
