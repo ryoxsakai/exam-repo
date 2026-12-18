@@ -2353,12 +2353,19 @@
     var groupOpen = false;
     entries.forEach(function (entry) {
       var body = entry.lines.join("\n").trim();
-      var long = body.length > 80 || body.split("\n").filter(function (line) { return line.trim(); }).length > 1 || /\|.*\||!\[/.test(body);
+      var answerHtml = Markup.render(body, options).html;
+      // Reserve a full row before measuring the compact group. Otherwise one
+      // wide Japanese answer can force every preceding short answer into one column.
+      var visible = answerHtml.replace(/<[^>]*>/g, "").replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, "x");
+      var widthUnits = visible.replace(/[\u2E80-\uA4CF\uAC00-\uD7FF\uF900-\uFAFF\uFF01-\uFF60\uFFE0-\uFFE6]/g, "xx").length;
+      var long = widthUnits > 40 || body.length > 80 ||
+        body.split("\n").filter(function (line) { return line.trim(); }).length > 1 ||
+        /\|.*\||!\[/.test(body) || /<(?:img|table)\b/i.test(answerHtml);
       if (long && groupOpen) { html += "</div>"; groupOpen = false; }
       if (!groupOpen) { html += '<div class="print-answer-group">'; groupOpen = true; }
       html += '<div class="print-answer-item' + (long ? ' print-answer-long' : '') + '">' +
         (blankAnswers ? Markup.blankHtml(entry.label) : Markup.questionBadge({label: entry.label, level: 1, outline: entry.outline})) +
-        '<div class="print-answer-text">' + Markup.render(body, options).html + '</div></div>';
+        '<div class="print-answer-text">' + answerHtml + '</div></div>';
       if (long) { html += '</div>'; groupOpen = false; }
     });
     return html + (groupOpen ? "</div>" : "");
