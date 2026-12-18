@@ -12,9 +12,9 @@
   <link rel="icon" type="image/png" href="./icon-periwinkle-180.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-periwinkle-180.png">
   <link rel="manifest" href="./manifest.webmanifest?v=2">
-  <link rel="stylesheet" href="./qr.css?v=2">
+  <link rel="stylesheet" href="./qr.css?v=guide-2men-r1">
   <script defer src="./qrcode-generator-2.0.4.js"></script>
-  <script defer src="./qr.js?v=2"></script>
+  <script defer src="./qr.js?v=guide-2men-r1"></script>
 </head>
 <body>
   <main>
@@ -45,8 +45,13 @@
   <dialog id="code" aria-labelledby="code-title" aria-describedby="code-hint">
     <div class="code-header"><div><p id="code-detail" class="code-detail"></p><h2 id="code-title"></h2></div>
       <form method="dialog"><button class="close" type="submit" aria-label="QRを閉じる" autofocus>×</button></form></div>
+    <fieldset class="editions" id="guide-layout" hidden>
+      <legend>指導用マニュアルの面付け</legend>
+      <label><input type="radio" name="guide-layout" value="M" checked><span>通常（B5縦）</span></label>
+      <label><input type="radio" name="guide-layout" value="M2"><span>2面（B5横）</span></label>
+    </fieldset>
     <div id="matrix"></div>
-    <p id="code-hint" class="code-hint">Macの「過去問印刷」のQR入力欄を選び、リーダーで読み取ってください。</p>
+    <p id="code-hint" class="code-hint">Macの「印刷ステーション」で読み取ってください。</p>
   </dialog>
 </body>
 </html>

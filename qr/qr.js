@@ -42,7 +42,7 @@
     return el;
   };
   const storeKey = 'exam.qr.year.v1';
-  const current = {index:0, rows:[], selectedButton:null};
+  const current = {index:0, rows:[], selectedButton:null, qrRow:null, qrEdition:null};
   const identityOf = (r) => [r.year,schools[r.university_name],schedules[r.schedule]].join(':');
   const qrText = (r, edition) => 'EXAM1:' + identityOf(r) + ':' + edition;
 
@@ -85,12 +85,26 @@
     return svg;
   }
 
+  function updateQr() {
+    const {qrRow: row, qrEdition: edition} = current;
+    if (!row || !edition) return;
+    const two = edition === 'M' && ui('guide-layout').querySelector('input:checked').value === 'M2';
+    ui('code-detail').textContent = row.year + '年度 ／ ' + row.schedule + ' ／ ' +
+      editions[edition] + (two ? '（2面）' : '');
+    ui('matrix').replaceChildren(drawQr(qrText(row, two ? 'M2' : edition)));
+    ui('code-hint').textContent = two ? 'Macの「印刷ステーション」0.13.6以降で読み取ってください。' :
+      'Macの「印刷ステーション」で読み取ってください。';
+  }
+
   function showQr(row, trigger) {
     const edition = document.querySelector('input[name=edition]:checked').value;
-    ui('code-title').textContent = row.university_name;
-    ui('code-detail').textContent = row.year + '年度 ／ ' + row.schedule + ' ／ ' + editions[edition];
-    ui('matrix').replaceChildren(drawQr(qrText(row, edition)));
+    current.qrRow = row;
+    current.qrEdition = edition;
     current.selectedButton = trigger;
+    ui('guide-layout').hidden = edition !== 'M';
+    ui('guide-layout').querySelector('input[value="M"]').checked = true;
+    ui('code-title').textContent = row.university_name;
+    updateQr();
     ui('code').showModal();
   }
 
@@ -200,7 +214,9 @@
   }
 
   ui('retry').addEventListener('click',load);
+  ui('guide-layout').addEventListener('change', updateQr);
   ui('code').addEventListener('close',() => {
+    current.qrRow = current.qrEdition = null;
     ui('matrix').replaceChildren();
     current.selectedButton?.focus({preventScroll:true});
   });
