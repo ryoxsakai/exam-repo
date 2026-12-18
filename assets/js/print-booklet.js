@@ -60,11 +60,29 @@
       source.removeAttribute("id");
       source.classList.remove("print-page-numbers");
       source.classList.add("booklet-source");
+      // A fragmented CSS table recalculates its speaker column on the next page.
+      // Measure the common gutter once, then print each turn as flowing blocks.
+      var dialogueCSS = "\n.booklet-source .exam-dialogue{display:block;}" +
+        ".booklet-source .exam-dialogue-turn{display:block;position:relative;padding-inline-start:var(--booklet-speaker-gutter);break-inside:avoid;page-break-inside:avoid;}" +
+        ".booklet-source .exam-dialogue-name{display:block;position:absolute;inset-inline-start:0;width:var(--booklet-speaker-gutter);box-sizing:border-box;}" +
+        ".booklet-source .exam-dialogue-speech{display:block;min-width:0;}";
       var sourceStyle = doc.createElement("style"); sourceStyle.textContent = css; doc.head.appendChild(sourceStyle);
       doc.body.appendChild(source);
       await doc.fonts.ready;
       if (window.Markup && window.Markup.fitMarkerLabels) window.Markup.fitMarkerLabels(doc);
       await Promise.all(Array.from(source.querySelectorAll("img")).map(function (img) { return img.decode ? img.decode().catch(function () {}) : Promise.resolve(); }));
+      source.querySelectorAll(".exam-dialogue").forEach(function (dialogue) {
+        var gutter = 0;
+        dialogue.querySelectorAll(".exam-dialogue-name").forEach(function (name) {
+          var label = name.firstElementChild;
+          if (!label) return;
+          var pad = parseFloat(frame.contentWindow.getComputedStyle(name).paddingInlineEnd) || 0;
+          gutter = Math.max(gutter, label.getBoundingClientRect().width + pad);
+        });
+        if (gutter) dialogue.style.setProperty("--booklet-speaker-gutter", Math.ceil(gutter) + "px");
+      });
+      css += dialogueCSS;
+      sourceStyle.textContent = css;
       // Paged.js 0.4 marks any inline-styled node without explicit display as hidden.
       [source].concat(Array.from(source.querySelectorAll("[style]"))).forEach(function (node) {
         if (!node.style.display) node.style.display = frame.contentWindow.getComputedStyle(node).display;
@@ -107,6 +125,22 @@
       source.querySelectorAll(labelSelectors).forEach(function (row) {
         if (row.matches(".blk:not(.body-title)") && row.firstElementChild.textContent.trim() !== row.textContent.trim()) return;
         if (row.textContent.trim() && row.textContent.length <= 180) row.setAttribute("data-booklet-heading", "true");
+      });
+      // Lead instructions are merged into the first body/question field as
+      // lead-line blocks. They do not count as substantive material after
+      // the major heading, but a lead-only record must still print normally.
+      source.querySelectorAll(".print-q").forEach(function (question) {
+        var field = question.querySelector(":scope > .print-field");
+        var body = field && field.querySelector(":scope > .exam-doc");
+        if (!body) return;
+        var leads = [];
+        for (var node = body.firstElementChild; node; node = node.nextElementSibling) {
+          if (node.classList.contains("lead-line")) leads.push(node);
+          else if (node.textContent.trim() || node.matches("img,svg,table,hr") || node.querySelector("img,svg,table,hr")) break;
+        }
+        if (leads.length && (node || field.nextElementSibling)) {
+          leads.forEach(function (lead) { lead.setAttribute("data-booklet-heading", "true"); });
+        }
       });
       var Paged = frame.contentWindow.PagedModule;
       Paged.registerHandlers(class BookletHeadings extends Paged.Handler {
