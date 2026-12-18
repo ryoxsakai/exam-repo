@@ -71,6 +71,7 @@ const cases = [
     assert.deepEqual((await response.json()).exams[0].questions.map(q=>q.zenyaku_title),cases.slice(0,3).map(c=>c[2]));
     env.DB.exec=async()=>{}; // Existing schema initialization, synthetic DB only.
     env.DB.prepare=(sql)=>({async run(){assert.match(sql,/^(ALTER|CREATE) /);},bind(...values){this.values=values;return this;},async all(){
+      if (sql.includes('q.question_number = 6') && sql.includes('q.exam_id IN')) return {results:[]}; // No migration targets in this fixture.
       if (sql.includes('WHERE id IN')) return {results:rows.map((row,i)=>({id:i+1,problem_text:row.problem_text}))};
       assert.deepEqual(this.values,['%東邦%',2023,'前期']);
       return {results:rows.map((row,i)=>({question_id:i+1,exam_id:56,question_number:row.question_number,category:'長文'}))};

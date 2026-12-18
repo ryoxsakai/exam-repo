@@ -1,3 +1,4 @@
+import { isReviewedTranslationChoiceExam, migrateTranslationChoices } from "./translation-choice-category";
 import { authorizedPrintAssets } from "./print-reader";
 import { handlePrintDuration } from "./print-duration";
 import Markup from "../assets/js/markup.js";
@@ -2299,7 +2300,13 @@ async function mcp(request: Request, env: McpEnv, url: URL) {
     return rpc(msg.id, { content: [{ type: "text", text: "exams:write scope is required; reconnect the MCP connection and approve audited image additions and corrections" }], isError: true });
   }
   try {
-    const data = await callTool(toolName, msg.params?.arguments || {}, env, auth);
+    const args = msg.params?.arguments || {};
+    // Permit the deployment's bounded repair before an explicitly scoped owner's read.
+    if ((toolName === "get_exam" || toolName === "get_question") &&
+        hasScope(auth, MCP_WRITE_SCOPE) && isReviewedTranslationChoiceExam(args.exam_id)) {
+      await migrateTranslationChoices(env);
+    }
+    const data = await callTool(toolName, args, env, auth);
     const result = toolName === "open_question_browser" ? { ...data, image_base: baseUrl(url) } : data;
     return rpc(msg.id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
   }

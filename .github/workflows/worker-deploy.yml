@@ -41,6 +41,8 @@ jobs:
           node scripts/test-oauth-refresh.cjs
           node scripts/test-google-web-auth.cjs
           node scripts/test-print-reader.cjs
+          node scripts/test-translation-choice-category.cjs
+          node scripts/test-print-writing-space.cjs
           node scripts/test-question-validation.cjs
           node scripts/test-mcp-sections.cjs
           node scripts/test-zenyaku-title.cjs
