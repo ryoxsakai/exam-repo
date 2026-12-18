@@ -1,3 +1,4 @@
+import { migrateTranslationChoices, translationChoiceCategory } from "./translation-choice-category";
 import { isPrintDevice, printAssetRoute, printDeviceRoute } from "./print-reader";
 import { privateWebResponse, webAuthRoute, webIdentity, webPolicy, webRouteRequiresGuard, type GoogleWebEnv, type WebUser } from "./google-web-auth";
 import { handlePrintProfile } from "./print-profiles";
@@ -173,7 +174,7 @@ PDFを読み取り、大問ごとにまとめ直してください。各大問�
 - OCRが不確実な箇所は推測しすぎず原文に忠実に。英文はそのまま、和文設問もそのまま書き起こす。
 - universityName / year / schedule は表紙や本文から判断する（不明なら universityName は空文字、year は 0）。schedule は「前期」「後期」「全学部」等の入試方式。
 - universityName は表記を統一するため、末尾の「大学」「大」と括弧注記（（医）（医学部）など）を取り除いた形で出力する（例: 「愛知医科大学」「愛知医科大」「愛知医科大学（医）」→ いずれも \`愛知医科\`、「東京医科歯科大学」→ \`東京医科歯科\`）。学部・方式・年度は universityName に含めない。
-- questionNumber は 1 始まりの整数。category は「長文」「文法」「英作文」等が分かれば記入、不明なら空文字。`;
+- questionNumber は 1 始まりの整数。category は「長文」「文法」「英作文」「英訳選択」等が分かれば記入、不明なら空文字。日本文に対応する完成済み英文を選ぶだけなら「英訳選択」、自分で英文を書く場合は「英作文」。`;
 
 // 出力JSONの仕様（Worker解析・外部LLM取り込みで共用）
 const INGEST_JSON_SPEC = `以下のJSON形式のみで出力してください。前後に説明文やコードブロック（\`\`\`）を含めないでください。
@@ -427,6 +428,7 @@ function ensureMigrations(env: Env): Promise<void> {
       await ensureUserSettingsTable(env);
       await ensureUserSettingsPrintTitlesColumn(env);
       await dropUnusedIndexes(env);
+      await migrateTranslationChoices(env);
     })().catch(err => {
       migrationTasks.delete(env.DB);
       throw err;
@@ -1166,7 +1168,7 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
           markup_css:   cssRow   ? JSON.parse(cssRow.value)    : undefined,
           custom_domain: domainRow ? JSON.parse(domainRow.value) : undefined,
           site_subtitle: subtitleRow ? JSON.parse(subtitleRow.value) : undefined,
-          question_categories: categoryRow ? JSON.parse(categoryRow.value) : defaultCategories,
+          question_categories: [...new Set([...(categoryRow ? JSON.parse(categoryRow.value) : defaultCategories), translationChoiceCategory])],
           section_types: sectionTypesRow ? JSON.parse(sectionTypesRow.value) : defaultSectionTypes,
           ingest_prompt: ingestPromptRow ? JSON.parse(ingestPromptRow.value) : "",
           university_notes: uniNotesRow ? JSON.parse(uniNotesRow.value) : {},
