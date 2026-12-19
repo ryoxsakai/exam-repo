@@ -2312,6 +2312,25 @@
 
   // problem_text を section 境界で分割。collectReg が追加した {{セクション名}} 行を検出。
   // ASCII 英数字を含むバッジ（{{問1}} など）は問題番号として無視する。
+  // Exact source ranges for editing one section without reserializing neighbors.
+  // Use the same literal masking and section marker grammar as the viewer.
+  function sectionRanges(value) {
+    var text = String(value || "");
+    var structural = maskedNotation(text).replace(/^[ \t]*\[annotation\][ \t]*\r?\n[\s\S]*?^[ \t]*\[\/annotation\][ \t]*(?=\r?$)/gm, function (s) { return s.replace(/[^\r\n]/g, " "); });
+    var lines = structural.split("\n"), ranges = [], pos = 0, start = 0, type = "問題";
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].trim().match(/^\{\{([^0-9A-Za-z{}]+)\}\}$/);
+      if (m) {
+        if (start || text.slice(start, pos).trim()) ranges.push({ type: type, start: start, end: pos });
+        start = pos + lines[i].length + (i < lines.length - 1 ? 1 : 0);
+        type = m[1];
+      }
+      pos += lines[i].length + 1;
+    }
+    ranges.push({ type: type, start: start, end: text.length });
+    return ranges;
+  }
+
   function parseSections(text) {
     var sections = [];
     var lines = (text || "").split("\n");
@@ -2525,7 +2544,7 @@
     }
   }
   global.Markup = {
-    blankHtml: blankHtml, normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections,
+    blankHtml: blankHtml, normalizeTags: normalizeTags, render: render, answerLinesHtml: answerLinesHtml, strip: strip, escape: esc, parseSections: parseSections, sectionRanges: sectionRanges,
     questionBadge: questionBadge,
     mergeLeadSections: mergeLeadSections, orderAnswerSections: orderAnswerSections, extractZenyakuTitle: extractZenyakuTitle,
     setImageBase: setImageBase, fitMarkerLabels: fitMarkerLabels
