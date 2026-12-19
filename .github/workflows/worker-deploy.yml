@@ -11,6 +11,10 @@ on:
       - "assets/js/print-settings.js"
       - "index.html"
       - "assets/css/main.css"
+      - "assets/css/inline-question-edit.css"
+      - "assets/js/inline-question-edit.js"
+      - "scripts/test-inline-question-edit.cjs"
+      - "scripts/verify-public-print-assets.cjs"
       - "wrangler.toml"
       - ".github/workflows/worker-deploy.yml"
   workflow_dispatch:
@@ -40,6 +44,7 @@ jobs:
           node scripts/test-oauth-browser-session.cjs
           node scripts/test-oauth-refresh.cjs
           node scripts/test-google-web-auth.cjs
+          node scripts/test-inline-question-edit.cjs
           node scripts/test-print-reader.cjs
           node scripts/test-translation-choice-category.cjs
           node scripts/test-print-writing-space.cjs

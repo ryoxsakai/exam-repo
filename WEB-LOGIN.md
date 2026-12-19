@@ -17,6 +17,12 @@
 - Administrator is fixed by server binding and enrolled by verified Google identity. Membership cannot change that account. Viewer can read and manage personal favorites/print sets, but cannot change shared Exam data. Editor can register and edit questions, not delete, move/merge exams, change shared configuration, or grant access. Role changes are checked on every protected call, and revoking access invalidates the person's sessions.
 - Google-hosted addresses (Gmail or Google Workspace) are accepted, not consumer Google accounts bound to a third-party mailbox. State and token responses are not cached. Protected SVG is sandboxed. The browser, device reader, and MCP each use their own authorization.
 
+## Editing from the viewer
+
+- The Exam viewer's pencil and tag-edit tab require an administrator's Google cookie session. The new section API checks the same role on both reads and saves, and accepts writes only from the Exam origin. Delegated editors still use the existing settings page under its existing access rules.
+- Saves replace just the selected section and keep all other text untouched. If the same section changed since it was opened, the server returns a conflict and the modal keeps the draft. Updates to other sections can be preserved without making the administrator review a diff.
+- Where an embedded answer or explanation duplicates the dedicated field, both are kept synchronized; existing conflicting duplicates must be reviewed in the settings editor. The preview uses the viewer renderer. Drafts are kept while the page is open and are never used as print data.
+
 ## Verification
 `npm ci --prefix panel`, `npm run build --prefix panel`, `node scripts/test-google-web-auth.cjs`. The test uses local SQLite, generated signing keys, intercepted Google endpoints, and no real credentials. It does not substitute for the production sign-in and Mac compatibility checks above.
 

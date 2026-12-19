@@ -163,6 +163,9 @@
     });
   }
 
+  var inlineQuestionEditor = null, examOpenEpoch = 0;
+  function inlineContextKey(examId, qnum) { return String(examId) + ":" + String(qnum ?? "all"); }
+
   /* ---------------- 初期化 ---------------- */
   async function init() {
     if (window.Auth && Auth.prepare && !await Auth.prepare()) return;
@@ -188,6 +191,21 @@
     // モーダル配線
     UI.wireModal(el("search-modal"));
     UI.wireModal(el("exam-modal"));
+    if (window.ExamInlineEditor) inlineQuestionEditor = window.ExamInlineEditor.install({
+      render: function (label, text) {
+        return renderDisplayContent(label,text,{optimizeChoices:true,optimizeAnswers:true,compactCommentary:true,answerLines:"placeholder"},text);
+      },
+      refresh: function (expected) {
+        var id = state.nav.examId, qnum = state.nav.qnum;
+        if (expected !== inlineContextKey(id,qnum)) return;
+        var ticket = ++examOpenEpoch;
+        Api.getExam(id).then(function (data) {
+          if (ticket !== examOpenEpoch) return;
+          if (isExamFavorited(id)) Store.setCachedExam(id,data);
+          if (el("exam-modal").classList.contains("open")) renderExamData(data,qnum);
+        }).catch(function () { UI.toast("保存しました。表示の更新には開き直してください。","ok"); });
+      }
+    });
     UI.wireModal(el("level-detail-modal"));
     // 試験モーダルを閉じたとき、保存済み exam ID をクリア
     var _examModal = el("exam-modal");
@@ -791,6 +809,7 @@
     });
     Auth.onChange(function (user) {
       updateAuthUI(user);
+      if (inlineQuestionEditor) inlineQuestionEditor.setOwner();
       var nextUid = user ? user.uid : null;
       if (nextUid !== multiPrint.uid || !printDraftReady) {
         savePrintDraft();
@@ -1927,6 +1946,8 @@
   }
 
   function openExam(examId, qnum) {
+    var ticket = ++examOpenEpoch;
+    if (inlineQuestionEditor) inlineQuestionEditor.reset();
     state.nav = { examId: examId, qnum: qnum };
     updateExamNav();
     updateExamFavoriteButton(examId, qnum);
@@ -1945,11 +1966,12 @@
     }
 
     Api.getExam(examId).then(function (data) {
+      if (ticket !== examOpenEpoch) return;
       if (isExamFavorited(examId)) Store.setCachedExam(examId, data);
       renderExamData(data, qnum);
     }).catch(function (e) {
       // キャッシュから表示できている場合は、通信エラーでもその内容を表示したままにする
-      if (!cached) {
+      if (!cached && ticket === examOpenEpoch) {
         el("exam-modal-body").innerHTML = '<div class="empty"><i class="fa-solid fa-triangle-exclamation ic"></i>' + esc(e.message) + "</div>";
       }
     });
@@ -1972,6 +1994,11 @@
     if (qnum != null) {
       questions = questions.filter(function (q) { return q.question_number === qnum; });
     }
+
+    if (inlineQuestionEditor) inlineQuestionEditor.present({
+      key:inlineContextKey(ex.id,qnum), examId:ex.id,
+      questions:questions.map(function (q) { return {number:q.question_number,label:qLabel(q,ex)}; })
+    });
 
     // 閲覧時には全コーパスを取得せず、既に読み込み済みの場合だけ相対難易度を使用する。
     var hasBody = questions.some(function (q) {

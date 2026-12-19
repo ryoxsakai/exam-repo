@@ -1,3 +1,4 @@
+import { inlineQuestionEdit } from "./inline-question-edit";
 import { migrateTranslationChoices, translationChoiceCategory } from "./translation-choice-category";
 import { isPrintDevice, printAssetRoute, printDeviceRoute } from "./print-reader";
 import { privateWebResponse, webAuthRoute, webIdentity, webPolicy, webRouteRequiresGuard, type GoogleWebEnv, type WebUser } from "./google-web-auth";
@@ -5,7 +6,7 @@ import { handlePrintProfile } from "./print-profiles";
 import { planUniversitySchedulePrintDurationMerge, planUniversityPrintLabelMerge, handlePrintDuration, handleUniversityPrintDuration, ensurePrintDurationSchema, planUniversityPrintDurationMerge, planExamPrintDurationMerge, planExamPrintDurationMove } from "./print-duration";
 import { printSetPlacementSchema, printSetSchema, handlePrintSets } from "./print-sets";
 import { handleMcpRoute, safeEqual, type McpEnv } from "./mcp";
-import { listedExamSql, listedIndex, invalidDokkyoSchedule, extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, invalidateAllUniversityIndexes } from "./university-index";
+import { listedExamSql, listedIndex, invalidDokkyoSchedule, extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, safeRefreshUniversityIndexForExam, invalidateAllUniversityIndexes } from "./university-index";
 
 export interface Env extends McpEnv, GoogleWebEnv {
   DB: D1Database;
@@ -2030,6 +2031,13 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      const inline = new URL(request.url).pathname.match(/^\/api\/exams\/(\d+)\/questions\/(\d+)\/inline-edit$/);
+      if (inline) {
+        const examId = Number(inline[1]);
+        const user = await webIdentity(request, env);
+        return await inlineQuestionEdit(request, env.DB, user, examId, Number(inline[2]),
+          () => safeRefreshUniversityIndexForExam(env, examId));
+      }
       const printAsset = await printAssetRoute(request, env);
       if (printAsset) return printAsset;
       const device = await printDeviceRoute(request, env, () => webIdentity(request, env));
