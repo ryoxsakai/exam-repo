@@ -46,7 +46,7 @@
     label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
-    "no-indent": "", "plain-line": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
+    "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size columns",
@@ -259,7 +259,7 @@
 
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|plain-line|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
+    var alone = /^(notes|no-indent|plain-line|aligned-choices|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
@@ -382,6 +382,7 @@
         if (!a.ref || !a.ref.split(",").every(function (s) { return id.test(s.trim()); })) return null;
         return "##->" + a.ref + "##";
       case "no-indent": return "@@";
+      case "aligned-choices": return plain ? "" : "[aligned-choices /]";
       case "plain-line": return plain ? "" : "[plain-line /]";
       case "break": return "<br>";
       case "divider": return "----";
@@ -1398,8 +1399,15 @@
   // an explicit blank reference and an exact A–D sequence to avoid prose.
   function blankChoiceRow(line) {
     var ref = line.trim().match(/^(空欄[ \t\u3000]*\[\[[^\[\]\r\n]{1,12}\]\])[ \t\u3000]+/);
-    if (!ref) return null;
-    var options = line.trim().slice(ref[0].length);
+    var heading = null, start = ref ? ref[0].length : 0;
+    if (!ref) {
+      heading = questionTag(line.trim());
+      if (!heading || !/^(?:問[ \t]?)?[0-9０-９]{1,3}$/.test(heading.label.trim())) return null;
+      var prefix = line.trim().slice(heading.raw.length).match(/^[ \t\u3000]*\[aligned-choices \/\][ \t\u3000]+/);
+      if (!prefix) return null;
+      start = heading.raw.length + prefix[0].length;
+    }
+    var options = line.trim().slice(start);
     var marker = /(^|[ \t\u3000]+)\(\(([A-Za-z])\)\)[ \t\u3000]+/g;
     var choices = [], labels = [], prev = null, m;
     while ((m = marker.exec(options))) {
@@ -1411,7 +1419,7 @@
     if (labels.join("").toUpperCase() !== "ABCD") return null;
     choices.push(options.slice(prev).trim());
     if (choices.some(function (choice) { return !choice || /\(\([A-Za-z]\)\)/.test(choice); })) return null;
-    return { ref: ref[1], labels: labels, choices: choices };
+    return { ref: ref ? ref[1] : "", heading: heading, labels: labels, choices: choices };
   }
 
   // セル全体が ((1)) から順に続く選択肢一覧のときだけ、個別に組版する。
@@ -2032,16 +2040,16 @@
       }
 
       var blankRow = blankChoiceRow(trimmed);
-      if (blankRow && i + 1 < lines.length) {
+      if (blankRow) {
         var blankRows = [blankRow], blankRowNext = i + 1, nextBlankRow;
-        while (blankRowNext < lines.length && (nextBlankRow = blankChoiceRow(lines[blankRowNext]))) {
+        while (blankRowNext < lines.length && (nextBlankRow = blankChoiceRow(lines[blankRowNext])) && !!nextBlankRow.heading === !!blankRow.heading) {
           blankRows.push(nextBlankRow);
           blankRowNext++;
         }
-        if (blankRows.length >= 2) {
-          html += '<div class="exam-blank-choice-block" role="list">' + blankRows.map(function (row) {
+        if (blankRows.length >= 2 || blankRow.heading) {
+          html += '<div class="exam-blank-choice-block' + (blankRow.heading ? ' exam-numbered-choice-block' : '') + '" role="list">' + blankRows.map(function (row) {
             return '<div class="exam-blank-choice-row" role="listitem"><span class="exam-blank-choice-ref">' +
-              inline(row.ref, footnotes) + '</span><div class="exam-blank-choice-options">' +
+              (row.heading ? questionBadge(row.heading) : inline(row.ref, footnotes)) + '</span><div class="exam-blank-choice-options">' +
               row.choices.map(function (choice, n) {
                 return '<span class="exam-blank-choice-option">' + inline("((" + row.labels[n] + "))", footnotes) +
                   '<span class="exam-blank-choice-text">' + inline(choice, footnotes) + '</span></span>';
@@ -2066,7 +2074,7 @@
       var qm = questionTag(trimmed);
       if (qm) {
         closeCommentaryEntry();
-        var rest = trimmed.slice(qm.raw.length).trim();
+        var rest = trimmed.slice(qm.raw.length).trim().replace(/^\[aligned-choices \/\][ \t\u3000]*/, "");
         // A short number/letter is a label. A phrase heading like "Writing
         // Question" is not a number and keeps the ordinary full-width layout.
         if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {

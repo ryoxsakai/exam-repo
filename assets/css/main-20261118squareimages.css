@@ -1168,6 +1168,8 @@ exam-word-bank.word-bank-boxed,
   page-break-inside: avoid;
   text-indent: 0;
 }
+.exam-numbered-choice-block .exam-blank-choice-row { grid-template-columns: 3em minmax(0, 1fr); }
+.exam-numbered-choice-block .exam-blank-choice-ref > .question-badge { margin-inline: 0; }
 .exam-blank-choice-ref { white-space: nowrap; }
 .exam-blank-choice-options {
   display: grid;
