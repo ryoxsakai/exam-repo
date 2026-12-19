@@ -639,7 +639,7 @@
       /^(?=[ivxl])x{0,3}(?:ix|iv|v?i{0,3})$/i.test(label) || /^xl(?:ix|iv|v?i{0,3})?$/i.test(label);
   }
 
-  function underlineFullwidth(label) {
+  function singleLabelFullwidth(label) {
     return /^[A-Za-z0-9]$/.test(label)
       ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label;
   }
@@ -651,8 +651,10 @@
 
   // Shared by underline markers, question numbers and references in every section.
   function markerLabelHtml(marker, underline) {
-    var width = underline ? underlineFullwidth : function (label) { return label; };
-    var angle = String(marker || "").match(/^(<<|<|〈|《)([0-9]{1,2})(>>|>|〉|》)$/);
+    var width = underline ? singleLabelFullwidth : function (label) { return label; };
+    var angle = String(marker || "").match(underline
+      ? /^(<<|<|〈|《)([A-Za-z0-9Ａ-Ｚａ-ｚ０-９]{1,2})(>>|>|〉|》)$/
+      : /^(<<|<|〈|《)([0-9]{1,2})(>>|>|〉|》)$/);
     if (angle && ({'<<': '>>', '<': '>', '〈': '〉', '《': '》'})[angle[1]] === angle[3]) {
       return '<span class="marker-angle"><span class="marker-angle-glyph">' + esc(angle[1]) +
         '</span><span class="marker-label">' + esc(width(angle[2])) +
@@ -712,11 +714,11 @@
   function blankLabelHtml(label, fullwidthLetters) {
     if (/^[0-9０-９]{1,2}$/.test(label)) {
       var digits = label.normalize("NFKC");
-      return digits.length === 1 ? String.fromCharCode(digits.charCodeAt(0) + 0xFEE0) : digits;
+      return singleLabelFullwidth(digits);
     }
     var choice = String(label).match(/^[（(]{2}([^()（）]+)[）)]{2}$/);
     if (choice) return choiceLabelHtml(choice[1], "choice-inline");
-    return esc(fullwidthLetters ? label.replace(/[A-Za-z]/g, function (ch) {
+    return esc(fullwidthLetters ? singleLabelFullwidth(label).replace(/[A-Za-z]/g, function (ch) {
       return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
     }) : label);
   }
@@ -726,24 +728,23 @@
       return '<span class="mark-number">' + blankLabelHtml(label.slice(1)) + '</span>';
     }
     if (label[0] === "\uE175") {
-      return '<span class="blank-commentary">' + blankLabelHtml(label.slice(1)) + '</span>';
+      return '<span class="blank-commentary">' + blankLabelHtml(label.slice(1), /^[A-Za-z]$/.test(label.slice(1))) + '</span>';
     }
     if (label[0] === "\uE174") {
       return '<span class="blank-answer"><span class="blank-answer-label">' +
-        blankLabelHtml(label.slice(1)) + '</span><span class="blank-answer-separator">―</span></span>';
+        blankLabelHtml(label.slice(1), /^[A-Za-z]$/.test(label.slice(1))) + '</span><span class="blank-answer-separator">―</span></span>';
     }
     var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
     if (!mode) {
-      // Fullwidth is display-only for a single Latin label in a square blank.
-      // Leave paragraph omission lines and literal text inside legacy blanks alone.
-      var fullwidthBoxLetter = suffix !== " blank-badge-line" && /^[A-Za-z]$/.test(label);
+      // All blank sizes use the single-character label policy. Literal phrases stay literal.
+      var fullwidthBoxLetter = /^[A-Za-z]$/.test(label);
       return '<span class="' + cls + '">' + blankLabelHtml(label, fullwidthBoxLetter) + '</span>';
     }
     var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
     return '<span class="' + cls + ' blank-' + mode + '">' +
       (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
-      '<span class="blank-value">' + blankLabelHtml(label.slice(1), mode === "bracket") + '</span>' +
+      '<span class="blank-value">' + blankLabelHtml(label.slice(1), mode === "bracket" || /^[A-Za-z]$/.test(label.slice(1))) + '</span>' +
       (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
   }
 
