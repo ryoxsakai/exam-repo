@@ -21,16 +21,15 @@ if(process.argv.includes('--browser')) (async ()=>{
     await page.route('**/*',async route=>{
       const u=new URL(route.request().url());
       if(u.origin!==origin) return route.fulfill({status:404,body:''});
-      if(u.pathname==='/') return route.fulfill({contentType:'text/html',body:'<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/markup.js"></script><script src="/assets/js/print-booklet.js"></script><div id="print-area" class="print-out fs-sm lh-3"></div>'});
+      if(u.pathname==='/') return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="print-area" class="print-out fs-sm lh-3"></div>'});
       if(u.pathname==='/map.svg') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="black"/></svg>'});
       const f=path.resolve(root,'.'+u.pathname);
       return f.startsWith(root+path.sep)&&fs.existsSync(f)?route.fulfill({path:f}):route.fulfill({status:404,body:''});
     });
     await page.goto(origin);
-    const result=await page.evaluate(async({ref,jp,map})=>{
+    await page.addScriptTag({content:repo('assets/js/print-booklet.js')});
+    const result=await page.evaluate(async({lead,figure})=>{
       const area=document.querySelector('#print-area');
-      const lead=Markup.render('Please see '+ref+'. '+jp).html;
-      const figure=Markup.render(map).html;
       area.innerHTML='<div class="print-cover" style="display:block;break-after:page">COVER</div><div class="print-q">FIRST '+lead+'<div style="display:block;break-before:page">'+figure+'</div></div><div class="print-q" style="display:block;break-before:page">SECOND '+lead+'</div>';
       const frame=await PrintBooklet.prepare(area,{pageNumbers:true,answerLeft:true});
       const d=frame.contentDocument;
@@ -39,7 +38,7 @@ if(process.argv.includes('--browser')) (async ()=>{
       const refs=Array.from(d.querySelectorAll('.exam-page-ref'),x=>x.textContent);
       const fallback=Array.from(area.querySelectorAll('.exam-page-ref'),x=>x.textContent);
       return {number,refs,fallback};
-    },{ref,jp,map});
+    },{lead:M.render('Please see '+ref+'. '+jp).html,figure:M.render(map).html});
     assert.ok(Number(result.number)>1,JSON.stringify(result));
     assert.deepEqual(result.refs,['the map on Page '+result.number,result.number+'ページ','the map','地図'],JSON.stringify(result));
     assert.deepEqual(result.fallback,['the map','地図','the map','地図']);
