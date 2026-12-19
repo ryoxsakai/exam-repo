@@ -48,7 +48,7 @@
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
-    "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders", columns: "count widths", column: ""
@@ -390,6 +390,13 @@
         if (!/^(?:[1-9]\d?|100)$/.test(a.rows) || ("count" in a && a.count !== "words")) return null;
         return "[answer-lines::" + a.rows + (a.count ? ":words" : "") + "]";
       case "answer-box":
+        if (a.type === "word") {
+          if ("min" in a || "max" in a ||
+              ("align" in a && !/^(left|center|right)$/.test(a.align)) ||
+              ("width" in a && !/^(?:[1-9]\d?|100)%$/.test(a.width))) return null;
+          return plain ? "" : "[answer-box::word:" + (a.align || "right") + ":" + (a.width || "33%") + "]";
+        }
+        if ("type" in a || "align" in a || "width" in a) return null;
         var valid = function (v) { return /^[1-9]\d{0,2}$/.test(v) && +v <= 400; };
         if (!valid(a.max) || (a.min && (!valid(a.min) || +a.min > +a.max))) return null;
         return "[answer-box::" + (a.min ? a.min + "-" : "") + a.max + "]";
@@ -1946,6 +1953,15 @@
         else if (opts && opts.answerLines === "placeholder") {
           html += '<span hidden data-print-answer-lines="' + requestedLines[1] + '"' +
             (countWords ? ' data-count-words' : '') + '></span>';
+        }
+        continue;
+      }
+      var wordAnswerBox = trimmed.match(/^\[answer-box::word:(left|center|right):((?:[1-9]\d?|100)%)\]$/);
+      if (wordAnswerBox) {
+        if (opts && (opts.answerLines === "print" || opts.answerLines === "placeholder")) {
+          html += '<div class="print-writing-space print-writing-space-tagged" data-print-answer-word="' +
+            opts.answerLines + '" data-align="' + wordAnswerBox[1] + '" style="--answer-word-width:' +
+            wordAnswerBox[2] + '" role="img" aria-label="解答欄（1語）"></div>';
         }
         continue;
       }

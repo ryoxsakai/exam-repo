@@ -406,8 +406,11 @@ take over
 |---|---|---|
 | 罫線7行 | `[answer-lines rows="7" /]` | `[answer-lines::7]` |
 | 罫線12行と総語数欄 | `[answer-lines rows="12" count="words" /]` | — |
+| 1語を書く小枠 | `[answer-box type="word" /]` | — |
 | 100字 | `[answer-box max="100" /]` | `[answer-box::100]` |
 | 80〜100字 | `[answer-box min="80" max="100" /]` | `[answer-box::80-100]` |
+
+`type="word"` は単独の1語用の1行枠。既定は右寄せ・本文幅33%で、字数・語数は印字しません。別の指定が必要なときだけ `align="left|center|right"`、`width="40%"`（1〜100%）を付けます。`min`・`max` とは併用せず、複数語を別枠に記入する問題は従来どおり `[answer-grid type="word" ... /]` のままです。
 
 原本が総語数の記入を明示的に求める英作文だけ、罫線に `count="words"` を指定します。行数に数えず、最終行の右下に小枠を1つ印刷します。小枠と末尾の最大3行はまとめて配置します。語数の目安・上限だけがある場合は付けません。本文に別の空所を追加しません。
 
