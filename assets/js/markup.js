@@ -43,7 +43,7 @@
   // Compile only complete, allow-listed tags. Never rewrite stored question data.
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
-    underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
+    label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
@@ -252,7 +252,7 @@
 
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot)$/.test(name) ||
+    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
@@ -263,6 +263,11 @@
     switch (name) {
       case "bold": return pair("**");
       case "gothic": return !body.trim() || /\[\/?gothic(?:[ \t]|\])/.test(body) ? null : plain ? body : "[gothic]" + body + "[/gothic]";
+      case "label": {
+        if (!/^(?:[A-Za-zＡ-Ｚａ-ｚ]{1,4}|[0-9０-９]{1,3})$/u.test(a.value || "")) return null;
+        var labelValue = a.value.normalize("NFKC");
+        return plain ? labelValue : '[label value="' + labelValue + '"/]';
+      }
       case "italic": return pair("||||");
       case "superscript": return pair("^^");
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
@@ -447,7 +452,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font|value)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -493,7 +498,7 @@
         while (rest) {
           var attr = rest.match(/^([a-z]+|label-shape|label-font)="([^"\r\n]*)"(?=\s|$)/);
           if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape|label-font)=“([^”\r\n]*)”(?=\s|$)/);
-          if (!attr && (name === "blank" || name === "mark" || name === "order-slots")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
+          if (!attr && (name === "blank" || name === "mark" || name === "order-slots" || name === "label")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
@@ -965,6 +970,13 @@
           out += questionBadge(styledQuestion);
           rem = rem.slice(styledQuestion.raw.length); continue;
         }
+      }
+      if ((m = rem.match(/^\[label value="([A-Za-z]{1,4}|[0-9]{1,3})"\/\]/))) {
+        var displayLabel = /^[A-Za-z]+$|^[0-9]$/.test(m[1]) ? m[1].replace(/./g, function (ch) {
+          return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
+        }) : m[1];
+        out += '<span class="gothic-text exam-inline-label">' + esc(displayLabel) + '</span>';
+        rem = rem.slice(m[0].length); continue;
       }
       if ((m = rem.match(/^\[gothic\]((?:(?!\[\/?gothic(?:[ \t]|\]))[^\r\n])+)\[\/gothic\]/)) && m[1].trim()) {
         out += '<span class="gothic-text">' + inline(m[1], footnotes, leadLine) + '</span>';
@@ -1549,6 +1561,8 @@
     function protectLinks(input) {
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
+      // A validated self-closing label before ordinary parentheses is not a Markdown link.
+      if (/^\[label value="(?:[A-Za-z]{1,4}|[0-9]{1,3})"\/\]\($/.test(link[0])) continue;
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
       if (/^\[underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
           /^[^\[\]\r\n]*\[\/underlined-(?:gothic-)?label\]/.test(input.slice(linkStart.lastIndex))) continue;
