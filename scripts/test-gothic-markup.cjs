@@ -16,7 +16,7 @@ const plainFace = '<span class="gothic-text">ア</span>';
 const render = s => M.render(s,body);
 assert.equal(render(choice).html,render(plainChoice).html.replace('>ア<','>'+plainFace+'<'));
 assert(render(tagged).html.startsWith('<span class="blk indent"><span class="underline-start"><sub class="underline-marker">'+plainFace+'</sub><u>Alpha</u>'));
-assert.equal(render(tagged).html,render(ordinary).html.replace('>ア<','>'+plainFace+'<'));
+assert.equal(render(tagged).html,render(ordinary).html); // Kosugi is the default for underline labels.
 assert(render(paren).html.includes('class="marker-label">イ</span>'));
 assert(render(circled).html.includes('class="gothic-text">㋒</span></sub><span class="wavy-underline">'));
 assert(!render(prefix+tagged).html.includes('class="blk indent"'));

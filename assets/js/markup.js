@@ -629,24 +629,42 @@
       /^(?=[ivxl])x{0,3}(?:ix|iv|v?i{0,3})$/i.test(label) || /^xl(?:ix|iv|v?i{0,3})?$/i.test(label);
   }
 
+  function underlineFullwidth(label) {
+    return /^[A-Za-z0-9]$/.test(label)
+      ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label;
+  }
+
+  function underlineMarkerHtml(label, circled) {
+    var body = circled ? choiceLabelHtml(label, "choice-inline") : markerLabelHtml(label, true);
+    return '<sub class="underline-marker"><span class="gothic-text">' + body + '</span></sub>';
+  }
+
   // Shared by underline markers, question numbers and references in every section.
-  function markerLabelHtml(marker) {
+  function markerLabelHtml(marker, underline) {
+    var width = underline ? underlineFullwidth : function (label) { return label; };
     var angle = String(marker || "").match(/^(<<|<|〈|《)([0-9]{1,2})(>>|>|〉|》)$/);
     if (angle && ({'<<': '>>', '<': '>', '〈': '〉', '《': '》'})[angle[1]] === angle[3]) {
       return '<span class="marker-angle"><span class="marker-angle-glyph">' + esc(angle[1]) +
-        '</span><span class="marker-label">' + esc(angle[2]) +
+        '</span><span class="marker-label">' + esc(width(angle[2])) +
         '</span><span class="marker-angle-glyph">' + esc(angle[3]) + '</span></span>';
     }
-    var m = String(marker || "").match(/^([（(])([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2})([）)])$/);
-    if (!m) return esc(marker || "");
+    var raw = String(marker || "");
+    var m = raw.match(underline
+      ? /^([（(])([A-Za-z0-9Ａ-Ｚａ-ｚ０-９ぁ-ゖァ-ヺ]{1,2})([）)])$/
+      : /^([（(])([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2})([）)])$/);
+    if (!m) {
+      if (underline) raw = width(raw).replace(/^([\[(［（][ \t　]*)([A-Za-z0-9])([ \t　]*[\])］）])$/,
+        function (_, open, label, close) { return open + width(label) + close; });
+      return esc(raw);
+    }
     if (m[2].length === 1) {
       // Keep real HTML text for selection, accessibility and PDF extraction.
       // The component fits its intrinsic text width after the actual fonts load.
       return '<exam-marker-fit class="marker-parentheses marker-parentheses-fit"><span class="marker-fit-inner"><span class="marker-fit-open">' + esc(m[1]) +
-        '</span><span class="marker-label">' + esc(m[2]) + '</span><span class="marker-fit-close">' + esc(m[3]) + '</span></span></exam-marker-fit>';
+        '</span><span class="marker-label">' + esc(width(m[2])) + '</span><span class="marker-fit-close">' + esc(m[3]) + '</span></span></exam-marker-fit>';
     }
     return '<span class="marker-parentheses">' + esc(m[1]) +
-      '<span class="marker-label">' + esc(m[2]) + '</span>' + esc(m[3]) + '</span>';
+      '<span class="marker-label">' + esc(width(m[2])) + '</span>' + esc(m[3]) + '</span>';
   }
 
   var VALID_COLORS = ["yellow", "blue", "red", "purple", "pink", "green", "aqua"];
@@ -1021,9 +1039,7 @@
       if ((m = rem.match(/^\[(subscript|circled|underlined-label|underlined-gothic-label)\]([^\[\]\r\n]+)\[\/\1\]/))) {
         out += m[1] === "circled" ? choiceLabelHtml(m[2], "choice-inline") :
           m[1] === "subscript" ? "<sub>" + esc(m[2]) + "</sub>" :
-          '<sub class="underline-marker">' +
-          (m[1] === "underlined-gothic-label" ? '<span class="gothic-text">' + markerLabelHtml(m[2]) + '</span>' :
-            markerLabelHtml(m[2])) + '</sub>';
+          underlineMarkerHtml(m[2], false);
         rem = rem.slice(m[0].length); continue;
       }
       // Keep position labels independent of blank renumbering, but use the
@@ -1207,13 +1223,12 @@
       if ((m = rem.match(/^(?:<<[0-9]{1,2}>>|<[0-9]{1,2}>|〈[0-9]{1,2}〉|《[0-9]{1,2}》)/))) {
         var angleRest = rem.slice(m[0].length);
         var angleUnderline = /^[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/.test(angleRest);
-        out += (angleUnderline ? '<sub class="underline-marker">' : '') + markerLabelHtml(m[0]) +
-          (angleUnderline ? '</sub>' : '');
+        out += angleUnderline ? underlineMarkerHtml(m[0], false) : markerLabelHtml(m[0]);
         rem = angleUnderline ? angleRest.replace(/^[ \t]+/, '') : angleRest; continue;
       }
       // 旧形式の ~~1~~__word__ は数字を波線にせず下線部の番号とする。
       if ((m = rem.match(/^~~([0-9]{1,3})~~[ \t]*(?=__[^_]+__|==[^=]+==(?!:\w)|~~(?!~)[^~]+~~)/))) {
-        out += '<sub class="underline-marker">' + esc(m[1]) + '</sub>';
+        out += underlineMarkerHtml(m[1], false);
         rem = rem.slice(m[0].length); continue;
       }
       // 下線・波線に隣接する番号・単独記号は下付き。旧 ~~(1)~~ 記法も解釈する。
@@ -1226,8 +1241,7 @@
           (!(m[3] || m[4]) || !/^(?:==[^=]+==|__[^_]+__|~~(?!~)[^~]+~~)[A-Za-z]/.test(rem.slice(m[0].length))) &&
           !(footnotes.phoneticWords && (m[3] || (m[4] && /^[a-z]$/.test(m[4]))) && /^__[A-Za-z]+__/.test(rem.slice(m[0].length)))) {
         var marker = m[1] || m[2];
-        out += '<sub class="underline-marker">' +
-          (m[3] ? choiceLabelHtml(m[3], "choice-inline") : markerLabelHtml(marker || m[4])) + "</sub>";
+        out += underlineMarkerHtml(m[3] || marker || m[4], !!m[3]);
         rem = rem.slice(m[0].length); continue;
       }
       // ~~~ の旧波線も既存データの表示用に保持する。
