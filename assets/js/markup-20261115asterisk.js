@@ -311,13 +311,17 @@
         return pair("::") + (a.color ? ":" + a.color : "");
       case "question":
         if (!/^[123]$/.test(a.level || "1") || /[{}]/.test(body)) return null;
-        if ("badge" in a && (!/^(outline|plain)$/.test(a.badge) || "style" in a)) return null;
+        if ("badge" in a && (!/^(outline|plain|mark)$/.test(a.badge) || "style" in a)) return null;
         if ("style" in a) {
           if (a.level !== "2" || a.style !== "inverse" || !/^[0-9]{1,2}$/.test(body)) return null;
           return plain ? "{{{" + body + "}}}" : "[question-inverse]" + body + "[/question-inverse]";
         }
         var n = Number(a.level || 1) + 1;
         var heading = "{".repeat(n) + body + "}".repeat(n);
+        if (a.badge === "mark") {
+          if (a.level !== "2" || !/^[0-9０-９]{1,3}$/.test(body)) return null;
+          return plain ? heading : "[question-mark]" + heading + "[/question-mark]";
+        }
         if (a.badge !== "outline") return heading;
         if (!/^[^\[\]<>{}\r\n]{1,24}$/.test(body) || body.trim() !== body) return null;
         return plain ? heading : "[question-outline]" + heading + "[/question-outline]";
@@ -574,6 +578,8 @@
   function questionTag(text) {
     var inverse = String(text).match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\]/);
     if (inverse) return { raw: inverse[0], label: inverse[1], level: 2, inverse: true };
+    var markLook = String(text).match(/^\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\]/);
+    if (markLook) return { raw: markLook[0], label: markLook[1], level: 2, markLook: true };
     var outline = String(text).match(/^\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/);
     if (outline && outline[1].length === outline[3].length) {
       return { raw: outline[0], label: outline[2], level: outline[1].length - 1, outline: true };
@@ -606,6 +612,9 @@
     });
   }
   function questionBadge(tag) {
+    if (tag.markLook) {
+      return '<span class="question-badge question-level-2 question-badge-mark">' + blankLabelHtml(tag.label) + '</span>';
+    }
     if (tag.inverse) {
       var label = esc(tag.label);
       if (/^[0-9]{2}$/.test(tag.label)) label = '<span class="question-badge-two-digits">' + label + '</span>';
@@ -1018,7 +1027,7 @@
           rem = rem.slice(m[0].length); continue;
         }
       }
-      if (rem.indexOf("[question-inverse]") === 0 || rem.indexOf("[question-outline]") === 0) {
+      if (rem.indexOf("[question-inverse]") === 0 || rem.indexOf("[question-outline]") === 0 || rem.indexOf("[question-mark]") === 0) {
         var styledQuestion = questionTag(rem);
         if (styledQuestion) {
           out += questionBadge(styledQuestion);
@@ -2221,6 +2230,7 @@
     t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
+    t = t.replace(/\[question-mark\]\{\{\{[0-9０-９]{1,3}\}\}\}\[\/question-mark\]/g, " ");
     t = t.replace(/\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\]/g,
       function (raw, open, label, close) { return open.length === close.length ? " " : raw; });
     t = t.replace(/\[underlined-(?:gothic-)?label\][^\[\]]+\[\/underlined-(?:gothic-)?label\]/g, " ");
