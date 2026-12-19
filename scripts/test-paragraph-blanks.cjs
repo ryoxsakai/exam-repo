@@ -188,6 +188,24 @@ assert.match(M.render('{{問7}} Parent\n{{{(4)}}} Child\n[[=A=]]\n{{問8}} Next'
  assert.match(M.render('ordinary (a)').html,/marker-label">a<\/span>/);
 }
 
+// Fixed-word slots use the same geometry and keep their ordinal during print renumbering.
+{
+ const grid='[order-slots mode="bracket" columns="6"][1=It] [2] [3] [4] [5] [6] [7] [8=also] [9] [10] [11] [12][/order-slots]';
+ const exam={university_name:'テスト',year:2026,questions:[{question_number:1,problem_text:'{{本文}}\nA preceding numbered blank [[55]].\n\n{{設問}}\n'+grid}]};
+ const expected=['１','２','３','４','５','６','７','８','９','10','11','12'];
+ for(const html of [M.render(grid).html,...[false,true].map(renumber=>api.buildPrintHtml(exam,{renumber}))]) {
+   assert.match(html,/order-slots-grid" style="--order-columns:6"/);
+   assert.equal((html.match(/class="order-slot(?: |")/g)||[]).length,12);
+   assert.equal((html.match(/class="order-slot-word"/g)||[]).length,2);
+   for(const glyph of expected) assert(html.includes('>'+glyph+'</span>'),glyph);
+ }
+ const inline=M.render('[order-slots]Still, [1][=medical][3].[/order-slots]').html;
+ assert.match(inline,/class="order-slot-word">medical/);
+ assert.doesNotMatch(inline,/order-slot-number|order-slots-grid/);
+ assert.equal(M.strip(grid).trim().replace(/\s+/g,' '),'It also');
+ for(const bad of [grid.replace('columns="6"','columns="0"'),grid.replace('[2]','text [2]')]) assert(M.render(bad).warnings.length);
+}
+
 const sections=[{type:'リード文',text:'[[=66=]]〜[[=70=]] を選ぶ。'},
  {type:'本文',text:'First [[((e))]] and [[（（１２））]] and [[((あ))]].\n\n[[=66=]]\n\nNext.\n\n[[--68--]]\n\n[[70]]\n\n[13] [[= =]]'},
  {type:'設問',text:'{{問7}} 空所 [[66]] / [[=68=]] / [[=70=]].'},
