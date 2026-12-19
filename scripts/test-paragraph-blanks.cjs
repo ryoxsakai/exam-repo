@@ -97,13 +97,13 @@ for(const literal of ['`'+sub+'`', '[subscript](https://example.test/(a))',
 }
 assert.match(M.render('[subscript](a & b)[/subscript]').html, /<sub>\(a &amp; b\)<\/sub>/);
 
-for(const [token,label] of [['[[=A=]]','A'],['[[=12=]]','12'],['[[= =]]',' '],['[[==]]',''],['[[=(e)=]]','(e)'],['[[=A&B=]]','A&amp;B']]) {
+for(const [token,label] of [['[[=A=]]','Ａ'],['[[=12=]]','12'],['[[= =]]',' '],['[[==]]',''],['[[=(e)=]]','(e)'],['[[=A&B=]]','A&amp;B']]) {
  const rendered=M.render(token,{paraNum:true}).html;
  assert.equal(rendered,'<span class="blk blank-line"><span class="blank-badge blank-badge-line">'+label+'</span></span>');
  assert.equal(M.render('  @@'+token+' \r').html,rendered);
  assert.equal(M.render(token,{zenyaku:true}).html,rendered);
  assert.equal(M.strip(token).trim(),'');
- assert.equal(M.render('空所 '+token+' に入る段落').html,'<span class="blk">空所 <span class="blank-badge">'+(label==='A'?'Ａ':label)+'</span> に入る段落</span>');
+ assert.equal(M.render('空所 '+token+' に入る段落').html,'<span class="blk">空所 <span class="blank-badge">'+label+'</span> に入る段落</span>');
 }
 for(const input of ['[13] [[= =]]','@@[13] [[= =]]','[13] @@[[= =]]']) assert.equal(M.render(input,{paraNum:true}).html,'<span class="blk blank-line"><span class="para-badge">13</span><span class="blank-badge blank-badge-line"> </span></span>');
 assert.doesNotMatch(M.render('[13] [[----]]').html,/blank-badge-line/);
@@ -166,7 +166,28 @@ const rendered=M.render(prose,{paraNum:true}).html;
 assert.equal((rendered.match(/blank-badge-line/g)||[]).length,3);
 assert.match(rendered,/class="blk indent">Next paragraph/);
 assert.match(rendered,/class="blk indent">Last paragraph/);
-assert.match(M.render('{{問7}} Parent\n{{{(4)}}} Child\n[[=A=]]\n{{問8}} Next').html,/blank-badge-line">A<\/span><\/span><\/div><div class="question-block-header/);
+assert.match(M.render('{{問7}} Parent\n{{{(4)}}} Child\n[[=A=]]\n{{問8}} Next').html,/blank-badge-line">Ａ<\/span><\/span><\/div><div class="question-block-header/);
+// Shape and print path must not change the width or case of a one-character blank label.
+{
+ const shapes=['boxed','bracket','parenthesis','underline'];
+ const ids=[['A','Ａ'],['a','ａ'],['7','７'],['12','12']];
+ for(const mode of shapes) for(const [label,want] of ids) {
+   const token='[blank mode="'+mode+'" label="'+label+'" /]';
+   const testExam={university_name:'テスト',year:2026,questions:[{question_number:1,problem_text:'{{本文}}\n'+token}]};
+   for(const html of [M.render(token).html, api.buildPrintHtml(testExam,{renumber:false})]) {
+     assert(html.includes('>'+want+'</span>'), mode+' '+label);
+   }
+ }
+ for(const mode of shapes) {
+   const html=M.render('[order-slots mode="'+mode+'"][a] [A] [7][/order-slots]').html;
+   for(const glyph of ['ａ','Ａ','７']) assert(html.includes('>'+glyph+'</span>'));
+ }
+ const marker=M.render('[underlined label="(a)"]word[/underlined]').html;
+ assert.match(marker,/underline-marker/);
+ assert.match(marker,/marker-label">ａ<\/span>/);
+ assert.match(M.render('ordinary (a)').html,/marker-label">a<\/span>/);
+}
+
 const sections=[{type:'リード文',text:'[[=66=]]〜[[=70=]] を選ぶ。'},
  {type:'本文',text:'First [[((e))]] and [[（（１２））]] and [[((あ))]].\n\n[[=66=]]\n\nNext.\n\n[[--68--]]\n\n[[70]]\n\n[13] [[= =]]'},
  {type:'設問',text:'{{問7}} 空所 [[66]] / [[=68=]] / [[=70=]].'},
