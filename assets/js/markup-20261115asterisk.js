@@ -907,8 +907,21 @@
       if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
       else out += inline(gap, footnotes, leadLine);
       var mark = m[2][0] === "\uE170";
+      // In parenthesis mode, draw an explicitly wrapped mark using the same
+      // delimiter spans as an empty slot. The mark badge itself is unchanged.
+      var shell = "";
+      if (mark && mode === "p" && /^[（(]/.test(open)) {
+        var closing = rest.match(/^[ \t\u3000]*[)）]/)[0];
+        shell = blankHtml(prefixes.p + "　")
+          .replace('class="blank-badge blank-parenthesis"', 'class="blank-badge blank-parenthesis" aria-hidden="true"')
+          .replace('>(</span>', '>' + esc(open[0]) + '</span>')
+          .replace('>)</span>', '>' + esc(pairs[open[0]]) + '</span>');
+        open = "";
+        rest = rest.slice(closing.length);
+        tokens.lastIndex += closing.length;
+      }
       var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
-        (mark ? ' order-slot-mark' : '') + '">' +
+        (mark ? ' order-slot-mark' : '') + '">' + shell +
         blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]) + '</span>';
       last = tokens.lastIndex;
       var tail = blankTail(rest || after);
