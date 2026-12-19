@@ -206,6 +206,22 @@ assert.match(M.render('{{問7}} Parent\n{{{(4)}}} Child\n[[=A=]]\n{{問8}} Next'
  for(const bad of [grid.replace('columns="6"','columns="0"'),grid.replace('[2]','text [2]')]) assert(M.render(bad).warnings.length);
 }
 
+// A one-word answer box is compact by default, with no count or grid.
+{
+ const token='[answer-box type="word" /]';
+ const q={question_number:1,category:'長文',problem_text:'{{設問}}\nWrite one word.\n\n'+token};
+ const exam={university_name:'テスト',year:2026,questions:[q]};
+ const print=api.buildPrintHtml(exam,{renumber:true});
+ assert.match(print,/data-print-answer-word="print" data-align="right" style="--answer-word-width:33%"/);
+ assert.doesNotMatch(print,/print-answer-box-count|print-answer-box-cell|\[answer-box/);
+ assert.equal(M.render(token).html,'');
+ assert.equal(M.strip(token).trim(),'');
+ assert.match(M.render(token,{answerLines:'placeholder'}).html,/data-print-answer-word="placeholder"/);
+ assert.match(M.render('[answer-box type="word" align="center" width="45%" /]',{answerLines:'print'}).html,/data-align="center" style="--answer-word-width:45%"/);
+ assert.match(M.render('[answer-box min="10" max="20" /]',{answerLines:'print'}).html,/print-answer-box-count/);
+ for(const attrs of ['type="word" max="1"','type="word" width="101%"','type="word" align="middle"','max="10" width="33%"']) assert(M.render('[answer-box '+attrs+' /]').warnings.length);
+}
+
 const sections=[{type:'リード文',text:'[[=66=]]〜[[=70=]] を選ぶ。'},
  {type:'本文',text:'First [[((e))]] and [[（（１２））]] and [[((あ))]].\n\n[[=66=]]\n\nNext.\n\n[[--68--]]\n\n[[70]]\n\n[13] [[= =]]'},
  {type:'設問',text:'{{問7}} 空所 [[66]] / [[=68=]] / [[=70=]].'},
