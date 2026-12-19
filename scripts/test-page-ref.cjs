@@ -30,7 +30,8 @@ if(process.argv.includes('--browser')) (async ()=>{
     await page.addScriptTag({content:repo('assets/js/print-booklet.js')});
     const result=await page.evaluate(async({lead,figure})=>{
       const area=document.querySelector('#print-area');
-      area.innerHTML='<div class="print-cover" style="display:block;break-after:page">COVER</div><div class="print-q">FIRST '+lead+'<div style="display:block;break-before:page">'+figure+'</div></div><div class="print-q" style="display:block;break-before:page">SECOND '+lead+'</div>';
+      const filler=('<p>'+('A short sentence prepares the next page of this printed question. ').repeat(10)+'</p>').repeat(35);
+      area.innerHTML='<div class="print-cover" style="display:block;break-after:page">COVER</div><div class="print-q">FIRST '+lead+filler+'<div style="display:block;break-before:page">'+figure+'</div></div><div class="print-q" style="display:block;break-before:page">SECOND '+lead+'</div>';
       const frame=await PrintBooklet.prepare(area,{pageNumbers:true,answerLeft:true});
       const d=frame.contentDocument;
       const image=d.querySelector('[data-page-target]');
