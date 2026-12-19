@@ -1412,6 +1412,20 @@ exam-word-bank.word-bank-boxed,
   page-break-inside: avoid;
 }
 
+/* A short, independently placed one-word response. */
+.print-writing-space[data-print-answer-word] {
+  inline-size: min(100%, max(5em, var(--answer-word-width, 33%)));
+  block-size: 8mm;
+  margin-block: 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+[data-print-answer-word][data-align="right"] { margin-inline: auto 0; }
+[data-print-answer-word][data-align="left"] { margin-inline: 0 auto; }
+[data-print-answer-word][data-align="center"] { margin-inline: auto; }
+[data-print-answer-word="placeholder"] { display: none; }
+#print-area [data-print-answer-word="placeholder"] { display: block; }
+
 /* Print the total box only when the prompt asks for one. The final
    line and its box stay together even in a multi-page booklet. */
 .print-writing-space[data-count-words] { border: 0; }
