@@ -2267,7 +2267,7 @@
     // Keep the hierarchy, order and label styling. Larger or ambiguous blocks
     // (continuations, grandchildren, tables, notes) stay in the normal renderer.
     if (!/##|:::|\|/.test(text) && lines.some(function (line) {
-      return /^\s*(?:\{\{\{(?!\{)|\[\[[\uE174\uE170])/.test(line);
+      return /^\s*(?:\{\{\{(?!\{)|\[question-mark\]|\[\[[\uE174\uE170])/.test(line);
     })) {
       var chunks = [], start = 0;
       for (var i = 0; i < lines.length; i++) {
@@ -2279,13 +2279,15 @@
         var kind = "", items = [];
         var valid = rows.length >= 2 && rows.every(function (row) {
           var child = row.match(/^\s*\{\{\{([^{}\[\]<>\r\n]{1,24})\}\}\}[ \t　]+(.+?)\s*$/);
+          var styledChild = !child && row.match(/^\s*\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t　]+(.+?)\s*$/);
+          child = child || styledChild;
           var mark = row.match(/^\s*\[\[(\uE170[0-9０-９]{1,3})\]\][ \t　]+(.+?)\s*$/);
           var part = child || mark || row.match(/^\s*\[\[(\uE174[^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
           var type = child ? "question" : mark ? "mark" : "blank";
           if (!part || (kind && kind !== type) || part[2].length > 32 ||
               !/^(?:\[circled\][^\[\]\s]+\[\/circled\]|[（(]{2}[^()（）\s]+[）)]{2}|[○〇×]|[A-Za-z0-9’'-]+(?:[ ]+[A-Za-z0-9’'-]+){0,2})$/.test(part[2])) return false;
           kind = type;
-          var badge = child ? Markup.questionBadge({ label: part[1], level: 2 }) : Markup.blankHtml(part[1]);
+          var badge = child ? Markup.questionBadge({ label: part[1], level: 2, markLook: !!styledChild }) : Markup.blankHtml(part[1]);
           items.push('<div class="print-answer-item">' + badge +
             '<div class="print-answer-text">' + Markup.render(part[2], options).html + '</div></div>');
           return true;
