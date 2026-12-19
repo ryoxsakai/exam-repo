@@ -46,7 +46,7 @@
     label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
-    "no-indent": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
+    "no-indent": "", "plain-line": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size",
@@ -252,7 +252,7 @@
 
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
+    var alone = /^(notes|no-indent|plain-line|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
@@ -375,6 +375,7 @@
         if (!a.ref || !a.ref.split(",").every(function (s) { return id.test(s.trim()); })) return null;
         return "##->" + a.ref + "##";
       case "no-indent": return "@@";
+      case "plain-line": return plain ? "" : "[plain-line /]";
       case "break": return "<br>";
       case "divider": return "----";
       case "answer-grid": return parent ? null : answerGridSpec(a);
@@ -1751,6 +1752,13 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       var trimmed = line.trim();
+      // Keep address/signature lines out of title and speaker autodetection.
+      var plainLine = /^\[plain-line \/\][ \t]*/.exec(trimmed);
+      if (plainLine) {
+        html += '<span class="blk">' + inline(trimmed.slice(plainLine[0].length), footnotes) + "</span>";
+        paraStart = false;
+        continue;
+      }
       // mergeLeadSections が生成するリード文（旧保存形式も同じ）を表示用に識別する。
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
