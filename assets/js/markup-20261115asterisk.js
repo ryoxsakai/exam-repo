@@ -49,7 +49,7 @@
     "no-indent": "", "plain-line": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
-    "order-slots": "mode size",
+    "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders", columns: "count widths", column: ""
   };
@@ -209,29 +209,36 @@
   // Display-only slot run. Numbered blanks use the same [[N]] representation
   // that the print renumbering pass already follows; marks remain independent.
   var ORDER_MODES = { boxed: "b", underline: "u", bracket: "s", parenthesis: "p" };
-  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3})|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?)\](?!\])/gu;
+  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3})|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?|([0-9]{0,3})=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))\](?!\])/gu;
   function compileOrderSlots(a, body, plain) {
-    var mode = a.mode === undefined ? "boxed" : a.mode;
+    var mode = a.mode === undefined ? "boxed" : a.mode, columns = a.columns || "";
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
+        (a.columns !== undefined && !/^[2-8]$/.test(a.columns)) ||
         (a.size !== undefined && !/^(normal|wide|extra-wide)$/.test(a.size)) ||
         /[\uE176-\uE17C\r\n]/.test(body)) return null;
     var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
     var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
     while ((m = tokens.exec(scan))) {
-      rendered += body.slice(last, m.index);
+      var gap = body.slice(last, m.index);
+      if (columns && (gap.trim() || m[1])) return null;
+      if (m[6] && m[6].length > 24) return null;
+      rendered += gap;
       last = tokens.lastIndex;
       if (m[1]) {
         rendered += m[1] === "[" ? "\uE178" : "\uE179";
       } else {
         count++;
-        var value = m[2] ? "\uE170" + m[2].slice(1) : (m[3] || "　");
+        var value = m[2] ? "\uE170" + m[2].slice(1) : (m[3] || m[5] || "　");
         var override = m[4] ? "\uE17B" + ORDER_MODES[m[4]] + "\uE17C" : "";
-        rendered += plain ? " " : override + "[[" + value + "]]";
+        // Grid ordinals identify positions, not renumberable answer blanks.
+        rendered += plain ? (m[6] ? " " + m[6] + " " : " ") :
+          override + "[[" + (columns && !m[2] ? "~" : "") + value + (m[6] ? "=" + m[6] : "") + "]]";
       }
     }
-    rendered += body.slice(last);
-    if (!count) return null;
-    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + "\uE17A" + rendered + "\uE177";
+    var tail = body.slice(last);
+    if (!count || (columns && tail.trim())) return null;
+    rendered += tail;
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + columns + "\uE17A" + rendered + "\uE177";
   }
 
   function dialogueTurns(body) {
@@ -919,8 +926,8 @@
       opening + leading + closing + '</span>' + (rest ? opening + rest + closing : "");
   }
 
-  function orderSlotsHtml(mode, size, body, after, footnotes, leadLine) {
-    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[(\uE170[0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)\]\]/gu;
+  function orderSlotsHtml(mode, size, columns, body, after, footnotes, leadLine) {
+    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[~?(\uE170[0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)(?:=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))?\]\]/gu;
     var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172" };
     var out = "", last = 0, m, consumed = 0, previous = false;
     while ((m = tokens.exec(body))) {
@@ -933,8 +940,10 @@
       if (open) gap = gap.slice(0, -open.length);
       // Adjacent slots (even when separated by ordinary spaces) use a fixed
       // inter-cell gap; the surrounding paragraph remains normal inline text.
-      if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
-      else out += inline(gap, footnotes, leadLine);
+      if (!columns) {
+        if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
+        else out += inline(gap, footnotes, leadLine);
+      }
       var mark = m[2][0] === "\uE170";
       // In parenthesis mode, draw an explicitly wrapped mark using the same
       // delimiter spans as an empty slot. The mark badge itself is unchanged.
@@ -949,11 +958,16 @@
         rest = rest.slice(closing.length);
         tokens.lastIndex += closing.length;
       }
+      var valueHtml = blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]);
+      if (m[3]) {
+        var labelHtml = blankLabelHtml(m[2]);
+        valueHtml = valueHtml.replace(">" + labelHtml + "</span>",
+          '>' + (m[2].trim() ? '<span class="order-slot-number">' + labelHtml + '</span> ' : '') + '<span class="order-slot-word">' + esc(m[3]) + "</span></span>");
+      }
       var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
-        (mark ? ' order-slot-mark' : '') + '">' + shell +
-        blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]) + '</span>';
+        (mark ? ' order-slot-mark' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
       last = tokens.lastIndex;
-      var tail = blankTail(rest || after);
+      var tail = columns ? null : blankTail(rest || after);
       if (tail) {
         cell = withBlankTail(cell, tail);
         if (rest) last = tokens.lastIndex += tail[0].length;
@@ -962,8 +976,8 @@
       out += cell;
       previous = true;
     }
-    out += inline(body.slice(last), footnotes, leadLine);
-    return { html: '<span class="order-slots">' + out.replace(/\uE178/g, "[").replace(/\uE179/g, "]") + '</span>', consumed: consumed };
+    if (!columns) out += inline(body.slice(last), footnotes, leadLine);
+    return { html: (columns ? '<span class="order-slots order-slots-grid" style="--order-columns:' + columns + '">' : '<span class="order-slots">') + out.replace(/\uE178/g, "[").replace(/\uE179/g, "]") + '</span>', consumed: consumed };
   }
 
   function inline(text, footnotes, leadLine) {
@@ -987,8 +1001,8 @@
           rem = rem.slice(m[0].length); continue;
         }
       }
-      if ((m = rem.match(/^\uE176([busp])([wnx])\uE17A([^\r\n\uE177]*)\uE177/))) {
-        var ordered = orderSlotsHtml(m[1], m[2], m[3], rem.slice(m[0].length), footnotes, leadLine);
+      if ((m = rem.match(/^\uE176([busp])([wnx])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
+        var ordered = orderSlotsHtml(m[1], m[2], m[3], m[4], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
         rem = rem.slice(m[0].length + ordered.consumed); continue;
       }
@@ -2235,7 +2249,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx]\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
     t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");

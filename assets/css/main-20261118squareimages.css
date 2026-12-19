@@ -909,6 +909,23 @@ body.sortlist-dragging-touch .sort-item * {
   margin-inline: .125em; vertical-align: -.15em;
   text-indent: 0; white-space: nowrap; max-inline-size: 100%;
 }
+.order-slots-grid {
+  display: grid; grid-template-columns: repeat(var(--order-columns), minmax(0, 1fr));
+  gap: .35em .5em; margin-block: .35em; inline-size: 100%;
+  text-indent: 0; break-inside: avoid;
+}
+.order-slots-grid > .order-slot {
+  display: flex; align-items: stretch; inline-size: 100%; min-inline-size: 0;
+  block-size: auto; min-block-size: 1.65em; margin: 0;
+}
+.order-slots-grid > .order-slot > :is(.blank-badge,.mark-number) {
+  position: static; transform: none; block-size: auto; min-inline-size: 0;
+}
+.order-slots-grid > .order-slot > .blank-underline { align-self: stretch; }
+.order-slot-word { letter-spacing: normal; }
+@media screen and (max-width: 600px) {
+  .order-slots-grid { grid-template-columns: repeat(min(var(--order-columns), 3), minmax(0, 1fr)); }
+}
 .order-slot-wide { inline-size: 6.4em; }
 /* Legacy [[--N--]] is 12em measured at its .82em badge font size. */
 .order-slot-extra-wide { inline-size: 9.84em; block-size: 1.64em; }
