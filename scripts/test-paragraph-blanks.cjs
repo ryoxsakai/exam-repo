@@ -103,7 +103,7 @@ for(const [token,label] of [['[[=A=]]','A'],['[[=12=]]','12'],['[[= =]]',' '],['
  assert.equal(M.render('  @@'+token+' \r').html,rendered);
  assert.equal(M.render(token,{zenyaku:true}).html,rendered);
  assert.equal(M.strip(token).trim(),'');
- assert.equal(M.render('空所 '+token+' に入る段落').html,'<span class="blk">空所 <span class="blank-badge">'+label+'</span> に入る段落</span>');
+ assert.equal(M.render('空所 '+token+' に入る段落').html,'<span class="blk">空所 <span class="blank-badge">'+(label==='A'?'Ａ':label)+'</span> に入る段落</span>');
 }
 for(const input of ['[13] [[= =]]','@@[13] [[= =]]','[13] @@[[= =]]']) assert.equal(M.render(input,{paraNum:true}).html,'<span class="blk blank-line"><span class="para-badge">13</span><span class="blank-badge blank-badge-line"> </span></span>');
 assert.doesNotMatch(M.render('[13] [[----]]').html,/blank-badge-line/);
@@ -131,7 +131,7 @@ for(const token of ['[[=A]]','[[A=]]','[[==A==]]','[[=A=B=]]']) {
  assert.doesNotMatch(M.render(token).html,/blank-badge-line|blank-line/);
  assert.match(M.render(token).html,/class="blank-badge"/);
 }
-for(const [token,label,wide] of [['[[A]]','A',false],['[[]]','',false],['[[(e)]]','(e)',false],['[[--A--]]','A',true],['[[---A---]]','A',true],['[[-- --]]',' ',true]]) {
+for(const [token,label,wide] of [['[[A]]','Ａ',false],['[[]]','',false],['[[(e)]]','(e)',false],['[[--A--]]','Ａ',true],['[[---A---]]','Ａ',true],['[[-- --]]',' ',true]]) {
  assert.equal(M.render(token).html,'<span class="blk"><span class="blank-badge'+(wide?' blank-badge-wide':'')+'">'+label+'</span></span>');
 }
 for(const literal of ['`[[=A=]]`','https://example.test/[[=A=]]','![[[=A=]]](https://example.test/image.png)','[link](https://example.test/[[=A=]])']) assert.doesNotMatch(M.render(literal).html,/blank-badge-line/);

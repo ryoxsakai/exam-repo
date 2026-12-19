@@ -52,6 +52,21 @@ assert.match(html,/blank-badge">２</);
 assert.equal(M.strip(src).trim(),'');
 assert.equal(M.render(M.normalizeTags(src)).html,html);
 assert.equal(M.render('[blank mode="boxed"]1[/blank]').html,M.render('[[1]]').html);
+const boxedWidthInput = [
+  '[blank label="7" /]', '[blank mode="boxed" label="A" /]', '[blank]a[/blank]',
+  '[[１２]]', '[[12]]', '[[--B--]]', '[[(e)]]', '[[ABC]]', '[[((a))]]',
+].join(' ');
+const boxedWidthValues = html => Array.from(html.matchAll(/blank-badge(?: blank-badge-wide)?">([^<]+)<\/span>/g), m => m[1]);
+const boxedWidthHtml = M.render(boxedWidthInput).html;
+const boxedWidthExpected = ['７','Ａ','ａ','12','12','Ｂ','(e)','ABC'];
+assert.deepEqual(boxedWidthValues(boxedWidthHtml), boxedWidthExpected);
+assert.match(boxedWidthHtml,/choice-inline.*ⓐ/);
+const boxedPrintExam = {questions:[{question_number:1,problem_text:'{{本文}}\n'+boxedWidthInput}]};
+const boxedPrintHtml = ctx.qa.buildPrintHtml(boxedPrintExam,{side:'question',renumber:false});
+assert.deepEqual(boxedWidthValues(boxedPrintHtml), boxedWidthExpected);
+assert.equal(boxedPrintExam.questions[0].problem_text,'{{本文}}\n'+boxedWidthInput);
+assert.match(M.render('[[=A=]]').html,/blank-badge-line">A</);
+assert.match(M.render('[blank mode="underline" label="A" /]').html,/blank-value">A</);
 const bracketWidthInput = '[blank mode="bracket" label="7" /] [blank mode="bracket" label="１２" /] [blank mode="bracket" label="12" /] [blank mode="bracket" label="A" /] [blank mode="bracket" label="a" /] [blank mode="bracket" label="((a))" /]';
 const bracketWidthHtml = M.render(bracketWidthInput).html;
 assert.deepEqual(Array.from(bracketWidthHtml.matchAll(/blank-value">([^<]+)<\/span>/g), match => match[1]), ['７','12','12','Ａ','ａ']);
@@ -79,7 +94,7 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'</div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'<div id="boxed-width-fixture"></div></div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
@@ -126,6 +141,12 @@ if(process.argv.includes('--browser')) (async()=>{
       assert.ok(Math.abs(metrics.ratio-.9)<.001);
       assert.ok(metrics.padding.every(v=>Math.abs(v-.9)<.001));
       assert.ok(Math.abs(metrics.innerWidth-2.8)<.05);
+    }
+    await page.locator('#boxed-width-fixture').evaluate((node, content)=>{node.innerHTML=content;}, boxedWidthHtml);
+    for (const media of ['screen','print']) {
+      await page.emulateMedia({media});
+      assert.deepEqual(await page.locator('#boxed-width-fixture .blank-badge').allTextContents(), [...boxedWidthExpected,'ⓐ']);
+      assert.ok((await page.locator('#boxed-width-fixture .blank-badge').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).fontFamily))).every(f=>f.includes('Kosugi')));
     }
     console.log('PASS screen and print widths');
   } finally {await browser.close();}
