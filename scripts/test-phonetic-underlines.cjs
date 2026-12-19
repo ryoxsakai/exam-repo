@@ -53,7 +53,7 @@ if(!process.argv.includes('--browser')){console.log('PASS phonetic word segments
   for(const media of ['screen','print']){
    await page.emulateMedia({media});
    assert.equal(await page.locator('#words .underline-marker,#choices .underline-marker').count(),0);
-   assert.deepEqual(await page.locator('#labels .underline-marker').allTextContents(),['ニ','A']);
+   assert.deepEqual(await page.locator('#labels .underline-marker').allTextContents(),['ニ','Ａ']);
    const ranges=await page.locator('#words u').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,decoration:getComputedStyle(n).textDecorationLine,font:getComputedStyle(n).fontSize,parent:getComputedStyle(n.parentElement).fontSize})));
    for(const r of ranges){assert.match(r.decoration,/underline/);assert.equal(r.font,r.parent,r.text);}
    fs.writeFileSync(path.join(evidence,`${width}-${media}.json`),JSON.stringify(ranges,null,2));
