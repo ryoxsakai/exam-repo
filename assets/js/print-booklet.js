@@ -3,6 +3,31 @@
 (function () {
   "use strict";
   var activeFrame;
+  // Index final pages only after blank-page insertion. IDs are local to a
+  // question and side, so reused IDs in another paper cannot resolve here.
+  function resolvePageReferences(pages, hasCover, showFolios) {
+    if (!showFolios) return;
+    var targets = new Map();
+    function key(node, attr) {
+      var scope = node.closest("[data-page-ref-scope]");
+      return scope ? JSON.stringify([scope.getAttribute("data-page-ref-scope"), node.getAttribute(attr)]) : null;
+    }
+    pages.forEach(function (page, index) {
+      if ((hasCover && index === 0) || page.classList.contains("pagedjs_blank_page")) return;
+      page.querySelectorAll("[data-page-target]").forEach(function (node) {
+        var id = key(node, "data-page-target");
+        if (!id || !node.querySelector("img")) return;
+        var number = index + 1 - (hasCover ? 1 : 0);
+        targets.set(id, targets.has(id) && targets.get(id) !== number ? null : number);
+      });
+    });
+    pages.forEach(function (page) {
+      page.querySelectorAll("[data-page-ref]").forEach(function (node) {
+        var number = targets.get(key(node, "data-page-ref"));
+        if (number != null) node.textContent = node.getAttribute("data-page-format").replace("{n}", number);
+      });
+    });
+  }
   async function prepare(area, opts) {
     if (activeFrame) activeFrame.remove();
     var frame = document.createElement("iframe");
@@ -87,6 +112,23 @@
       [source].concat(Array.from(source.querySelectorAll("[style]"))).forEach(function (node) {
         if (!node.style.display) node.style.display = frame.contentWindow.getComputedStyle(node).display;
       });
+      source.querySelectorAll(".print-q").forEach(function (question, index) {
+        if (question.querySelector("[data-page-ref], [data-page-target]"))
+          question.setAttribute("data-page-ref-scope", index);
+      });
+      if (opts.pageNumbers) {
+        source.querySelectorAll("[data-page-ref]").forEach(function (node) {
+          // Reserve room before paginating so substituting the folio cannot reflow pages.
+          var fallback = node.textContent;
+          node.style.display = "inline-block";
+          node.style.whiteSpace = "nowrap";
+          var width = node.getBoundingClientRect().width;
+          node.textContent = node.getAttribute("data-page-format").replace("{n}", "8888");
+          width = Math.max(width, node.getBoundingClientRect().width);
+          node.textContent = fallback;
+          if (width > 0) node.style.width = Math.ceil(width) + "px";
+        });
+      }
       source.remove(); sourceStyle.remove();
       // Splitting a short run of empty ruled rows at a page edge can make
       // Paged.js resume at the start of its enclosing question, replaying it.
@@ -222,6 +264,7 @@
         pages = Array.from(doc.querySelectorAll(".pagedjs_page"));
       }
       var hasCover = !!source.querySelector(".print-cover");
+      resolvePageReferences(pages, hasCover, opts.pageNumbers);
       pages.forEach(function (page, index) {
         if (!opts.pageNumbers || (hasCover && index === 0) || page.classList.contains("pagedjs_blank_page")) return;
         var folio = doc.createElement("div");
@@ -242,5 +285,5 @@
       return frame;
     } catch (error) { frame.remove(); throw error; }
   }
-  window.PrintBooklet = {prepare: prepare};
+  window.PrintBooklet = {prepare: prepare, resolvePageReferences: resolvePageReferences};
 })();
