@@ -46,7 +46,7 @@
     label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
-    "no-indent": "", break: "", divider: "", image: "src alt size align caption width",
+    "no-indent": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max", boxed: "", dialogue: "", annotation: "",
     "order-slots": "mode size",
@@ -252,7 +252,7 @@
 
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label)$/.test(name) ||
+    var alone = /^(notes|no-indent|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
@@ -381,12 +381,20 @@
         var valid = function (v) { return /^[1-9]\d{0,2}$/.test(v) && +v <= 400; };
         if (!valid(a.max) || (a.min && (!valid(a.min) || +a.min > +a.max))) return null;
         return "[answer-box::" + (a.min ? a.min + "-" : "") + a.max + "]";
+      case "page-ref":
+        if (!single || !validPageTarget(a.target) || !a.format || !a.fallback ||
+            a.format.length > 100 || a.fallback.length > 100 ||
+            /[<>\[\]\u0000-\u001f\uD800-\uDFFF]/u.test(a.format + a.fallback) ||
+            a.format.split("{n}").length !== 2) return null;
+        return plain ? a.fallback : "[page-ref-data " +
+          encodeURIComponent(JSON.stringify([a.target, a.format, a.fallback])) + "]";
       case "image":
+        if ("id" in a && (!single || !validPageTarget(a.id))) return null;
         if (!a.src || /[\s()<>"]/.test(a.src) || /^(?!https?:)[a-z][\w+.-]*:/i.test(a.src) || /[\[\]]/.test(a.alt || "")) return null;
         if (a.size && !/^(large|medium|small|full)$/.test(a.size)) return null;
         if (a.align && !/^(left|right|center)$/.test(a.align)) return null;
         if (a.width && !/^(?:[1-9]\d?|100)%$/.test(a.width)) return null;
-        var options = ["size", "align", "width", "caption"].filter(function (k) { return a[k]; })
+        var options = ["size", "align", "width", "caption", "id"].filter(function (k) { return a[k]; })
           .map(function (k) { return k + "=" + (k === "caption" ? JSON.stringify(a[k]) : a[k]); });
         return "![" + (a.alt || "") + "](" + a.src + ")" + (options.length ? "{" + options.join(" ") + "}" : "");
       case "order-slots": return compileOrderSlots(a, body, plain);
@@ -735,11 +743,12 @@
 
 
   // Optional image attributes are stored verbatim with the image in the DB.
-  var IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)\)(?:\{((?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*")(?:\s+(?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|caption="(?:\\.|[^"\\\r\n])*"))*)\})?/;
+  var IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)\)(?:\{((?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|id=[A-Za-z][A-Za-z0-9_-]{0,63}|caption="(?:\\.|[^"\\\r\n])*")(?:\s+(?:width=(?:[1-9]\d?|100)%|size=(?:large|medium|small|full)|align=(?:left|right|center)|id=[A-Za-z][A-Za-z0-9_-]{0,63}|caption="(?:\\.|[^"\\\r\n])*"))*)\})?/;
   var IMAGE_START_PATTERN = new RegExp("^" + IMAGE_PATTERN.source);
+  function validPageTarget(value) { return /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value || ""); }
   function imageAttributes(raw) {
     var attrs = {}, token;
-    var re = /(size|align|width)=(\w+%?)|caption="((?:\\.|[^"\\\r\n])*)"/g;
+    var re = /(size|align|width|id)=([\w-]+%?)|caption="((?:\\.|[^"\\\r\n])*)"/g;
     while ((token = re.exec(raw || ""))) {
       if (token[1]) attrs[token[1]] = token[2];
       else attrs.caption = token[3].replace(/\\(["\\])/g, "$1");
@@ -927,6 +936,15 @@
       }
       out = maybeWidenTrailingSpace(out, rem[0]);
 
+      if ((m = rem.match(/^\[page-ref-data ([^\s\]]{1,3000})\]/))) {
+        var ref;
+        try { ref = JSON.parse(decodeURIComponent(m[1])); } catch (_) { ref = null; }
+        if (Array.isArray(ref) && validPageTarget(ref[0]) && typeof ref[1] === "string" && typeof ref[2] === "string") {
+          out += '<span class="exam-page-ref" data-page-ref="' + esc(ref[0]) +
+            '" data-page-format="' + esc(ref[1]) + '">' + esc(ref[2]) + "</span>";
+          rem = rem.slice(m[0].length); continue;
+        }
+      }
       if ((m = rem.match(/^\uE176([busp])([wnx])\uE17A([^\r\n\uE177]*)\uE177/))) {
         var ordered = orderSlotsHtml(m[1], m[2], m[3], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
@@ -1115,7 +1133,8 @@
                   '"' + (m[1] ? ' title="' + esc(m[1]) + '"' : "") + ">";
         if (m[3]) {
           var size = attrs.size || (attrs.align === 'left' || attrs.align === 'right' ? 'medium' : 'auto');
-          out += '<span role="figure" class="exam-figure exam-figure-' + size + ' exam-figure-' +
+          out += '<span role="figure"' + (validPageTarget(attrs.id) ? ' data-page-target="' + esc(attrs.id) + '"' : '') +
+                 ' class="exam-figure exam-figure-' + size + ' exam-figure-' +
                  (attrs.align || 'center') + '">' + img +
                  (attrs.caption ? '<span class="exam-caption">' + esc(attrs.caption) + '</span>' : '') + '</span>';
         } else out += img;
