@@ -2246,13 +2246,14 @@
     var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
     var entries = [], preamble = [], current = null;
     var labelBody = "(?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+";
+    var bracketedLineMarker = /^\s*\{\{([\[［][0-9０-９]+[\]］])\}\}[ \t　]*(.*)$/;
     var labelPattern = "(" + labelBody + ")";
     var marker = new RegExp("^\\s*\\{\\{" + labelPattern + "\\}\\}[ \\t　]*(.*)$");
     var inlineBoundary = new RegExp("[ \\t　]+(?=\\{\\{" + labelPattern + "\\}\\})", "g");
     var outlined = new RegExp("^\\s*\\[question-outline\\]\\{\\{" + labelPattern + "\\}\\}\\[\\/question-outline\\][ \\t　]*(.*)$");
     function matchAnswerMarker(line) {
       var boxed = line.match(outlined);
-      if (!boxed) return line.match(marker);
+      if (!boxed) return line.match(marker) || (!blankAnswers && line.match(bracketedLineMarker));
       boxed.outline = true;
       return boxed;
     }
@@ -2343,7 +2344,9 @@
     });
     // Ambiguous headings or incomplete entries retain the original rendering.
     if (!entries.length || entries.some(function (entry) {
-      return !entry.lines.join("\n").trim() || entry.lines.some(function (line) {
+      return !entry.lines.join("\n").trim() || entry.lines.some(function (line, index) {
+        // A model-answer label can start the body of a bracketed writing task.
+        if (index === 0 && /^[\[［]/.test(entry.label) && /^\s*\{\{解答例\}\}/.test(line)) return false;
         // An outlined parent may intentionally carry explicit level-2/3 children.
         return (entry.outline ? /^\s*\{\{(?!\{)/ : /^\s*\{\{/).test(line);
       });
