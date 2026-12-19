@@ -1,0 +1,24 @@
+name: Apply verified Saitama booklet times
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/data/saitama-print-duration-20261219.sql'
+permissions:
+  contents: read
+concurrency:
+  group: exam-saitama-print-duration-20261219
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.107.0'
+          command: d1 execute medical-exam-db --remote --file=scripts/data/saitama-print-duration-20261219.sql
