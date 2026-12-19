@@ -14,7 +14,7 @@ for(const text of ['End. [[A]] Next sentence.', 'End.  [[A]]  Next sentence.', '
 for(const text of ['A [[1]] word.', 'Dr. [[A]] Smith', 'End. [[A]]', '([[A]]) Next sentence.']) {
   assert.doesNotMatch(M.render(text).html,/<\/span>&nbsp;&nbsp;/,text);
 }
-assert.match(M.render('End. [[A]], next sentence.').html, /&nbsp;&nbsp;<span class="blank-with-tail"><span class="blank-badge">A<\/span>,<\/span> next/);
+assert.match(M.render('End. [[A]], next sentence.').html, /&nbsp;&nbsp;<span class="blank-with-tail"><span class="blank-badge">Ａ<\/span>,<\/span> next/);
 console.log('PASS: two equal sentence gaps, existing spaces normalized, comma-followed blanks, abbreviations, word blanks and parentheses');
 if(process.argv.includes('--browser'))(async()=>{
   const {chromium}=require('../panel/node_modules/playwright');

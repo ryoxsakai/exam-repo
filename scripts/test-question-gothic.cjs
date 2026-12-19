@@ -25,10 +25,10 @@ for(const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz') {
  assert.equal(M.parseSections('{{設問}}\n{{'+letter+'}} Example')[0].text,'{{'+letter+'}} Example','source token stays ASCII');
 }
 const unchanged=M.render('A a [[A]] [[a]] ((A)) ((a)) (A) (a)').html;
-assert.match(unchanged,/blank-badge">A<\/span>/);assert.match(unchanged,/blank-badge">a<\/span>/);
+assert.match(unchanged,/blank-badge">Ａ<\/span>/);assert.match(unchanged,/blank-badge">ａ<\/span>/);
 assert.match(unchanged,/>Ⓐ<\/span>/);assert.match(unchanged,/>ⓐ<\/span>/);
 assert.match(unchanged,/marker-label">A<\/span>/);assert.match(unchanged,/marker-label">a<\/span>/);
-assert.doesNotMatch(unchanged,/[Ａａ]/);
+assert.equal((unchanged.match(/[Ａａ]/g)||[]).length,2);
 const letterSections=[{type:'設問',text:'{{A}} Parent\n{{{B}}} Child\n{{{{a}}}} Grand\n{{B}} Next'}, {type:'解答',text:'{{A}} ((a))\n{{B}} ((b))'}];
 const letterBefore=JSON.stringify(letterSections);
 assert.equal(JSON.stringify(api.renumberPrintSections(letterSections)),letterBefore);
@@ -59,7 +59,7 @@ assert.match(css,/\.question-badge \{[^}]*margin: 0;/);
 assert.match(css,/\.question-block-header > \.question-badge \{ margin-right: 1em; \}/);
 for(const file of ['index.html','setting/index.html','panel/index.html'])assert.match(read(file),/family=Kosugi(?:&|"|$)/);
 assert.match(read('worker/mcp.ts'),/resourceDomains: \[baseUrl\(url\), "https:\/\/fonts.googleapis.com", "https:\/\/fonts.gstatic.com"\]/);
-console.log('PASS: Gothic loading/fallback declarations, all hierarchy levels, digit-run boundaries, optimized answers, all ASCII letters display fullwidth, unchanged blanks/choices/parentheses, renumber identities and source');
+console.log('PASS: Gothic loading/fallback declarations, all hierarchy levels, digit-run boundaries, optimized answers, all ASCII letters display fullwidth, boxed label width, unchanged choices/parentheses, renumber identities and source');
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../panel/node_modules/playwright');
  let font;
