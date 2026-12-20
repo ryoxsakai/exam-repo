@@ -1,0 +1,21 @@
+name: Test boxed document layout
+on:
+  pull_request:
+    paths:
+      - "assets/js/markup*.js"
+      - "index.html"
+      - "scripts/test-boxed-document.cjs"
+      - "assets/js/print-booklet.js"
+      - "assets/css/main*.css"
+      - ".github/workflows/boxed-document-test.yml"
+jobs:
+  boxed-document:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-boxed-document.cjs

@@ -346,7 +346,26 @@ take over
 | 区切り線・単独行 | `[divider /]` | `----` |
 | 画像 | `[image src="/api/image/a.png" alt="図1" /]` | `![図1](/api/image/a.png)` |
 
+```
+
+### 枠付き文書・ポスター
+
+文単位の挿入枠 `[boxed]` とは別に、資料全体を本文幅の一つの枠で囲むには `[boxed layout="document"]` を使います。枠の前後を独立した行に置き、内側に罫線のない本文を記述します。用紙をまたぐ長い資料は分割できますが、見出しは直後の本文と離さないようにします。
+
 ```text
+[boxed layout="document"]
+[heading align="center"]Health Fair[/heading]
+
+[heading marker="arrow"]How to register[/heading]
+Please register before Friday.
+
+[heading marker="triangle"]Prepare [blank mode="parenthesis" label="5" /].[/heading]
+Bring the completed form.
+[/boxed]
+```
+
+枠内の `[heading]…[/heading]` は太字、`align="center"` は中央揃え、`marker="arrow"` は ➢、`marker="triangle"` は ▶ です。見出し中の `blank` などのインラインタグも有効です。見た目のために文字・空所の位置を動かしたり、記号を二重に入力したりしません。
+text
 [boxed]
 [circled label="A" /] This is the missing sentence.
 [/boxed]

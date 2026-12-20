@@ -48,7 +48,7 @@
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
-    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "", dialogue: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders", columns: "count widths", column: ""
@@ -476,7 +476,15 @@
       case "dialogue":
         return (!parent || parent === "column") && dialogueTurns(body)
           ? (plain ? body.replace(/^([ \t　]*)@@[ \t　]*/gm, "$1") : "[dialogue]" + body + "[/dialogue]") : null;
-      case "boxed": return "[boxed]" + body + "[/boxed]";
+      case "heading":
+        if (!body.trim() || (a.align !== undefined && a.align !== "center") ||
+            (a.marker !== undefined && !/^(arrow|triangle)$/.test(a.marker)) ||
+            (parent !== "boxed" && ("align" in a || "marker" in a))) return null;
+        return plain ? body : "[heading" + (a.align ? ' align="center"' : "") +
+          (a.marker ? ' marker="' + a.marker + '"' : "") + "]" + body + "[/heading]";
+      case "boxed":
+        if (a.layout !== undefined && a.layout !== "document") return null;
+        return plain && a.layout ? body : "[boxed" + (a.layout ? ' layout="document"' : "") + "]" + body + "[/boxed]";
       default: return null;
     }
   }
@@ -1643,6 +1651,38 @@
     };
   }
 
+  // A document is one flowing frame. Only each heading and its next text
+  // row stay together; the full document must be able to span pages.
+  function boxedDocumentHtml(lines, footnotes) {
+    var html = "", headingRun = "", gap = false;
+    function flush(next) {
+      if (headingRun) {
+        html += '<div class="exam-boxed-document-lead">' + headingRun + next + "</div>";
+        headingRun = "";
+      } else html += next;
+    }
+    lines.forEach(function (line) {
+      var row = line.trim();
+      if (!row) { gap = true; return; }
+      var heading = /^\[heading( align="center")?(?: marker="(arrow|triangle)")?\]([\s\S]+)\[\/heading\]$/.exec(row);
+      var spaced = gap ? " exam-boxed-document-gap" : "";
+      gap = false;
+      if (heading) {
+        var marker = heading[2] ? '<span aria-hidden="true" class="exam-boxed-document-marker">' +
+          (heading[2] === "arrow" ? "➢" : "▶") + "</span>" : "";
+        headingRun += '<div class="exam-boxed-document-heading' + spaced +
+          (heading[1] ? ' exam-boxed-document-title' : '') +
+          (marker ? ' exam-boxed-document-marked' : '') +
+          '" role="heading" aria-level="' + (heading[1] ? "4" : "5") + '">' +
+          marker + '<span>' + inline(heading[3], footnotes) + "</span></div>";
+      } else {
+        flush('<p class="exam-boxed-document-text' + spaced + '">' + inline(row, footnotes) + "</p>");
+      }
+    });
+    flush("");
+    return '<div class="exam-boxed-passage exam-boxed-document">' + html + "</div>";
+  }
+
   function paragraphLabelHtml(label, mode) {
     var content = mode === "bracket"
       ? '<span class="para-label-bracket">[' + esc(/^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label) + ']</span>'
@@ -1926,13 +1966,14 @@
       }
       // A boxed insertion unit is inline-marked prose, not another section.
       // Leave an unmatched, empty or nested start visible rather than swallowing text.
-      if (trimmed === "[boxed]") {
+      if (trimmed === "[boxed]" || trimmed === '[boxed layout="document"]') {
         var boxEnd = i + 1;
-        while (boxEnd < lines.length && !/^\[\/?boxed\]$/.test(lines[boxEnd].trim())) boxEnd++;
+        while (boxEnd < lines.length && !/^\[\/?boxed(?: layout="document")?\]$/.test(lines[boxEnd].trim())) boxEnd++;
         if (boxEnd < lines.length && lines[boxEnd].trim() === "[/boxed]") {
           var boxLines = lines.slice(i + 1, boxEnd);
           if (boxLines.some(function (row) { return row.trim(); })) {
-            html += '<div class="exam-boxed-passage">' +
+            html += trimmed === '[boxed layout="document"]' ? boxedDocumentHtml(boxLines, footnotes) :
+              '<div class="exam-boxed-passage">' +
               boxLines.map(function (row) {
                 var text = row.trim(), badge = text.match(/^\[([A-Z])\]$/);
                 return badge ? '<span class="para-badge">' + esc(badge[1]) + "</span>" : inline(text, footnotes);
