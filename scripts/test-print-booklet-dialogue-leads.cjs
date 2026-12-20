@@ -21,6 +21,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     const result = await page.evaluate(async () => {
       const area = document.querySelector("#print-area");
       const layouts = [];
+      const normalized = text => text.trim().replace(/\s+/g, " ");
       for (const [height, numbered] of [[905, false], [935, true], [963, false], [986, true]]) {
         const speech = Array.from({length: numbered ? 35 : 22}, (_, i) => `TURN${i} ` + "This is a short continuation running across lines without changing the shared speech column. ".repeat(2));
         const rows = speech.map((text, i) =>
@@ -53,7 +54,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
             const speech = row.querySelector(".exam-dialogue-speech").getBoundingClientRect();
             return (!label || name.left > label.right) && speech.left + .5 >= name.right;
           }),
-          complete: turns.map(turn => turn.textContent.trim()).join("|") === speech.map(s => s.trim()).join("|"),
+          complete: turns.map(turn => normalized(turn.textContent)).join("|") === speech.map(normalized).join("|"),
           minimum: Math.min(...turns.map(turn => turn.getBoundingClientRect().width)),
           maximum: Math.max(...turns.map(turn => turn.getBoundingClientRect().width)),
         });
