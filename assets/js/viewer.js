@@ -2228,25 +2228,41 @@
   // どのセクションか分からなくなると困るため常にラベルを出す。
   var LABEL_HIDABLE = ["問題", "本文", "設問"];
 
-  // An older answer line can contain a parent followed by several boxed children.
+  // A parent can be followed by several compact boxed child answers on one line.
   // Give each compact label/answer pair its own nonbreaking item, just as it was
   // intended to appear, without changing the stored spacing or arbitrary prose.
   function renderAnswerWithInlineBoxedChildren(text, options, optimize) {
     var ordinary = function (value) {
       return optimize ? renderOptimizedAnswers(value, options) : Markup.render(value, options).html;
     };
-    if (!/\[question-inverse\]/.test(text) || /##|:::/.test(text)) return ordinary(text);
+    if (!/\[question-(?:inverse|mark)\]/.test(text) || /##|:::/.test(text)) return ordinary(text);
     var pending = [], output = [], changed = false;
-    String(text).split("\n").forEach(function (line) {
-      var match = line.match(/^\s*(\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])[ \t　]+(\[question-inverse\].*)$/);
-      if (!match) { pending.push(line); return; }
-      var cells = match[2].trim().split(/[ \t]*　+[ \t]*(?=\[question-inverse\])/);
+    var lines = String(text).split("\n");
+    var parentOnly = /^\s*(?:\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])\s*$/;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i], joined = false, candidate = line;
+      // Mark-style children can occupy the line immediately after their parent.
+      if (parentOnly.test(line) && /^\s*\[question-mark\]/.test(lines[i + 1] || "")) {
+        candidate = line.trim() + " " + lines[i + 1].trim();
+        joined = true;
+      }
+      var match = candidate.match(/^\s*(\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])[ \t　]+(\[question-(?:inverse|mark)\].*)$/);
+      if (!match) { pending.push(line); continue; }
+      var markLook = match[2].indexOf("[question-mark]") === 0;
+      var cells = match[2].trim().split(/[ \t]*　+[ \t]*(?=\[question-(?:inverse|mark)\])/);
       var pairs = cells.map(function (cell) {
+        if (markLook) {
+          return cell.match(/^\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t]+(\(\([^()\s]+\)\)|\[circled\][^\[\]\s]+\[\/circled\])$/);
+        }
         return cell.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t]+(\(\([^()\s]+\)\)|\[circled\][^\[\]\s]+\[\/circled\]|[A-Za-z0-9’'-]+(?: [A-Za-z0-9’'-]+){0,2})$/);
       });
       if (pairs.length < 2 || pairs.some(function (pair, i) {
-        return !pair || Number(pair[1]) !== i + 1 || pair[2].length > 32;
-      })) { pending.push(line); return; }
+        if (!pair || pair[2].length > 32) return true;
+        var number = Number(pair[1].normalize("NFKC"));
+        if (!markLook) return number !== i + 1;
+        return i > 0 && number !== Number(pairs[i - 1][1].normalize("NFKC")) + 1;
+      })) { pending.push(line); continue; }
+      if (joined) i++;
       if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
       pending = [];
       changed = true;
@@ -2254,10 +2270,10 @@
         Markup.render(match[1], options).html +
         '<div class="exam-inline-child-answers">' + pairs.map(function (pair) {
           return '<span class="exam-inline-child-answer">' +
-            Markup.questionBadge({ label: pair[1], level: 2, inverse: true }) +
+            Markup.questionBadge({ label: pair[1], level: 2, inverse: !markLook, markLook: markLook }) +
             '<span>' + Markup.render(pair[2], options).html + '</span></span>';
         }).join("") + '</div></div>');
-    });
+    }
     if (!changed) return ordinary(text);
     if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
     return output.join("");
