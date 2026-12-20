@@ -1627,6 +1627,19 @@
       && !/[,，、;；]$|^(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+\))\s/.test(text);
   }
 
+  // Only an explicit whole-line heading may turn a sec paragraph into a title.
+  function secParagraphHtml(label, body, modifier, footnotes) {
+    var heading = /^\[heading\]([^\[\]]+)\[\/heading\]$/.exec(body.trim());
+    var title = heading && heading[1].trim();
+    return {
+      html: '<span class="blk sec-paragraph' + modifier + (title
+        ? ' body-title" role="heading" aria-level="4">'
+        : '">') + '<strong class="sec-paragraph-label">sec ' + esc(label) + '</strong>' +
+        (title ? '<b>' + inline(title, footnotes) + '</b>' : inline(body, footnotes)) + '</span>',
+      heading: !!title
+    };
+  }
+
   function paragraphLabelHtml(label, mode) {
     var content = mode === "bracket"
       ? '<span class="para-label-bracket">[' + esc(/^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label) + ']</span>'
@@ -1928,12 +1941,16 @@
       var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
         var label = explicitParagraph[2], hanging = explicitParagraph[4] === "true";
-        var paragraphBody = inline(trimmed.slice(explicitParagraph[0].length), footnotes);
+        var paragraphSource = trimmed.slice(explicitParagraph[0].length);
         var modifier = hanging ? "" : " paragraph-no-hang";
         if (explicitParagraph[1]) {
-          html += '<span class="blk sec-paragraph' + modifier + '"><strong class="sec-paragraph-label">sec ' +
-            esc(label) + '</strong>' + paragraphBody + '</span>';
-        } else if (label) {
+          var renderedSec = secParagraphHtml(label, paragraphSource, modifier, footnotes);
+          html += renderedSec.html;
+          paraStart = renderedSec.heading;
+          continue;
+        }
+        var paragraphBody = inline(paragraphSource, footnotes);
+        if (label) {
           html += '<span class="blk labelled-paragraph' + modifier + '">' + paragraphLabelHtml(label, explicitParagraph[3]) + paragraphBody + '</span>';
         } else {
           html += '<span class="blk' + (hanging ? " paragraph-first-indent" : "") + '">' + paragraphBody + '</span>';
@@ -1943,9 +1960,9 @@
       }
       var secParagraph = trimmed.match(SEC_PARAGRAPH_PREFIX);
       if (secParagraph) {
-        html += '<span class="blk sec-paragraph paragraph-no-hang"><strong class="sec-paragraph-label">sec ' +
-          esc(secParagraph[1]) + "</strong>" + inline(trimmed.slice(secParagraph[0].length), footnotes) + "</span>";
-        paraStart = false;
+        var legacySec = secParagraphHtml(secParagraph[1], trimmed.slice(secParagraph[0].length), " paragraph-no-hang", footnotes);
+        html += legacySec.html;
+        paraStart = legacySec.heading;
         continue;
       }
       var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket)")?\][ \t\u3000]+(?=\S)/);
@@ -2282,7 +2299,7 @@
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
     var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
-    t = t.replace(/^[ \t]*\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1");
+    t = t.replace(/^([ \t]*(?:sec [1-9]\d{0,2}[ \t\u3000]+)?)\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1$2");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
     t = t.replace(/\[question-mark\]\{\{\{[0-9０-９]{1,3}\}\}\}\[\/question-mark\]/g, " ");
