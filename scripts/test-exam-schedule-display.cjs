@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const read = path => fs.readFileSync(path, "utf8");
 const makeCtx = () => vm.createContext({ window: {}, UI: {}, Store: { getFavCollapsed: () => ({}) }, document: { addEventListener() {} } });
 function loadEntry(ctx, page) {
-  assert.match(read(page), /exam-schedule-display\.js\?v=single-intake-labels-20261220/);
+  assert.match(read(page), /exam-schedule-display\.js\?v=single-intake-labels-r2-20261220/);
   vm.runInContext(read("assets/js/exam-schedule-display.js"), ctx);
 }
 const viewer = makeCtx();
@@ -120,7 +120,8 @@ for (const [input, visible] of [
   [row("北里", 2020, "前期"), "問題"],
   [row("北里", 2021, "前期"), "問題"],
   [row("北里", 2022, "前期"), "前期"],
-  [row("北里", 2024, "前期"), "前期"],
+  [row("北里", 2023, "前期"), "問題"],
+  [row("北里", 2024, "前期"), "問題"],
   [row("北里", 2025, "前期"), "問題"],
   [row("北里", 2026, "前期"), "問題"],
   [row("岩手医科", 2017, "前期"), "問題"],
