@@ -9,12 +9,15 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith("/api/")) return route.fulfill({status: 404, body: ""});
-      if (url.pathname === "/") return route.fulfill({contentType: "text/html", body: '<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/markup-20261115asterisk.js"></script><script src="/assets/js/print-booklet.js"></script><div id="print-area" class="print-out fs-sm lh-3"></div>'});
+      if (url.pathname === "/") return route.fulfill({contentType: "text/html", body: '<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><div id="print-area" class="print-out fs-sm lh-3"></div>'});
       const file = path.resolve(root, "." + url.pathname);
       if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return route.fulfill({status:404,body:""});
       return route.fulfill({path:file});
     });
     await page.goto(origin);
+    for (const script of ["markup-20261115asterisk.js", "print-booklet.js"]) {
+      await page.addScriptTag({path: path.join(root, "assets", "js", script)});
+    }
     const result = await page.evaluate(async () => {
       const area = document.querySelector("#print-area");
       const layouts = [];
