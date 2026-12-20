@@ -346,7 +346,25 @@ take over
 | 区切り線・単独行 | `[divider /]` | `----` |
 | 画像 | `[image src="/api/image/a.png" alt="図1" /]` | `![図1](/api/image/a.png)` |
 
+```text
+[boxed]
+[circled label="A" /] This is the missing sentence.
+[/boxed]
+
+[image src="/api/image/a.png" alt="図1" size="medium" align="right" caption="年度別の推移" /]
 ```
+
+- 四角枠は原本のまとまりごとに分けます。枠内の装飾は有効です。枠の入れ子は使わず、印刷時は原則として枠内の改ページを避けます。
+- 番号で答える枠付きの語群は、同じ枠の中で各行を別の `[choice label="1" /]` から始めます。2項目以上なら、問題面で選択肢の最適化を有効にしたときに幅に応じて列が揃います。短い見出しを付ける場合は `[no-indent /]Word Box` のように開始タグの直前の行に置くと、印刷時も枠と一緒に扱います。挿入文や説明を含む枠は従来どおりです。
+- 画像は src を指定し、必要に応じて alt、caption、size（small、medium、large、full）、align（left、center、right）、width（1〜100%）を加えます。幅は画像の親要素に対する割合です。
+- 表は従来のMarkdown形式です。2行目に `| --- | :---: | ---: |` のように配置を指定し、セル内の縦棒は `\|` と書きます。表内の語注や選択肢も使えます。
+
+### 印刷ページの参照
+
+図版を `[image src="/api/image/map.png" alt="Map" id="map" /]` のように登録し、同じ大問の問題面から `[page-ref target="map" format="the map on Page {n}" fallback="the map" /]` で参照します。IDは英字で始め、英数字・ハイフン・アンダースコアを使います。同じ大問・印刷面ではIDを重複させないでください。
+
+`format` に `{n}` を1つ入れます。前後に文字を置けます（例：`Page {n}`、`{n}ページ`）。ページ番号付きの冊子印刷では改ページ確定後、表紙・白紙を処理した後の紙面の番号と一致させます。通常画面、ブラウザの直接印刷、ページ番号を付けない・参照先を外した出力では `fallback` だけを表示します。原本のページ番号を推測で保存し直しません。
+
 
 ### 枠付き文書・ポスター
 
@@ -365,24 +383,6 @@ Bring the completed form.
 ```
 
 枠内の `[heading]…[/heading]` は太字、`align="center"` は中央揃え、`marker="arrow"` は ➢、`marker="triangle"` は ▶ です。見出し中の `blank` などのインラインタグも有効です。見た目のために文字・空所の位置を動かしたり、記号を二重に入力したりしません。
-text
-[boxed]
-[circled label="A" /] This is the missing sentence.
-[/boxed]
-
-[image src="/api/image/a.png" alt="図1" size="medium" align="right" caption="年度別の推移" /]
-```
-
-- 四角枠は原本のまとまりごとに分けます。枠内の装飾は有効です。枠の入れ子は使わず、印刷時は原則として枠内の改ページを避けます。
-- 番号で答える枠付きの語群は、同じ枠の中で各行を別の `[choice label="1" /]` から始めます。2項目以上なら、問題面で選択肢の最適化を有効にしたときに幅に応じて列が揃います。短い見出しを付ける場合は `[no-indent /]Word Box` のように開始タグの直前の行に置くと、印刷時も枠と一緒に扱います。挿入文や説明を含む枠は従来どおりです。
-- 画像は src を指定し、必要に応じて alt、caption、size（small、medium、large、full）、align（left、center、right）、width（1〜100%）を加えます。幅は画像の親要素に対する割合です。
-- 表は従来のMarkdown形式です。2行目に `| --- | :---: | ---: |` のように配置を指定し、セル内の縦棒は `\|` と書きます。表内の語注や選択肢も使えます。
-
-### 印刷ページの参照
-
-図版を `[image src="/api/image/map.png" alt="Map" id="map" /]` のように登録し、同じ大問の問題面から `[page-ref target="map" format="the map on Page {n}" fallback="the map" /]` で参照します。IDは英字で始め、英数字・ハイフン・アンダースコアを使います。同じ大問・印刷面ではIDを重複させないでください。
-
-`format` に `{n}` を1つ入れます。前後に文字を置けます（例：`Page {n}`、`{n}ページ`）。ページ番号付きの冊子印刷では改ページ確定後、表紙・白紙を処理した後の紙面の番号と一致させます。通常画面、ブラウザの直接印刷、ページ番号を付けない・参照先を外した出力では `fallback` だけを表示します。原本のページ番号を推測で保存し直しません。
 
 ## 表と段組
 
