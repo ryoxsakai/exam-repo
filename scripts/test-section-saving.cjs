@@ -22,7 +22,7 @@ const browser = { console, document: { addEventListener() {} },
     escapeHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;') } };
 browser.window = browser;
 vm.createContext(browser);
-for (const file of ['store', 'markup', 'markup-toolbar', 'corpus', 'difficulty']) {
+for (const file of ['store', 'markup', 'exam-tag-toolbar', 'corpus', 'difficulty']) {
   vm.runInContext(read(`assets/js/${file}.js`), browser);
 }
 vm.runInContext(settingsSource.replace(initMarker, marker =>

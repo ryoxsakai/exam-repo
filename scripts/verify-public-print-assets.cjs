@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const {createHash} = require('node:crypto');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const index = fs.readFileSync('index.html');
-const files = ['index.html', 'assets/js/inline-question-edit.js', 'assets/js/markup-toolbar.js', 'assets/css/inline-question-edit.css', 'assets/js/api.js', 'assets/js/store.js', 'assets/js/viewer.js', 'assets/js/print-booklet.js', 'assets/vendor/pagedjs/paged.min.js',
+const files = ['index.html', 'assets/js/inline-question-edit.js', 'assets/js/exam-tag-toolbar.js', 'assets/css/inline-question-edit.css', 'assets/js/api.js', 'assets/js/store.js', 'assets/js/viewer.js', 'assets/js/print-booklet.js', 'assets/vendor/pagedjs/paged.min.js',
   index.toString().match(/href="(assets\/css\/main[^"?]+)/)[1],
   index.toString().match(/src="(assets\/js\/markup(?:\.js|-[^"?]+))/)[1],
   'setting/index.html', 'assets/js/settings.js',

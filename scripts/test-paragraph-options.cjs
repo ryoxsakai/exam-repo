@@ -64,7 +64,7 @@ assert.equal(fs.readFileSync('assets/css/main.css','utf8'),fs.readFileSync('asse
 console.log('PASS: valid/invalid attributes, canonical/legacy equivalence, safe slash break opportunities');
 if (!process.argv.includes('--browser')) process.exit();
 (async () => {
-  const { chromium } = require('../panel/node_modules/playwright');
+  const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
   const browser = await chromium.launch(process.env.PANEL_CHROMIUM ? {executablePath:process.env.PANEL_CHROMIUM} : {});
   try {
     const page = await browser.newPage({viewport:{width:390,height:850}});
@@ -107,6 +107,27 @@ if (!process.argv.includes('--browser')) process.exit();
       assert(markerOffsets.slice(0,markerRows.length).every(o=>near(o.x,24)),JSON.stringify({width,media,markerOffsets}));
       assert(near(markerOffsets.at(-2).x,0)); // explicit paragraph default
       assert(near(markerOffsets.at(-1).x,24)); // explicit first-line indent
+      const gapFixtures = [
+        '[paragraph label="1" /]', '[paragraph label="10" mode="boxed" indent="true" /]',
+        '[paragraph label="1" mode="bracket" /]', '[paragraph label="10" mode="bracket" indent="true" /]',
+        '[paragraph type="sec" label="1" /]', '[paragraph type="sec" label="10" indent="true" /]',
+        '[1]', '[mark label="1" /]'
+      ].map(label=>M.render(label+' '+copy,{paraNum:true,alignLeadingMarks:true}).html).join('');
+      await page.setContent('<style>' + fs.readFileSync('assets/css/main.css','utf8') +
+        '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+gapFixtures+'</div></div>');
+      const gaps = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
+        const label=row.querySelector('.para-badge,.para-label-bracket,.sec-paragraph-label,.mark-led-column');
+        const text=document.createRange();text.selectNodeContents(row.lastChild);
+        const [line,wrap]=text.getClientRects();
+        return {gap:line.left-label.getBoundingClientRect().right, first:line.left-row.getBoundingClientRect().left,
+          next:wrap.left-row.getBoundingClientRect().left, left:parseFloat(getComputedStyle(row).paddingLeft)};
+      }));
+      const [square,squareHang,bracket,bracketHang,sec,secHang,legacy,mark]=gaps;
+      assert(near(square.gap,10.4) && near(bracket.gap,20.8) && near(sec.gap,20.8),JSON.stringify({media,width,gaps}));
+      assert(near(squareHang.gap,17.76) && near(bracketHang.left,52.8) && near(secHang.left,80.8),JSON.stringify({media,width,gaps}));
+      assert(near(legacy.gap,19.2) && mark.first>55,JSON.stringify({media,width,gaps}));
+      for (const row of [squareHang,bracketHang,secHang,mark]) assert(near(row.first,row.next),JSON.stringify({width,media,gaps}));
+      for (const row of [square,bracket,sec,legacy]) assert(near(row.next,0),JSON.stringify({width,media,gaps}));
       if (media==='print') assert((await page.pdf({format:'A4'})).length>1000);
     }
   } finally { await browser.close(); }
