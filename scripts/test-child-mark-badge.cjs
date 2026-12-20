@@ -56,6 +56,24 @@ for(const optimizeAnswers of [true,false]) {
   assert.equal(containers(p),10);
  }
 }
+const paragraph=(label,mode,indent)=>'[paragraph label="'+label+'"'+(mode?' mode="'+mode+'"':'')+
+ (indent?' indent="'+indent+'"':'')+' /] A paragraph with words.';
+const para=paragraph('1','bracket','')+'\n'+paragraph('23','bracket','true')+'\n'+paragraph('Ⅳ','bracket','false')+'\n'+paragraph('2','','');
+const paraHtml=M.render(para).html;
+assert.match(paraHtml,/paragraph-no-hang.{0,160}class="para-label-bracket">.*?>1</s);
+assert.match(paraHtml,/class="blk labelled-paragraph".{0,120}class="para-label-bracket">.*?>23</s);
+assert.match(paraHtml,/class="para-label-bracket">.*?>Ⅳ</s);
+assert.match(paraHtml,/class="para-badge">2</);
+assert.equal(M.render(paragraph('1','boxed','')).html,M.render(paragraph('1','','')).html);
+assert.doesNotMatch(M.render('[1] Legacy.').html,/para-label-bracket/);
+assert.equal(M.strip(paragraph('1','bracket','')).trim(),'A paragraph with words.');
+for(const markup of ['[paragraph mode="bracket" /]', '[paragraph type="sec" label="1" mode="bracket" /]', '[paragraph label="1" mode="wrong" /]']){
+ assert.ok(M.render(markup+' Test.').warnings.length,markup);
+}
+for(const renumber of [false,true]){
+ const h=ctx.qa.buildPrintHtml({questions:[{question_number:1,problem_text:'{{本文}}\n'+para}]},{renumber});
+ assert.equal((h.match(/class="para-label-bracket"/g)||[]).length,3);
+}
 console.log('child mark look preserves hierarchy, number, and compact answers');
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('../panel/node_modules/playwright');const css=fs.readFileSync(path.join(root,'assets/css/main-20261118squareimages.css'),'utf8');
@@ -68,6 +86,17 @@ if(process.argv.includes('--browser'))(async()=>{
     return [s.fontSize,r.width,r.height,f.borderTopStyle,f.borderTopWidth,f.transform];
   }));
   assert.deepEqual(sample[0],sample[1],medium+' badge geometry');
+  await page.setContent('<style>'+css+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc">'+paraHtml+'</div></div>');
+  const paragraphLayout=await page.locator('.para-label-bracket, .para-badge').evaluateAll(items=>items.map(el=>({
+    content:el.textContent, width:el.getBoundingClientRect().width, border:getComputedStyle(el).borderTopStyle,
+    padding:parseFloat(getComputedStyle(el.closest('.labelled-paragraph')).paddingLeft)
+  })));
+  assert.deepEqual(paragraphLayout.map(x=>x.content),['[1]','[23]','[Ⅳ]','2']);
+  assert.ok(paragraphLayout.every(x=>x.width>0));
+  assert.deepEqual(paragraphLayout.map(x=>x.border),['none','none','none','solid']);
+  assert.equal(paragraphLayout[0].padding,0);
+  assert.ok(paragraphLayout[1].padding>0);
+  assert.equal(paragraphLayout[2].padding,0);
   const doc=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers:true});
   for(const width of [320,640]) {
    await page.setViewportSize({width,height:800});

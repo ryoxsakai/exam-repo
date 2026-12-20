@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent",
+    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
@@ -340,6 +340,8 @@
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
       case "paragraph":
+        if ("mode" in a && (!/^(boxed|bracket)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
+        var paragraphMode = a.mode === "bracket" ? ' mode="bracket"' : "";
         if ("indent" in a && !/^(true|false)$/.test(a.indent)) return null;
         var indentAttr = "indent" in a ? ' indent="' + a.indent + '"' : "";
         if ("label" in a) {
@@ -350,7 +352,7 @@
                 : "[paragraph type=“sec”]" + a.label + "[/paragraph]")) : null;
           }
           return /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label)
-            ? (plain ? " " : '[paragraph label="' + a.label + '"' + indentAttr + ']') : null;
+            ? (plain ? " " : '[paragraph label="' + a.label + '"' + paragraphMode + indentAttr + ']') : null;
         }
         if (single) return !a.type && !body ? (plain ? " " : '[paragraph' + (indentAttr || ' indent="false"') + ']') : null;
         if (a.type) {
@@ -1625,6 +1627,13 @@
       && !/[,，、;；]$|^(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+\))\s/.test(text);
   }
 
+  function paragraphLabelHtml(label, mode) {
+    var content = mode === "bracket"
+      ? '<span class="para-label-bracket"><span class="blank-edge">[</span>' + esc(label) + '<span class="blank-edge">]</span></span>'
+      : '<span class="para-badge">' + esc(label) + '</span>';
+    return '<span class="paragraph-label-column">' + content + '</span>';
+  }
+
   function render(text, opts) {
     var paraNum = opts && opts.paraNum;
     var footnotes = [];
@@ -1916,17 +1925,16 @@
       }
       // Numbered paragraphs wrap to the left edge unless indent=true.
       // Keep them in ordinary flow so a paragraph can span print pages.
-      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
+      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
-        var label = explicitParagraph[2], hanging = explicitParagraph[3] === "true";
+        var label = explicitParagraph[2], hanging = explicitParagraph[4] === "true";
         var paragraphBody = inline(trimmed.slice(explicitParagraph[0].length), footnotes);
         var modifier = hanging ? "" : " paragraph-no-hang";
         if (explicitParagraph[1]) {
           html += '<span class="blk sec-paragraph' + modifier + '"><strong class="sec-paragraph-label">sec ' +
             esc(label) + '</strong>' + paragraphBody + '</span>';
         } else if (label) {
-          html += '<span class="blk labelled-paragraph' + modifier + '"><span class="paragraph-label-column"><span class="para-badge">' +
-            esc(label) + '</span></span>' + paragraphBody + '</span>';
+          html += '<span class="blk labelled-paragraph' + modifier + '">' + paragraphLabelHtml(label, explicitParagraph[3]) + paragraphBody + '</span>';
         } else {
           html += '<span class="blk' + (hanging ? " paragraph-first-indent" : "") + '">' + paragraphBody + '</span>';
         }
@@ -1940,10 +1948,10 @@
         paraStart = false;
         continue;
       }
-      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"\][ \t\u3000]+(?=\S)/);
+      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket)")?\][ \t\u3000]+(?=\S)/);
       if (ordinaryParagraph) {
-        html += '<span class="blk labelled-paragraph paragraph-no-hang"><span class="paragraph-label-column"><span class="para-badge">' +
-          esc(ordinaryParagraph[1]) + '</span></span>' + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
+        html += '<span class="blk labelled-paragraph paragraph-no-hang">' +
+          paragraphLabelHtml(ordinaryParagraph[1], ordinaryParagraph[2]) + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
         paraStart = false;
         continue;
       }
