@@ -5,16 +5,18 @@
     const root = document.getElementById("exam-modal"), view = document.getElementById("exam-modal-body");
     const [openBtn,tabs,readBtn,editBtn,panel,qSelect,field,input,preview,show,tools,status,save,latest,latestText,reload,discard] =
       ["open","tabs","read","tab","panel","question","field","text","render","preview","tools","status","save","latest","latest-text","reload","discard"].map(node);
-    if (!openBtn || !panel) return null;
+    const toolbar=global.ExamMarkupToolbar;
+    if (!openBtn || !panel || !toolbar) return null;
     const drafts = new Map();
-    let owner,current,active,fields = [], editing = false, showing = false, conflict = false, busy = false, scroll = 0, epoch = 0;
+    let owner,current,active,fields = [], editing = false, showing = false, conflict = false, busy = false, uploading = false, scroll = 0, epoch = 0;
     function admin() {
       const user = global.Auth && Auth.getCurrentUser();
       return user && Auth.usesWebSession() && user.role === "admin" ? user.uid : null;
     }
     function layout() {
       const eligible = Boolean(owner && owner === admin() && current && current.questions.length);
-      tabs.hidden = !eligible; openBtn.hidden = !eligible || editing;
+      tabs.hidden = !eligible; openBtn.hidden = !eligible;
+      root.classList.toggle("exam-has-inline-editor",eligible);
       root.classList.toggle("exam-inline-editing",editing);
       readBtn.setAttribute("aria-pressed",String(!editing));
       editBtn.setAttribute("aria-pressed",String(editing));
@@ -24,12 +26,12 @@
     const url = () => "/api/exams/"+current.examId+"/questions/"+qSelect.value+"/inline-edit";
     function note(message,err) { status.textContent = message; status.classList.toggle("inline-edit-error",Boolean(err)); }
     function buttons() {
-      save.disabled = busy || !active || !drafts.has(key(active)) || conflict || Boolean(active.blocked);
-      field.disabled = busy || !fields.length; qSelect.disabled = busy;
-      input.disabled = busy || !active || Boolean(active.blocked);
-      show.disabled = !active;
-      reload.disabled = busy;
-      discard.disabled = busy || !active || !drafts.has(key(active));
+      save.disabled = busy || uploading || !active || !drafts.has(key(active)) || conflict || Boolean(active.blocked);
+      field.disabled = busy || uploading || !fields.length; qSelect.disabled = busy || uploading;
+      input.disabled = busy || uploading || !active || Boolean(active.blocked);
+      show.disabled = uploading || !active;
+      reload.disabled = busy || uploading;
+      discard.disabled = busy || uploading || !active || !drafts.has(key(active));
       tools.querySelectorAll("button").forEach(b => { b.disabled=input.disabled; });
     }
     function previewMode(on) {
@@ -79,14 +81,14 @@
       scroll=view.scrollTop; qSelect.replaceChildren();
       current.questions.forEach(q=>qSelect.add(new Option("大問"+q.label,q.number)));
       qSelect.parentElement.hidden=current.questions.length===1;
-      editing=true; layout(); editBtn.focus(); void load();
+      editing=true; layout(); editBtn.focus({preventScroll:true}); panel.scrollTop=0; void load();
     }
     function close(focus) {
       editing=false; active=null; ++epoch; layout();
-      if (focus) {view.scrollTop=scroll;readBtn.focus();}
+      if (focus) {readBtn.focus({preventScroll:true});view.scrollTop=scroll;}
     }
     openBtn.addEventListener("click",open); editBtn.addEventListener("click",open);
-    readBtn.addEventListener("click",()=>{if (!busy) close(true);});
+    readBtn.addEventListener("click",()=>{if (!busy && !uploading) close(true);});
     qSelect.addEventListener("change",()=>void load());
     field.addEventListener("change",()=>revealPart(fields.find(p=>p.id===field.value)));
     input.addEventListener("input",()=>{remember();if (!conflict && active) note(drafts.has(key(active))?"未保存":"変更した欄だけ保存します。");});
@@ -98,14 +100,41 @@
     discard.addEventListener("click",()=>{
       if (active && confirm("この欄の下書きを破棄しますか？")) {drafts.delete(key(active));revealPart(active);}
     });
-    const tagMap={underline:["[underlined]","[/underlined]"],blank:['[blank mode="parenthesis" /]',""],question:["[question]","[/question]"]};
+    function toolButton(label,title,id) {
+      const button=document.createElement("button");
+      button.type="button"; button.className="btn"; button.textContent=label; button.title=title;
+      button.dataset.inlineTag=id; button.disabled=true;
+      return button;
+    }
+    tools.replaceChildren(
+      ...toolbar.definitions.map((d,i)=>toolButton(d.l,d.t || (d.b.trim()+(d.a || "").trim()),String(i))),
+      toolButton("画像を選ぶ","画像をアップロードして挿入","upload")
+    );
+    // マウスでボタンを押しても選択を維持。タッチの横スワイプや Tab/Enter は妨げない。
+    tools.addEventListener("mousedown",e=>{
+      if (e.target.closest("[data-inline-tag]") && document.activeElement===input) e.preventDefault();
+    });
     tools.addEventListener("click",e=>{
-      const tag=tagMap[e.target.closest("[data-inline-tag]")?.dataset.inlineTag];
-      if (!tag || input.disabled) return;
-      const l=input.selectionStart,r=input.selectionEnd,[a,b]=tag;
-      input.setRangeText(a+(b?input.value.slice(l,r):"")+b,l,b?r:l,"end");
-      if (b && l===r) input.setSelectionRange(l+a.length,l+a.length);
-      input.focus(); remember(); note("未保存");
+      const button=e.target.closest("[data-inline-tag]");
+      if (!button || input.disabled) return;
+      const id=button.dataset.inlineTag;
+      if (id!=="upload") {
+        if (!toolbar.insert(input,toolbar.definitions[Number(id)])) note("文字数の上限を超えます。",true);
+        return;
+      }
+      if (owner!==admin()) return;
+      const part=active,ticket=epoch,range={start:input.selectionStart,end:input.selectionEnd};
+      toolbar.pickImage(async file=>{
+        if (ticket!==epoch || part!==active || showing || owner!==admin() || busy || uploading) return;
+        uploading=true; buttons(); note("画像をアップロード中…");
+        let snippet, error;
+        try { snippet=toolbar.imageSnippet((await global.Api.uploadImage(file)).path); }
+        catch(e) { error=e.message || "画像をアップロードできませんでした。"; }
+        finally {uploading=false; if (editing) buttons();}
+        if (!editing || ticket!==epoch || active!==part || owner!==admin()) return;
+        if (error) return note(error,true);
+        if (!toolbar.insert(input,snippet,range)) note("文字数の上限を超えます。",true);
+      });
     });
     save.addEventListener("click",async ()=>{
       if (save.disabled || owner!==admin()) return;

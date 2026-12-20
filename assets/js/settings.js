@@ -565,7 +565,7 @@
   function ingMarkupBar(key) {
     var h = '<div class="markup-bar">';
     MK_DEFS.forEach(function (bn, k) {
-      h += '<button class="btn sm" data-imk="' + key + ":" + k + '" title="' + esc(bn.t) + '">' + esc(bn.l) + "</button>";
+      h += '<button class="btn sm" data-imk="' + key + ":" + k + '" title="' + esc(bn.t || (bn.l + " " + bn.b.trim() + (bn.a || "").trim())) + '">' + esc(bn.l) + "</button>";
     });
     h += '<button class="btn sm" data-imkimg="' + key + '" title="画像を挿入（アップロード）"><i class="fa-solid fa-image"></i> 画像</button>';
     h += '<button class="btn sm link" data-syntax="1" title="記法の一覧と見え方"><i class="fa-solid fa-circle-question"></i> 記法一覧</button>';
@@ -626,8 +626,7 @@
         var p = b.getAttribute("data-imk").split(":");
         var ta = $('[data-isectext="' + p[0] + ":" + p[1] + '"]', root);
         if (!ta) return;
-        insertMarkup(ta, MK_DEFS[+p[2]].b, MK_DEFS[+p[2]].a, MK_DEFS[+p[2]].ls);
-        state.ing.questions[+p[0]].sections[+p[1]].text = ta.value;
+        ExamMarkupToolbar.insert(ta, MK_DEFS[+p[2]]);
       });
     });
     $all("[data-imkimg]", root).forEach(function (b) {
@@ -635,7 +634,7 @@
         var p = b.getAttribute("data-imkimg").split(":");
         var ta = $('[data-isectext="' + p[0] + ":" + p[1] + '"]', root);
         if (!ta) return;
-        pickImageInto(ta, function (val) { state.ing.questions[+p[0]].sections[+p[1]].text = val; });
+        pickImageInto(ta);
       });
     });
     $all("[data-syntax]", root).forEach(function (b) { b.addEventListener("click", openSyntaxModal); });
@@ -1686,45 +1685,11 @@
     });
     wireRegSection();
   }
-  // 記法ボタン定義（ラベルは最小限の表記）
-  var MK_DEFS = [
-    {"l": "問", "t": "問 [question][/question]", "b": "[question]", "a": "[/question]"},
-    {"l": "子問", "t": "子問 [question level=\"2\"][/question]", "b": "[question level=\"2\"]", "a": "[/question]"},
-    {"l": "孫問", "t": "孫問 [question level=\"3\"][/question]", "b": "[question level=\"3\"]", "a": "[/question]"},
-    {"l": "空所", "t": "空所 [blank][/blank]", "b": "[blank]", "a": "[/blank]"},
-    {"l": "広空所", "t": "広空所 [blank size=\"wide\"][/blank]", "b": "[blank size=\"wide\"]", "a": "[/blank]"},
-    {"l": "1行空所", "t": "1行空所 [blank size=\"full\"][/blank]", "b": "[blank size=\"full\"]", "a": "[/blank]"},
-    {"l": "選択", "t": "選択 [choice][/choice]", "b": "[choice]", "a": "[/choice]"},
-    {"l": "丸文字", "t": "丸文字 [circled][/circled]", "b": "[circled]", "a": "[/circled]"},
-    {"l": "蛍光", "t": "蛍光 [highlight][/highlight]", "b": "[highlight]", "a": "[/highlight]"},
-    {"l": "色", "t": "色 [highlight color=\"yellow\"][/highlight]", "b": "[highlight color=\"yellow\"]", "a": "[/highlight]"},
-    {"l": "二重", "t": "二重 [underlined style=\"double\"][/underlined]", "b": "[underlined style=\"double\"]", "a": "[/underlined]"},
-    {"l": "下線", "t": "下線 [underlined][/underlined]", "b": "[underlined]", "a": "[/underlined]"},
-    {"l": "番号付", "t": "番号付 [underlined label=\"(1)\"][/underlined]", "b": "[underlined label=\"(1)\"]", "a": "[/underlined]"},
-    {"l": "太字", "t": "太字 [bold][/bold]", "b": "[bold]", "a": "[/bold]"},
-    {"l": "語注", "t": "語注 [note meaning=\"訳\"][/note]", "b": "[note meaning=\"訳\"]", "a": "[/note]"},
-    {"l": "指定語注", "t": "指定語注 [note id=\"note1\" meaning=\"訳\"][/note]", "b": "[note id=\"note1\" meaning=\"訳\"]", "a": "[/note]"},
-    {"l": "注配置", "t": "注配置 [notes ref=\"note1\" /]", "b": "\n[notes ref=\"note1\" /]\n", "a": ""},
-    {"l": "自由注", "t": "自由注 [annotation][/annotation]", "b": "\n[annotation]\n", "a": "\n[/annotation]\n"},
-    {"l": "段落", "t": "段落 [paragraph][/paragraph]", "b": "[paragraph]", "a": "[/paragraph]", "ls": true},
-    {"l": "斜", "t": "斜 [italic][/italic]", "b": "[italic]", "a": "[/italic]"},
-    {"l": "出典", "t": "出典 [source][/source]", "b": "[source]", "a": "[/source]"},
-    {"l": "波線", "t": "波線 [underlined style=\"wavy\"][/underlined]", "b": "[underlined style=\"wavy\"]", "a": "[/underlined]"},
-    {"l": "上付", "t": "上付 [superscript][/superscript]", "b": "[superscript]", "a": "[/superscript]"},
-    {"l": "下付", "t": "下付 [subscript][/subscript]", "b": "[subscript]", "a": "[/subscript]"},
-    {"l": "詰め", "t": "詰め [no-indent /]", "b": "[no-indent /]", "a": "", "ls": true},
-    {"l": "改行", "t": "改行 [break /]", "b": "[break /]", "a": ""},
-    {"l": "区切", "t": "区切 [divider /]", "b": "\n[divider /]\n", "a": ""},
-    {"l": "語群", "t": "語群（1行1項目、またはタグと同じ行にまとめて入力）", "b": "\n[word-bank]\n", "a": "\n[/word-bank]\n"},
-    {"l": "枠", "t": "枠 [boxed][/boxed]", "b": "\n[boxed]\n", "a": "\n[/boxed]\n"},
-    {"l": "罫線", "t": "罫線 [answer-lines rows=\"3\" /]", "b": "\n[answer-lines rows=\"3\" /]\n", "a": ""},
-    {"l": "マス", "t": "マス [answer-box max=\"100\" /]", "b": "\n[answer-box max=\"100\" /]\n", "a": ""},
-    { l: "表",   t: "表（Markdown記法。| でセル区切り）", b: "\n| 見出し1 | 見出し2 |\n| --- | --- |\n| 　 | 　 |\n| 　 | 　 |\n", a: "" }
-  ];
+  var MK_DEFS = ExamMarkupToolbar.definitions;
   function markupBar(i) {
     var h = '<div class="markup-bar">';
     MK_DEFS.forEach(function (bn, k) {
-      h += '<button class="btn sm" data-mk="' + i + ":" + k + '" title="' + esc(bn.t) + '">' + esc(bn.l) + "</button>";
+      h += '<button class="btn sm" data-mk="' + i + ":" + k + '" title="' + esc(bn.t || (bn.l + " " + bn.b.trim() + (bn.a || "").trim())) + '">' + esc(bn.l) + "</button>";
     });
     h += '<button class="btn sm" data-mkimg="' + i + '" title="画像を挿入（アップロード）"><i class="fa-solid fa-image"></i> 画像</button>';
     h += '<button class="btn sm link" data-syntax="1" title="記法の一覧と見え方"><i class="fa-solid fa-circle-question"></i> 記法一覧</button>';
@@ -1732,21 +1697,17 @@
     return h;
   }
   // 画像ファイルを選択→R2へアップロード→記法 [image … /] を ta に挿入
-  function pickImageInto(ta, onDone) {
+  function pickImageInto(ta) {
     if (!Store.getWorkerUrl()) { toast("Worker URL が未設定です（接続設定タブ）", "err"); return; }
-    var inp = document.createElement("input");
-    inp.type = "file"; inp.accept = "image/*";
-    inp.addEventListener("change", function () {
-      var f = inp.files && inp.files[0];
-      if (!f) return;
+    ExamMarkupToolbar.pickImage(function (f) {
+      var range = {start: ta.selectionStart, end: ta.selectionEnd};
       toast("画像をアップロード中…", "ok");
       Api.uploadImage(f).then(function (r) {
-        insertMarkup(ta, '[image src="' + r.path + '" alt="図" /]', "");
-        if (onDone) onDone(ta.value);
+        if (!ta.isConnected) return;
+        ExamMarkupToolbar.insert(ta, ExamMarkupToolbar.imageSnippet(r.path), range);
         toast("画像を挿入しました", "ok");
       }).catch(function (e) { toast(e.message || "アップロードに失敗しました", "err"); });
     });
-    inp.click();
   }
   function wireRegSection() {
     var c = el("reg-sections");
@@ -1768,16 +1729,14 @@
         var parts = b.getAttribute("data-mk").split(":");
         var i = Number(parts[0]), k = Number(parts[1]);
         var ta = $('[data-sectext="' + i + '"]', c);
-        insertMarkup(ta, MK_DEFS[k].b, MK_DEFS[k].a, MK_DEFS[k].ls);
-        state.reg.sections[i].text = ta.value;
-        saveDraft();
+        ExamMarkupToolbar.insert(ta, MK_DEFS[k]);
       });
     });
     $all("[data-mkimg]", c).forEach(function (b) {
       b.addEventListener("click", function () {
         var i = Number(b.getAttribute("data-mkimg"));
         var ta = $('[data-sectext="' + i + '"]', c);
-        pickImageInto(ta, function (val) { state.reg.sections[i].text = val; saveDraft(); });
+        pickImageInto(ta);
       });
     });
     $all("[data-syntax]", c).forEach(function (b) { b.addEventListener("click", openSyntaxModal); });
@@ -1900,25 +1859,6 @@
     var tmp = state.reg.sections[i]; state.reg.sections[i] = state.reg.sections[j]; state.reg.sections[j] = tmp;
     renderReg();
     saveDraft();
-  }
-  // テキストエリアにマークアップ挿入。選択範囲を before/after で囲む。
-  // 選択なしの場合は before|after の中央にカーソルを置く（例: 空所 [[ | ]]）。
-  // lineStart=true のときは選択を無視し、カーソル行の行頭に before を挿入（例: ++ 段落マーカー）。
-  function insertMarkup(ta, before, after, lineStart) {
-    ta.focus();
-    var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
-    if (lineStart) {
-      var ls = v.lastIndexOf("\n", s - 1) + 1;  // カーソル行の行頭位置
-      ta.value = v.slice(0, ls) + before + after + v.slice(ls);
-      ta.selectionStart = ta.selectionEnd = ls + before.length;  // before と after の間にカーソル
-      ta.focus();
-      return;
-    }
-    var sel = v.slice(s, e);
-    ta.value = v.slice(0, s) + before + sel + after + v.slice(e);
-    var caret = sel ? s + before.length + sel.length + after.length : s + before.length;
-    ta.selectionStart = ta.selectionEnd = caret;
-    ta.focus();
   }
   function collectReg() {
     var year = el("reg-year").value, uni = el("reg-university").value, sched = el("reg-schedule").value;

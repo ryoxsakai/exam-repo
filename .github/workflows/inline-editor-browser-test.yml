@@ -1,0 +1,29 @@
+name: Exam inline editor browser
+on:
+  pull_request:
+    paths: &editor_paths
+      - 'index.html'
+      - 'setting/index.html'
+      - 'assets/css/inline-question-edit.css'
+      - 'assets/js/inline-question-edit.js'
+      - 'assets/js/markup-toolbar.js'
+      - 'assets/js/settings.js'
+      - 'scripts/test-inline-question-editor-browser.cjs'
+      - '.github/workflows/inline-editor-browser-test.yml'
+  push:
+    branches: [main]
+    paths: *editor_paths
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-inline-question-editor-browser.cjs

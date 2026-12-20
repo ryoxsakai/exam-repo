@@ -2,15 +2,23 @@
 .inline-edit-tabs{display:flex;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);flex:none}
 .inline-edit-tabs button{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;min-height:44px;padding:0 14px;color:inherit;font:inherit;cursor:pointer}
 .inline-edit-tabs [aria-pressed="true"]{border-bottom-color:var(--emerald-dark);font-weight:700}
-.exam-inline-editing #exam-modal-foot,.exam-inline-editing #exam-shortcuts,
-.exam-inline-editing #exam-favorite,.exam-inline-editing #exam-fontsize,
-.exam-inline-editing #exam-copy,.exam-inline-editing #exam-print{display:none!important}
+/* 管理者は表示・編集ともに同じ外枠とヘッダー。切替はスクロール領域だけ。 */
+#exam-modal.exam-has-inline-editor{--exam-dialog-top:max(6dvh,env(safe-area-inset-top));--exam-dialog-bottom:max(16px,env(safe-area-inset-bottom));padding-top:var(--exam-dialog-top);padding-bottom:var(--exam-dialog-bottom)}
+#exam-modal.exam-has-inline-editor>.modal{height:calc(100dvh - var(--exam-dialog-top) - var(--exam-dialog-bottom));max-height:none}
+#exam-modal.exam-has-inline-editor .modal-head{flex:none}
+#exam-modal.exam-has-inline-editor .modal-body{min-width:0;min-height:0}
+.exam-inline-editing #exam-modal-foot,.exam-inline-editing #exam-shortcuts{display:none!important}
+.exam-inline-editing :is(#exam-inline-open,#exam-favorite,#exam-fontsize,#exam-copy,#exam-print){visibility:hidden}
 .inline-edit-panel{min-height:0;overscroll-behavior:contain}
-.inline-edit-filters,.inline-edit-modes,.inline-edit-footer,#exam-inline-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inline-edit-filters,.inline-edit-modes,.inline-edit-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .inline-edit-filters label{display:grid;gap:4px;min-width:10rem;font-size:13px;font-weight:600}
 .inline-edit-filters select,.inline-edit-panel textarea{font:inherit;font-size:16px;color:inherit;background:var(--surface,#fff);border:1px solid var(--line,#d2d9dc);border-radius:8px}
 .inline-edit-filters select{min-height:44px;padding:5px 12px}
-.inline-edit-modes{margin:12px 0}
+.inline-edit-modes{margin:12px 0 8px}
+#exam-inline-tools.markup-bar{display:flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y;scrollbar-width:thin;padding:3px;margin:0 0 8px}
+#exam-inline-tools.markup-bar::-webkit-scrollbar{display:block;height:6px}
+#exam-inline-tools .btn{flex:0 0 auto;white-space:nowrap;padding-inline:12px;font-size:13px}
+#exam-inline-tools .btn:focus-visible{outline-offset:-2px}
 .inline-edit-panel button{min-height:44px}
 .inline-edit-panel textarea{width:100%;display:block;box-sizing:border-box;resize:vertical;min-height:9rem;padding:12px;line-height:1.6}
 #exam-inline-render{min-height:9rem;padding:12px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
@@ -20,10 +28,8 @@
 #exam-inline-latest-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto}
 #exam-inline-latest{margin-top:12px}
 @media(max-width:600px){
-  #exam-modal.exam-inline-editing{padding:max(5px,env(safe-area-inset-top)) 5px max(5px,env(safe-area-inset-bottom))}
-  #exam-modal.exam-inline-editing .modal{max-height:calc(100dvh - max(5px,env(safe-area-inset-top)) - max(5px,env(safe-area-inset-bottom)));border-radius:12px}
-  #exam-modal.exam-inline-editing .modal-head h3{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
-  #exam-modal .modal-head #exam-inline-open,#exam-modal.exam-inline-editing .modal-head [data-close]{width:44px;height:44px;flex:0 0 44px}
+  #exam-modal.exam-has-inline-editor{--exam-dialog-top:max(5px,env(safe-area-inset-top));--exam-dialog-bottom:max(5px,env(safe-area-inset-bottom));padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right))}
+  #exam-modal.exam-has-inline-editor>.modal{border-radius:12px}
   .inline-edit-panel{padding:12px}
   .inline-edit-filters label{flex:1 1 8rem;min-width:0}
   .inline-edit-panel textarea{min-height:8rem;max-height:45dvh}
@@ -32,9 +38,9 @@
 }
 @media print{.inline-edit-panel,.inline-edit-tabs,#exam-inline-open{display:none!important}}
 @media(max-width:600px){
-  #exam-modal:not(.exam-inline-editing) .modal-head{flex-wrap:wrap;column-gap:5px;row-gap:2px}
-  #exam-modal:not(.exam-inline-editing) .modal-head h3{flex:1 1 calc(100% - 26px);min-width:0;display:block;white-space:normal}
-  #exam-modal:not(.exam-inline-editing) .modal-head .spacer{flex:1 1 0}
-  #exam-modal:not(.exam-inline-editing) .modal-head .icon-btn,#exam-modal-foot .icon-btn{width:44px;height:44px;flex:0 0 44px}
-  #exam-modal:not(.exam-inline-editing) .modal-body{padding:12px}
+  #exam-modal .modal-head{flex-wrap:wrap;column-gap:5px;row-gap:2px}
+  #exam-modal .modal-head h3{flex:1 1 calc(100% - 26px);min-width:0;display:block;white-space:normal}
+  #exam-modal .modal-head .spacer{flex:1 1 0}
+  #exam-modal .modal-head .icon-btn,#exam-modal-foot .icon-btn{width:44px;height:44px;flex:0 0 44px}
+  #exam-modal .modal-body{padding:12px}
 }
