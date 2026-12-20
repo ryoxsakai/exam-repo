@@ -6,13 +6,14 @@ const index = fs.readFileSync('index.html');
 const files = ['index.html', 'assets/js/inline-question-edit.js', 'assets/css/inline-question-edit.css', 'assets/js/api.js', 'assets/js/store.js', 'assets/js/viewer.js', 'assets/js/print-booklet.js', 'assets/vendor/pagedjs/paged.min.js',
   index.toString().match(/href="(assets\/css\/main[^"?]+)/)[1],
   index.toString().match(/src="(assets\/js\/markup[^"?]+)/)[1],
-  'setting/index.html', 'assets/js/settings.js'];
+  'setting/index.html', 'assets/js/settings.js',
+  'assets/js/exam-schedule-display.js', 'qr/index.html', 'qr/qr.js'];
 const expected = new Map(files.map(file => [file, hash(fs.readFileSync(file))]));
 (async () => {
   for (let attempt = 1; attempt <= 20; attempt++) {
     try {
       const results = await Promise.all(files.map(async file => {
-        const url = new URL(file === 'index.html' ? '/' : '/' + file, 'https://exam.lrnr.jp');
+        const url = new URL(file === 'index.html' ? '/' : file === 'qr/index.html' ? '/qr/' : '/' + file, 'https://exam.lrnr.jp');
         url.searchParams.set('verify', `${process.env.GITHUB_SHA || 'local'}-${attempt}`);
         const response = await fetch(url, {signal: AbortSignal.timeout(20000), cache: 'no-store'});
         if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);

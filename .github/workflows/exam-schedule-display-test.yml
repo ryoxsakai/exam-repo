@@ -1,0 +1,19 @@
+name: Verify Exam stage labels
+on:
+  pull_request:
+    paths:
+      - "assets/js/exam-schedule-display.js"
+      - "assets/js/viewer.js"
+      - "index.html"
+      - "qr/**"
+      - "scripts/test-exam-schedule-display.cjs"
+      - ".github/workflows/exam-schedule-display-test.yml"
+jobs:
+  exam-schedule-display:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/test-exam-schedule-display.cjs
