@@ -348,8 +348,8 @@
             !("indent" in a) && /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label || "")
             ? (plain ? "[" + a.label + "]" : '[paragraph label="' + a.label + '" mode="bracket" inline="true"/]') : null;
         }
-        if ("mode" in a && (!/^(boxed|bracket)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
-        var paragraphMode = a.mode === "bracket" ? ' mode="bracket"' : "";
+        if ("mode" in a && (!/^(boxed|bracket|pcolon|colon)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
+        var paragraphMode = a.mode === "bracket" || a.mode === "pcolon" || a.mode === "colon" ? ' mode="' + a.mode + '"' : "";
         if ("indent" in a && !/^(true|false)$/.test(a.indent)) return null;
         var indentAttr = "indent" in a ? ' indent="' + a.indent + '"' : "";
         if ("label" in a) {
@@ -359,7 +359,7 @@
                 ? '[paragraph type="sec" label="' + a.label + '"' + indentAttr + ']'
                 : "[paragraph type=“sec”]" + a.label + "[/paragraph]")) : null;
           }
-          return /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label)
+          return (a.mode === "pcolon" ? /^[1-9]\d{0,2}$/ : /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/).test(a.label)
             ? (plain ? " " : '[paragraph label="' + a.label + '"' + paragraphMode + indentAttr + ']') : null;
         }
         if (single) return !a.type && !body ? (plain ? " " : '[paragraph' + (indentAttr || ' indent="false"') + ']') : null;
@@ -549,8 +549,8 @@
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
             else {
-              var curvedIndent = rest.match(/^indent=“(true|false)”(?=\s|$)/);
-              if (curvedIndent) attr = [curvedIndent[0], "indent", curvedIndent[1]];
+              var curvedParagraphOption = rest.match(/^(indent|mode)=“([^”\r\n]*)”(?=\s|$)/);
+              if (curvedParagraphOption) attr = curvedParagraphOption;
             }
           }
           if (!attr && /^(insert-slot|paragraph|choice|circled|syllable)$/.test(name)) {
@@ -1715,8 +1715,23 @@
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
+  function colonParagraphLabelHtml(label, mode) {
+    return '<strong class="para-label-colon">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
+  }
+
+  function labelledParagraphHtml(label, mode, hanging, body) {
+    // Keep the original inline space and flush-left wrap for a plain P1: lead.
+    if ((mode === "pcolon" || mode === "colon") && !hanging) {
+      return '<span class="blk">' + colonParagraphLabelHtml(label, mode) + ' ' + body + '</span>';
+    }
+    return '<span class="blk labelled-paragraph' + (hanging ? '' : ' paragraph-no-hang') + '">' +
+      paragraphLabelHtml(label, mode) + body + '</span>';
+  }
+
   function paragraphLabelHtml(label, mode) {
-    var content = mode === "bracket"
+    var content = mode === "pcolon" || mode === "colon"
+      ? colonParagraphLabelHtml(label, mode)
+      : mode === "bracket"
       ? bracketParagraphLabelHtml(label, false)
       : '<span class="para-badge">' + esc(label) + '</span>';
     return '<span class="paragraph-label-column">' + content + '</span>';
@@ -2019,7 +2034,7 @@
       }
       // Numbered paragraphs wrap to the left edge unless indent=true.
       // Keep them in ordinary flow so a paragraph can span print pages.
-      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
+      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket|pcolon|colon)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
         var label = explicitParagraph[2], hanging = explicitParagraph[4] === "true";
         var paragraphSource = trimmed.slice(explicitParagraph[0].length);
@@ -2032,7 +2047,7 @@
         }
         var paragraphBody = inline(paragraphSource, footnotes);
         if (label) {
-          html += '<span class="blk labelled-paragraph' + modifier + '">' + paragraphLabelHtml(label, explicitParagraph[3]) + paragraphBody + '</span>';
+          html += labelledParagraphHtml(label, explicitParagraph[3], hanging, paragraphBody);
         } else {
           html += '<span class="blk' + (hanging ? " paragraph-first-indent" : "") + '">' + paragraphBody + '</span>';
         }
@@ -2046,10 +2061,10 @@
         paraStart = legacySec.heading;
         continue;
       }
-      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket)")?\][ \t\u3000]+(?=\S)/);
+      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket|pcolon|colon)")?\][ \t\u3000]+(?=\S)/);
       if (ordinaryParagraph) {
-        html += '<span class="blk labelled-paragraph paragraph-no-hang">' +
-          paragraphLabelHtml(ordinaryParagraph[1], ordinaryParagraph[2]) + inline(trimmed.slice(ordinaryParagraph[0].length), footnotes) + "</span>";
+        html += labelledParagraphHtml(ordinaryParagraph[1], ordinaryParagraph[2], false,
+          inline(trimmed.slice(ordinaryParagraph[0].length), footnotes));
         paraStart = false;
         continue;
       }
