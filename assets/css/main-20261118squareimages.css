@@ -1926,6 +1926,24 @@ exam-word-bank.word-bank-boxed,
   .exam-boxed-passage { border-color: #000; }
 }
 
+/* Full-width boxed documents keep ordinary print flow; only a heading
+   and the start of its section should move together to the next page. */
+.exam-boxed-document {
+  width: 100%;
+  padding: .75em 1em;
+  break-inside: auto;
+  page-break-inside: auto;
+  overflow-wrap: break-word;
+}
+.exam-boxed-document-lead { break-inside: avoid; page-break-inside: avoid; }
+.exam-boxed-document-heading { font-weight: bold; }
+.exam-boxed-document-title { text-align: center; font-size: 1.16em; margin-block-end: .25em; }
+.exam-boxed-document-marked { position: relative; padding-inline-start: 1.3em; }
+.exam-boxed-document-marker { position: absolute; inset-inline-start: 0; }
+.exam-boxed-document-text { margin: 0; text-indent: 0; orphans: 2; widows: 2; }
+.exam-boxed-document-gap { margin-block-start: .6em; }
+.exam-boxed-document-lead + .exam-boxed-document-lead { margin-block-start: .6em; }
+
 /* A fixed label column with ordinary, paginatable inline text. */
 .exam-doc .blk:is(.labelled-paragraph,.sec-paragraph) {
   --paragraph-label-gap: 1.3em;

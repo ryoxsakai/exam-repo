@@ -365,6 +365,25 @@ take over
 
 `format` に `{n}` を1つ入れます。前後に文字を置けます（例：`Page {n}`、`{n}ページ`）。ページ番号付きの冊子印刷では改ページ確定後、表紙・白紙を処理した後の紙面の番号と一致させます。通常画面、ブラウザの直接印刷、ページ番号を付けない・参照先を外した出力では `fallback` だけを表示します。原本のページ番号を推測で保存し直しません。
 
+
+### 枠付き文書・ポスター
+
+文単位の挿入枠 `[boxed]` とは別に、資料全体を本文幅の一つの枠で囲むには `[boxed layout="document"]` を使います。枠の前後を独立した行に置き、内側に罫線のない本文を記述します。用紙をまたぐ長い資料は分割できますが、見出しは直後の本文と離さないようにします。
+
+```text
+[boxed layout="document"]
+[heading align="center"]Health Fair[/heading]
+
+[heading marker="arrow"]How to register[/heading]
+Please register before Friday.
+
+[heading marker="triangle"]Prepare [blank mode="parenthesis" label="5" /].[/heading]
+Bring the completed form.
+[/boxed]
+```
+
+枠内の `[heading]…[/heading]` は太字、`align="center"` は中央揃え、`marker="arrow"` は ➢、`marker="triangle"` は ▶ です。見出し中の `blank` などのインラインタグも有効です。見た目のために文字・空所の位置を動かしたり、記号を二重に入力したりしません。
+
 ## 表と段組
 
 行と列の対応に意味があるものは表、文章や図を紙面に並べるだけなら段組を使います。開始・終了タグはそれぞれ単独の行に置きます。
