@@ -105,11 +105,14 @@ if(process.argv.includes('--browser'))(async()=>{
   const layout=await page.locator('.exam-doc .blk').evaluateAll(blocks=>blocks.map(block=>{
     const label=block.firstElementChild, b=getComputedStyle(block), s=label&&getComputedStyle(label);
     return {padding:parseFloat(b.paddingLeft)/parseFloat(b.fontSize), indent:parseFloat(b.textIndent)/parseFloat(b.fontSize),
-      margin:s?parseFloat(s.marginInlineEnd)/parseFloat(s.fontSize):0};
+      margin:s?parseFloat(s.marginInlineEnd)/parseFloat(s.fontSize):0,labelStyle:s?.fontStyle,bodyStyle:b.fontStyle};
   }));
   const close=(value,expected)=>assert.ok(Math.abs(value-expected)<.02,medium+': '+value+' != '+expected);
   for(const row of layout.slice(0,3)){close(row.margin,1.3);close(row.padding,0);}
   for(const [i,width] of [3.3,3.3,5.05].entries()){close(layout[i+3].padding,width);close(layout[i+3].indent,-width);}
+  assert.deepEqual([layout[2].labelStyle,layout[5].labelStyle],['italic','italic']);
+  assert.ok(layout.every(row=>row.bodyStyle==='normal'));
+  assert.equal(layout[0].labelStyle,'normal');
   close(layout[6].margin,4);close(layout[7].margin,0);close(layout[8].padding,0);close(layout[8].indent,0);
   const doc=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers:true});
   for(const width of [320,640]) {
