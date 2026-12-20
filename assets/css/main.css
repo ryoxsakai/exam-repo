@@ -1945,7 +1945,7 @@ exam-word-bank.word-bank-boxed,
 .exam-boxed-document-lead + .exam-boxed-document-lead { margin-block-start: .6em; }
 
 /* A fixed label column with ordinary, paginatable inline text. */
-.exam-doc .blk:is(.labelled-paragraph,.sec-paragraph) {
+.exam-doc .blk:is(.labelled-paragraph,.sec-paragraph,.mark-led-paragraph) {
   --paragraph-label-gap: 1.3em;
 }
 .exam-doc .blk.sec-paragraph {

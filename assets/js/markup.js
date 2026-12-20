@@ -2252,7 +2252,7 @@
         /^(?:@@\s*)?\[\[(\uE170[0-9０-９]{1,3})\]\][ \t\u3000]*(\S.*)$/.exec(trimmed);
       if (leadingMark && !/^(?:\[\[|\[circled\]|[（(]{2})/.test(leadingMark[2])) {
         html += '<span class="blk mark-led-paragraph"><span class="mark-led-column">' +
-          blankHtml(leadingMark[1]) + '</span>' + inline(leadingMark[2], footnotes) + '</span>';
+          blankHtml(leadingMark[1]) + ' </span>' + inline(leadingMark[2], footnotes) + '</span>';
         paraStart = false;
         continue;
       }
