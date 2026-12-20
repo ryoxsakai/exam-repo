@@ -151,9 +151,10 @@
       const grid=make('div','exam-grid');
       for (const row of items) {
         const b=make('button','exam'); b.type='button';
-        b.setAttribute('aria-label',row.university_name+' '+displaySchedule(row));
+        const visibleSchedule = displaySchedule(row);
+        b.setAttribute('aria-label',row.university_name+' '+visibleSchedule);
         b.append(make('span','exam-name',row.university_name));
-        if (dateCount.get(row.university_name)>1 || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',displaySchedule(row)));
+        if (visibleSchedule !== row.schedule || dateCount.get(row.university_name)>1 || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',visibleSchedule));
         b.addEventListener('click',()=>showQr(row,b));
         grid.append(b);
       }
