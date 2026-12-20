@@ -5,6 +5,14 @@
   "use strict";
   var el = UI.el, $ = UI.$, $all = UI.$all, create = UI.create, esc = UI.escapeHtml;
 
+  function displaySchedule(university, year, schedule) {
+    return globalThis.ExamScheduleDisplay?.label(university, year, schedule) ?? schedule;
+  }
+
+  function displayExamSchedule(exam) {
+    return displaySchedule(exam.university_name, exam.year, exam.schedule);
+  }
+
   var SECTION_ICONS = { "問題": "fa-circle-question", "解答": "fa-circle-check", "解説": "fa-comment-dots" };
 
   // 獨協医科は分割登録した枝問を原本の見出しで表示する。
@@ -216,6 +224,8 @@
     if (el("btn-onboarding")) el("btn-onboarding").addEventListener("click", startOnboarding);
     el("sm-run").addEventListener("click", runSearch);
     if (el("sm-category")) el("sm-category").addEventListener("change", toggleWordsRow);
+    el("sm-university").addEventListener("change", updateScheduleOptionLabels);
+    el("sm-year").addEventListener("change", updateScheduleOptionLabels);
     el("btn-clear-filter").addEventListener("click", clearFilter);
     // 難易度の重み設定モーダル
     if (el("level-weight-modal")) {
@@ -503,6 +513,7 @@
       fillSelect(el("sm-schedule"), cfg.schedules || [], "指定なし");
       fillSelect(el("sm-university"), unis.map(function (u) { return u.name; }).sort(uniCmp), "指定なし");
       fillSelect(el("sm-category"), cfg.question_categories || [], "指定なし");
+      updateScheduleOptionLabels();
     });
   }
 
@@ -560,11 +571,19 @@
       return t && t.getClientRects().length > 0;
     }));
   }
+  function updateScheduleOptionLabels() {
+    var university = el("sm-university").value, year = el("sm-year").value;
+    Array.from(el("sm-schedule").options).forEach(function (option) {
+      if (option.value) option.textContent = displaySchedule(university, year, option.value);
+    });
+  }
+
   function openSearch() {
     el("sm-word").value = state.filter.word;
     el("sm-university").value = state.filter.universityName;
     el("sm-year").value = state.filter.year;
     el("sm-schedule").value = state.filter.schedule;
+    updateScheduleOptionLabels();
     el("sm-qnum").value = state.filter.qnum;
     el("sm-category").value = state.filter.category;
     if (el("sm-words-min")) el("sm-words-min").value = state.filter.wordsMin;
@@ -687,7 +706,7 @@
     if (f.word) parts.push('キーワード「' + f.word + '」');
     if (f.year) parts.push(f.year + "年");
     if (f.universityName) parts.push(f.universityName);
-    if (f.schedule) parts.push(f.schedule);
+    if (f.schedule) parts.push(displaySchedule(f.universityName, f.year, f.schedule));
     if (f.qnum) parts.push("大問" + f.qnum);
     if (f.category) parts.push(f.category);
     if (f.category === "長文" && (f.wordsMin !== "" || f.wordsMax !== "")) {
@@ -749,7 +768,7 @@
       html += "<tr>" +
         '<td data-label="年度"><span class="pill em">' + esc(r.year) + "</span></td>" +
         '<td data-label="大学">' + uniCell + "</td>" +
-        '<td data-label="方式">' + esc(r.schedule) + "</td>" +
+        '<td data-label="方式">' + esc(displayExamSchedule(r)) + "</td>" +
         '<td data-label="大問">' + esc(qLabel(r)) + "</td>" +
         '<td data-label="種別">' + (r.category ? esc(r.category) : '<span class="hint">—</span>') + "</td>" +
         (showWords ? '<td data-label="語数"><span class="pill">' + esc(r.words != null ? r.words : 0) + "</span></td>" : "") +
@@ -1071,7 +1090,7 @@
           '<span class="fav-meta">' +
           '<span class="pill em">' + esc(r.year) + "</span>" +
           uniHtml +
-          '<span class="fav-sched">' + esc(r.schedule) + "</span>" +
+          '<span class="fav-sched">' + esc(displayExamSchedule(r)) + "</span>" +
           '<span class="fav-qnum">大問' + esc(qLabel(r)) + "</span>" +
           (r.category ? '<span class="fav-cat">' + esc(r.category) + "</span>" : "") +
           (r.is_copy ? '<span class="fav-copy-tag">コピー</span>' : "") +
@@ -1650,7 +1669,7 @@
     var modal = el("favorite-copy-modal"), select = el("fav-copy-folder"), save = el("fav-copy-save");
     if (!modal || !select || !save) return;
     favCopyModalRow = row;
-    el("fav-copy-summary").textContent = [row.year, row.university_name, row.schedule, "大問" + qLabel(row)].filter(Boolean).join(" ");
+    el("fav-copy-summary").textContent = [row.year, row.university_name, displayExamSchedule(row), "大問" + qLabel(row)].filter(Boolean).join(" ");
     select.innerHTML = "";
     var targets = favoriteCopyTargets(row);
     targets.forEach(function (target) {
@@ -1854,7 +1873,7 @@
     Object.keys(years).sort(function (a, b) { return Number(b) - Number(a); }).forEach(function (year) {
       html += '<div class="tree-node">' + treeRow("year", "fa-calendar-days", esc(year) + "年度") + '<div class="tree-children" hidden>';
       Object.keys(years[year]).sort(schedCompare).forEach(function (schedule) {
-        html += '<div class="tree-node">' + treeRow("sched", "fa-layer-group", esc(schedule)) + '<div class="tree-children" hidden>';
+        html += '<div class="tree-node">' + treeRow("sched", "fa-layer-group", esc(displaySchedule(index.university && index.university.name, year, schedule))) + '<div class="tree-children" hidden>';
         years[year][schedule].forEach(function (exam) {
           (exam.questions || []).forEach(function (question) {
             var category = question.category || "";
@@ -1980,7 +1999,7 @@
   // Api.getExam の結果（またはそのキャッシュ）からタイトル・本文を描画
   function renderExamData(data, qnum) {
     var ex = data.exam;
-    var title = ex.year + "年 " + ex.university_name + " " + ex.schedule;
+    var title = ex.year + "年 " + ex.university_name + " " + displayExamSchedule(ex);
     if (qnum != null) {
       var titleQ = (ex.questions || []).filter(function (q) { return q.question_number === qnum; })[0];
       var displayLabel = qLabel(titleQ || { question_number: qnum }, ex);
@@ -2522,7 +2541,7 @@
 
   // 印刷の見出し・選択一覧で共用する試験名（空の日程は省略）。
   function printExamLabel(exam) {
-    return [exam.year, exam.university_name, exam.schedule].map(function (part) {
+    return [exam.year, exam.university_name, displayExamSchedule(exam)].map(function (part) {
       return part == null ? "" : String(part).trim().replace(/\s+/g, " ");
     }).filter(Boolean).join(" ");
   }
@@ -2769,7 +2788,7 @@
         html += '<div class="' + coverClass + '">' +
           '<div class="pc-year">' + esc(ex.year) + "年度</div>" +
           '<div class="pc-uni">' + esc(ex.university_name) + "</div>" +
-          '<div class="pc-sched">' + esc(ex.schedule) + "</div>" +
+          '<div class="pc-sched">' + esc(displayExamSchedule(ex)) + "</div>" +
           (opts.duration && ex.kind === "exam" && ex.duration && ex.duration.effective_minutes != null
             ? '<div class="pc-duration">' + (ex.duration.combined ? '英数合計　' : '時間：') + esc(ex.duration.effective_minutes) + '分</div>' : "") + nameField + "</div>";
       }
@@ -3402,7 +3421,7 @@
       var saved = Store.getPrintFolderTitles()[String(folderId)];
       if (saved && Array.isArray(saved.lines)) return saved.lines.slice();
       var ex = defaults || (state.printExam && state.printExam.kind === "exam" && "exam-" + state.printExam.id === folderId ? state.printExam : multiPrint.catalog[Number(String(folderId).slice(5))]);
-      return ex ? [String(ex.year) + "年度", ex.university_name, ex.schedule] : ["", "", ""];
+      return ex ? [String(ex.year) + "年度", ex.university_name, displayExamSchedule(ex)] : ["", "", ""];
     }
     var f = (state.favFolders || []).filter(function (x) { return Number(x.id) === Number(folderId); })[0];
     var savedMap = Store.getPrintFolderTitles();
@@ -3609,8 +3628,8 @@
             var picked = (state.printSel.uni === u && state.printSel.year === y && state.printSel.sched === s);
             html += '<button type="button" class="tree-row tree-row-sched tree-row-pick print-single-only' + (picked ? " selected" : "") + '"' +
               ' data-uni="' + esc(u) + '" data-year="' + esc(y) + '" data-sched="' + esc(s) + '">' +
-              '<i class="fa-solid fa-layer-group tree-ic"></i><span class="tree-label">' + esc(s) + "</span></button>";
-            html += '<label class="tree-row print-multi-only print-exam-check"><input type="checkbox" data-multi-exam="' + unis[u][y][s].id + '"> <i class="fa-solid fa-layer-group tree-ic"></i><span class="tree-label">' + esc(s) + '</span></label>';
+              '<i class="fa-solid fa-layer-group tree-ic"></i><span class="tree-label">' + esc(displaySchedule(u, y, s)) + "</span></button>";
+            html += '<label class="tree-row print-multi-only print-exam-check"><input type="checkbox" data-multi-exam="' + unis[u][y][s].id + '"> <i class="fa-solid fa-layer-group tree-ic"></i><span class="tree-label">' + esc(displaySchedule(u, y, s)) + '</span></label>';
           });
           html += "</div></div>";
         });
@@ -4154,7 +4173,7 @@
     if (el("pr-duration")) el("pr-duration").disabled = !ex || (ex.kind !== "printSet" && (!el("pr-cover").checked || ex.kind !== "exam"));
     if (box.hidden) return;
     var d = ex.duration;
-    el("pr-duration-context").textContent = ex.university_name + " / " + ex.year + "年度 / " + ex.schedule;
+    el("pr-duration-context").textContent = ex.university_name + " / " + ex.year + "年度 / " + displayExamSchedule(ex);
     if (!preserveInputs) {
       el("pr-duration-university").value = d.university_minutes == null ? "" : d.university_minutes;
       el("pr-duration-exam").value = d.exam_minutes == null ? "" : d.exam_minutes;

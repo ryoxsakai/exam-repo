@@ -44,6 +44,7 @@
   const storeKey = 'exam.qr.year.v1';
   const current = {index:0, rows:[], selectedButton:null, qrRow:null, qrEdition:null};
   const identityOf = (r) => [r.year,schools[r.university_name],schedules[r.schedule]].join(':');
+  const displaySchedule = r => globalThis.ExamScheduleDisplay?.label(r.university_name, r.year, r.schedule) ?? r.schedule;
   const qrText = (r, edition) => 'EXAM1:' + identityOf(r) + ':' + edition;
 
   function parseRows(data) {
@@ -89,7 +90,7 @@
     const {qrRow: row, qrEdition: edition} = current;
     if (!row || !edition) return;
     const two = edition === 'M' && ui('guide-layout').querySelector('input:checked').value === 'M2';
-    ui('code-detail').textContent = row.year + '年度 ／ ' + row.schedule + ' ／ ' +
+    ui('code-detail').textContent = row.year + '年度 ／ ' + displaySchedule(row) + ' ／ ' +
       editions[edition] + (two ? '（2面）' : '');
     ui('matrix').replaceChildren(drawQr(qrText(row, two ? 'M2' : edition)));
     ui('code-hint').textContent = two ? 'Macの「印刷ステーション」0.13.6以降で読み取ってください。' :
@@ -150,9 +151,9 @@
       const grid=make('div','exam-grid');
       for (const row of items) {
         const b=make('button','exam'); b.type='button';
-        b.setAttribute('aria-label',row.university_name+' '+row.schedule);
+        b.setAttribute('aria-label',row.university_name+' '+displaySchedule(row));
         b.append(make('span','exam-name',row.university_name));
-        if (dateCount.get(row.university_name)>1 || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',row.schedule));
+        if (dateCount.get(row.university_name)>1 || /^\d日目$/.test(row.schedule)) b.append(make('span','exam-day',displaySchedule(row)));
         b.addEventListener('click',()=>showQr(row,b));
         grid.append(b);
       }
