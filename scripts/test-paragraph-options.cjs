@@ -52,6 +52,24 @@ for (const label of ["Ⅰ","Ⅳ","Ⅻ","Ⅿ","ⅰ","ⅳ","ⅻ","ⅿ"]) {
   assert(normal.html.includes('class="para-badge">' + label + '</span>'));
   assert.equal(M.strip('[paragraph label="' + label + '" /] ' + copy).trim(),copy);
 }
+const colonDefault = '[paragraph label="1" mode="pcolon" /] ';
+const colonHang = '[paragraph label="10" mode="pcolon" indent="true" /] ';
+for (const opts of [bodyOpts, {zenyaku:true}, {answerLines:"print"}]) {
+  const legacy = M.render('[no-indent /][bold]P1:[/bold] '+copy, opts);
+  const modern = M.render(colonDefault+copy, opts);
+  assert.deepEqual(modern.warnings, []);
+  assert.equal(modern.html.replace(' class="para-label-colon"', ''), legacy.html);
+  assert.match(M.render(colonHang+copy, opts).html, /class="blk labelled-paragraph"><span class="paragraph-label-column"><strong class="para-label-colon">P10:<\/strong>/);
+}
+assert.equal(M.render('[paragraph label=“1” mode=“pcolon” /] '+copy).html, M.render(colonDefault+copy).html);
+assert.equal(M.strip(colonDefault+copy).trim(),copy);
+assert(M.render('Before '+colonDefault+copy).warnings.length);
+assert(M.render('[paragraph label="1" mode="pcolon" inline="true" /] '+copy).warnings.length);
+assert(M.render('[paragraph type="sec" label="1" mode="pcolon" /] '+copy).warnings.length);
+assert.match(M.render('In paragraph 1 (P1), what happens?').html.replace(/<[^>]+>/g,''), /\(P1\)/);
+assert(M.render('[paragraph label="P1" mode="pcolon" /] '+copy).warnings.length);
+assert(M.render('[paragraph label="0" mode="pcolon" /] '+copy).warnings.length);
+assert.match(M.render('[paragraph label="999" mode="pcolon" /] '+copy).html, /P999:/);
 assert(M.render('[paragraph type="sec" label="Ⅳ" /] Not valid.').warnings.length);
 assert(M.render('[paragraph label="ⅣⅢ" /] Not valid.').warnings.length);
 
@@ -73,7 +91,7 @@ if (!process.argv.includes('--browser')) process.exit();
       const real = process.env.EXAM_WRAP_CHECK ? M.render(process.env.EXAM_WRAP_CHECK).html : '';
       await page.setContent('<style>' + fs.readFileSync('assets/css/main.css','utf8') +
         '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+
-        lines.map(l=>M.render(l).html).join('')+underlined+real+
+        lines.concat([colonDefault+copy,colonHang+copy]).map(l=>M.render(l).html).join('')+underlined+real+
         M.render('[underlined]'+'w'.repeat(120)+'[/underlined]').html+'</div></div>');
       const geometry = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
         const box=row.getBoundingClientRect();
@@ -82,7 +100,9 @@ if (!process.argv.includes('--browser')) process.exit();
       }));
       const near=(a,b)=>Math.abs(a-b)<1;
       assert(geometry.every(g=>g.every(r=>r.x>=-1 && r.right<1)),JSON.stringify({width,media,geometry}));
-      const [def,yes,no,bare,flush,secNo,secYes]=geometry;
+      const [def,yes,no,bare,flush,secNo,secYes,colonPlain,colonIndented]=geometry;
+      assert(colonPlain[0].x>16 && near(colonPlain[1].x,0));
+      assert(colonIndented[0].x>35 && near(colonIndented[0].x,colonIndented[1].x));
       for (const row of [yes,secYes]) assert(row[0].x>35 && near(row[0].x,row[1].x));
       for (const row of [def,no,bare,secNo]) assert(row[0].x>10 && near(row[1].x,0),JSON.stringify({media,width,row}));
       assert(near(flush[0].x,0) && near(flush[1].x,0));
