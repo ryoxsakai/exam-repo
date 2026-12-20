@@ -4,7 +4,7 @@ const ctx={document:{addEventListener(){}},Difficulty:{BAND_LABEL:{}},UI:{el:()=
 ctx.window=ctx;vm.createContext(ctx);
 for(const f of ['store.js','markup-20261115asterisk.js','viewer.js']){
  let s=fs.readFileSync(path.join(root,'assets/js',f),'utf8');
- if(f==='viewer.js') s=s.replace('document.addEventListener("DOMContentLoaded", init);','window.qa={buildPrintHtml,renderOptimizedAnswers,renumberPrintSections};');
+ if(f==='viewer.js') s=s.replace('document.addEventListener("DOMContentLoaded", init);','window.qa={buildPrintHtml,renderOptimizedAnswers,renderDisplayContent,renumberPrintSections};');
  vm.runInContext(s,ctx,{filename:f});
 }
 const M=ctx.Markup;
@@ -23,10 +23,30 @@ const outline=ctx.qa.buildPrintHtml({questions:[{question_number:1,problem_text:
 assert.match(outline,/question-badge-mark">１<.*question-badge-mark">12</s);
 const secs=ctx.qa.renumberPrintSections([{type:'設問',text:src+'\n[mark label="42" /] actual'},{type:'解答',text:src}]);
 assert.match(secs[0].text,/\[question-mark\]\{\{\{12\}\}\}\[\/question-mark\]/);
+const pair=(n,a)=>c(n)+' '+a;
+const rowA=[pair(1,'((1))'),pair(2,'((2))'),pair(3,'((4))'),pair(4,'((1))'),pair(5,'((2))'),pair(6,'((3))')].join('　');
+const rowB=[pair(7,'[circled label="2" /]'),pair(8,'[circled label="4" /]')].join('　');
+const sameLine='{{問1}} '+rowA;
+const answer='{{問1}}\n'+rowA+'　\n{{問2}}\n'+rowB;
+const containers=h=>[...h.matchAll(/class="exam-inline-child-answer">/g)].length;
+for (const optimizeAnswers of [true,false]) {
+ const view=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers});
+ assert.equal(containers(view),8,'each mark-style child and response form one cell');
+ assert.equal(containers(ctx.qa.renderDisplayContent('解答',sameLine,{optimizeAnswers})),6);
+ assert.match(view,/question-badge-mark">７<.*>②<.*question-badge-mark">８<.*>④</s);
+ assert.equal(containers(ctx.qa.renderDisplayContent('解答','{{問1}}\n'+pair(1,'((1))')+'　'+pair(3,'((3))'),{optimizeAnswers})),0);
+ assert.equal(containers(ctx.qa.renderDisplayContent('解答','{{問1}}\n'+pair(1,'A longer answer.')+'　'+pair(2,'((3))'),{optimizeAnswers})),0);
+ assert.equal(containers(ctx.qa.renderDisplayContent('解答','{{問1}} [question-inverse]1[/question-inverse] pass　[question-inverse]2[/question-inverse] suggesting',{optimizeAnswers})),2);
+ for (const renumber of [true,false]) {
+  const print=ctx.qa.buildPrintHtml({questions:[{question_number:1,problem_text:'{{設問}}\nExample',answer_text:answer}]},{side:'answer',optimizeAnswers,renumber});
+  assert.equal(containers(print),8,'the print path uses the same eight cells');
+ }
+}
 console.log('child mark look preserves hierarchy, number, and compact answers');
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('../panel/node_modules/playwright');const css=fs.readFileSync(path.join(root,'assets/css/main-20261118squareimages.css'),'utf8');
- const b=await chromium.launch();try{const page=await b.newPage();for(const medium of ['screen','print']){
+ const printCss=fs.readFileSync(path.join(root,'assets/css/print-choices.css'),'utf8');
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});try{const page=await b.newPage();for(const medium of ['screen','print']){
   await page.emulateMedia({media:medium});
   await page.setContent('<style>'+css+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc">'+M.render('[mark label="1" /] '+c(1)).html+'</div></div>');
   const sample=await page.locator('.exam-doc').evaluate(root=>[root.querySelector('.mark-number'),root.querySelector('.question-badge-mark')].map(e=>{
@@ -34,5 +54,17 @@ if(process.argv.includes('--browser'))(async()=>{
     return [s.fontSize,r.width,r.height,f.borderTopStyle,f.borderTopWidth,f.transform];
   }));
   assert.deepEqual(sample[0],sample[1],medium+' badge geometry');
+  const doc=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers:true});
+  for(const width of [320,640]) {
+   await page.setViewportSize({width,height:800});
+   await page.setContent('<style>'+css+printCss+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc no-indent">'+doc+'</div></div>');
+   const gaps=await page.locator('.exam-inline-child-answer').evaluateAll(cells=>cells.map(cell=>{
+    const badge=cell.firstElementChild.getBoundingClientRect();
+    const response=cell.querySelector('.choice-inline').getBoundingClientRect();
+    return response.left-badge.right;
+   }));
+   assert.equal(gaps.length,8);
+   assert.ok(Math.min(...gaps)>0 && Math.max(...gaps)-Math.min(...gaps)<.1,medium+' '+width+'px fixed mark/response gap including after wrapping: '+gaps.join(', '));
+  }
  }}finally{await b.close();}console.log('child badge matches mark frame on screen and print');
 })().catch(err=>{console.error(err);process.exitCode=1;});
