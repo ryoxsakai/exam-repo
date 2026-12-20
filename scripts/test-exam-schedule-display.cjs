@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const read = path => fs.readFileSync(path, "utf8");
-const makeCtx = () => vm.createContext({ window: {}, UI: {}, document: { addEventListener() {} } });
+const makeCtx = () => vm.createContext({ window: {}, UI: {}, Store: { getFavCollapsed: () => ({}) }, document: { addEventListener() {} } });
 function loadEntry(ctx, page) {
   assert.match(read(page), /exam-schedule-display\.js\?v=exam-stage-labels-20261220/);
   vm.runInContext(read("assets/js/exam-schedule-display.js"), ctx);
