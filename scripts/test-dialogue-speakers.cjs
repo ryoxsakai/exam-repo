@@ -147,3 +147,32 @@ for (const file of ['assets/js/markup.js', active]) {
   }
 }
 console.log('PASS: blank-line spacing, legacy no-indent markers, stripping and malformed dialogue fallback');
+
+for (const file of ['assets/js/markup.js', active]) {
+  const ctx = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx);
+  const {render, strip} = ctx.window.Markup;
+  const rows = [
+    '[paragraph type="sec" label="1" /] Host (Maya): Welcome [underlined]back[/underlined].',
+    '[paragraph type=“sec”]2[/paragraph] ゲスト：そうですね。',
+    'Guest: Sure.',
+    '[paragraph type="sec" label="35" indent="false" /] Host: Thanks.',
+  ];
+  const make = (lines) => ['[dialogue]', ...lines, '[/dialogue]'].join('\n');
+  const input = make(rows);
+  for (const opts of [{paraNum: true}, {zenyaku: true}, {commentary: true}]) {
+    const {html, warnings} = render(input, opts);
+    assert.equal(warnings.length, 0, file);
+    assert.match(html, /class="exam-dialogue exam-dialogue-numbered/);
+    assert.equal((html.match(/class="exam-dialogue-number"/g) || []).length, 4);
+    assert.deepEqual([...html.matchAll(/class="sec-paragraph-label">sec (\d+)/g)].map(m => m[1]), ['1', '2', '35']);
+    assert.match(html, /class="exam-dialogue-number" aria-hidden="true"><\/span>/);
+    assert.match(html, /Host \(Maya\):<\/span><\/strong><span class="exam-dialogue-speech">Welcome <u>back<\/u>/);
+    assert.match(html, /ゲスト：<\/span><\/strong><span class="exam-dialogue-speech">そうですね。/);
+  }
+  assert.match(strip(input), /sec 1 Host \(Maya\): Welcome back\./);
+  assert.doesNotMatch(render(make([rows[2]])).html, /exam-dialogue-number/);
+  assert.doesNotMatch(render(make(['[paragraph type="sec" label="00" /] Host: Hello.'])).html, /class="exam-dialogue/);
+  assert.doesNotMatch(render(make(['[paragraph type="sec" label="35" /] 8:30 At the station'])).html, /class="exam-dialogue/);
+}
+console.log('PASS: explicit section numbering inside English and translated dialogue');

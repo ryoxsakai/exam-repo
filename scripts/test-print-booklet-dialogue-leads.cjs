@@ -9,7 +9,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith("/api/")) return route.fulfill({status: 404, body: ""});
-      if (url.pathname === "/") return route.fulfill({contentType: "text/html", body: '<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/print-booklet.js"></script><div id="print-area" class="print-out fs-sm lh-3"></div>'});
+      if (url.pathname === "/") return route.fulfill({contentType: "text/html", body: '<link rel="stylesheet" href="/assets/css/main-20261118squareimages.css"><script src="/assets/js/markup-20261115asterisk.js"></script><script src="/assets/js/print-booklet.js"></script><div id="print-area" class="print-out fs-sm lh-3"></div>'});
       const file = path.resolve(root, "." + url.pathname);
       if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return route.fulfill({status:404,body:""});
       return route.fulfill({path:file});
@@ -18,16 +18,20 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     const result = await page.evaluate(async () => {
       const area = document.querySelector("#print-area");
       const layouts = [];
-      for (const height of [905, 935, 963, 986]) {
-        const speech = Array.from({length: 22}, (_, i) => `TURN${i} ` + "This is a short continuation running across lines without changing the shared speech column. ".repeat(2));
+      for (const [height, numbered] of [[905, false], [935, true], [963, false], [986, true]]) {
+        const speech = Array.from({length: numbered ? 35 : 22}, (_, i) => `TURN${i} ` + "This is a short continuation running across lines without changing the shared speech column. ".repeat(2));
+        const rows = speech.map((text, i) =>
+          (numbered ? `[paragraph type="sec" label="${i+1}" /] ` : "") +
+          (i === 0 ? "Longer speaker:" : "A:") + " " + text.trim());
+        const dialogue = Markup.render("[dialogue]\n" + rows.join("\n") + "\n[/dialogue]", {paraNum: true});
+        if (dialogue.warnings.length) throw Error(JSON.stringify(dialogue.warnings));
         area.innerHTML = `<div class="print-part print-part-q">
           <div style="height:${height}px">PREVIOUS CONTENT</div>
           <div class="print-q"><div class="print-q-head">NEXT MAJOR</div>
             <div class="print-field"><div class="exam-doc">
               <span class="blk lead-line"><strong>INTRO LINE</strong></span>
               <span class="blk">FIRST QUESTION</span>
-              <div class="exam-dialogue">${speech.map((text, i) =>
-                `<div class="exam-dialogue-turn"><strong class="exam-dialogue-name"><span>${i === 0 ? "Longer speaker:" : "A:"}</span></strong><span class="exam-dialogue-speech">${text}</span></div>`).join("")}</div>
+              ${dialogue.html}
             </div></div>
           </div>
         </div>`;
@@ -38,6 +42,14 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
         const turns = [...doc.querySelectorAll(".exam-dialogue-speech")];
         layouts.push({
           major: loc("NEXT MAJOR"), intro: loc("INTRO LINE"), first: loc("FIRST QUESTION"),
+          numbered,
+          labels: [...doc.querySelectorAll(".exam-dialogue-number")].map(cell => cell.textContent),
+          aligned: [...doc.querySelectorAll(".exam-dialogue-turn")].every(row => {
+            const label = row.querySelector(".sec-paragraph-label")?.getBoundingClientRect();
+            const name = row.querySelector(".exam-dialogue-name > span").getBoundingClientRect();
+            const speech = row.querySelector(".exam-dialogue-speech").getBoundingClientRect();
+            return (!label || name.left > label.right) && speech.left + .5 >= name.right;
+          }),
           complete: turns.map(turn => turn.textContent.trim()).join("|") === speech.map(s => s.trim()).join("|"),
           minimum: Math.min(...turns.map(turn => turn.getBoundingClientRect().width)),
           maximum: Math.max(...turns.map(turn => turn.getBoundingClientRect().width)),
@@ -48,7 +60,8 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     for (const layout of result) {
       assert.equal(layout.major, layout.intro, JSON.stringify(layout));
       assert.equal(layout.major, layout.first, JSON.stringify(layout));
-      assert.ok(layout.complete && layout.minimum > 300 && layout.maximum - layout.minimum < 1, JSON.stringify(layout));
+      assert.deepEqual(layout.labels, layout.numbered ? Array.from({length: 35}, (_, i) => `sec ${i+1}`) : []);
+      assert.ok(layout.aligned && layout.complete && layout.minimum > 300 && layout.maximum - layout.minimum < 1, JSON.stringify(layout));
     }
     assert.ok(result.some(layout => layout.major > 0), JSON.stringify(result));
     console.log("Booklet leads, multi-page dialogue text and fixed speech gutter passed");
