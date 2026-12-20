@@ -106,8 +106,11 @@
       button.dataset.inlineTag=id; button.disabled=true;
       return button;
     }
+    const common=["下線","空所","問","子問","マーク番号","選択"];
+    const rank=label=>common.includes(label) ? common.indexOf(label) : common.length;
+    const snippets=toolbar.definitions.map((d,i)=>({d,i})).sort((a,b)=>rank(a.d.l)-rank(b.d.l));
     tools.replaceChildren(
-      ...toolbar.definitions.map((d,i)=>toolButton(d.l,d.t || (d.b.trim()+(d.a || "").trim()),String(i))),
+      ...snippets.map(({d,i})=>toolButton(d.l,d.t || (d.b.trim()+(d.a || "").trim()),String(i))),
       toolButton("画像を選ぶ","画像をアップロードして挿入","upload")
     );
     // マウスでボタンを押しても選択を維持。タッチの横スワイプや Tab/Enter は妨げない。
