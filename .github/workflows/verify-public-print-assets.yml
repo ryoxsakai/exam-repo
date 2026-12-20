@@ -6,7 +6,7 @@ on:
       - 'index.html'
       - 'setting/index.html'
       - 'assets/js/settings.js'
-      - 'assets/js/markup-toolbar.js'
+      - 'assets/js/exam-tag-toolbar.js'
       - 'assets/js/inline-question-edit.js'
       - 'assets/css/inline-question-edit.css'
       - 'assets/js/api.js'

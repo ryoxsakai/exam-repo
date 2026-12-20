@@ -972,7 +972,7 @@ body.sortlist-dragging-touch .sort-item * {
 }
 /* 行中（インライン）の段落番号は右の2emマージンを付けない */
 .para-badge-inline { margin-right: 0; color: #000; }
-.exam-doc .blk > .para-badge:not(.para-badge-inline) { margin-inline-end: 4em; }
+.exam-doc .blk > .para-badge:not(.para-badge-inline) { margin-inline-end: 2em; }
 /* ~~~語句~~~ は下付き・通常の下線と区別できる波線で表示する */
 .exam-doc .double-underline { text-decoration-line: underline; text-decoration-style: double; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .exam-doc .wavy-underline { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1px; text-underline-offset: .14em; }
@@ -1989,6 +1989,12 @@ exam-word-bank.word-bank-boxed,
   --paragraph-label-column: calc(2em + var(--paragraph-label-gap));
   padding-left: var(--paragraph-label-column);
   text-indent: calc(-1 * var(--paragraph-label-column));
+}
+/* For square labels only, halve the gap after the frame, not the frame width.
+   The old hanging column was 3.3em including the 1.08em badge. */
+.exam-doc .blk.labelled-paragraph:has(> .paragraph-label-column > .para-badge) {
+  --paragraph-label-gap: .65em;
+  --paragraph-label-column: 2.19em;
 }
 .exam-doc .paragraph-label-column {
   display: inline-block;
