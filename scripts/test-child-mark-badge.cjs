@@ -57,14 +57,14 @@ if(process.argv.includes('--browser'))(async()=>{
   const doc=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers:true});
   for(const width of [320,640]) {
    await page.setViewportSize({width,height:800});
-   await page.setContent('<style>'+css+printCss+'</style><div class="exam-doc no-indent">'+doc+'</div>');
+   await page.setContent('<style>'+css+printCss+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc no-indent">'+doc+'</div></div>');
    const gaps=await page.locator('.exam-inline-child-answer').evaluateAll(cells=>cells.map(cell=>{
     const badge=cell.firstElementChild.getBoundingClientRect();
     const response=cell.querySelector('.choice-inline').getBoundingClientRect();
     return response.left-badge.right;
    }));
    assert.equal(gaps.length,8);
-   assert.ok(Math.min(...gaps)>0 && Math.max(...gaps)-Math.min(...gaps)<.1,medium+' '+width+'px fixed mark/response gap including after wrapping');
+   assert.ok(Math.min(...gaps)>0 && Math.max(...gaps)-Math.min(...gaps)<.1,medium+' '+width+'px fixed mark/response gap including after wrapping: '+gaps.join(', '));
   }
  }}finally{await b.close();}console.log('child badge matches mark frame on screen and print');
 })().catch(err=>{console.error(err);process.exitCode=1;});
