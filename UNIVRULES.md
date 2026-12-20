@@ -54,8 +54,9 @@
 | 産業医科 | 2023〜2024 | [2023年度一般選抜結果](https://www.uoeh-u.ac.jp/var/rev0/0072/0762/12341211331.pdf)・[2024年度の選抜日程](https://www.uoeh-u.ac.jp/var/rev0/0041/7633/122512113014.pdf#page=1)。2024年度のA/Bは英語の試験日が同じで、方式Cは英語筆記を実施しない。 |
 | 金沢医科 | 2006〜2017 | [大学の事業報告書](https://www.kanazawa-med.ac.jp/~keirika/29zigyouhoukokusyo.pdf#page=19)。2018年度に一般入試後期を新設。 |
 | 関西医科 | 2010〜2013 | [大学広報](https://www.kmu.ac.jp/info/publicity/publication/pdv9br0000000bl3-att/pdv9br0000001s07.pdf#page=9)。2014年度に後期を新設。 |
-| 東邦 | 2015〜2024 | [大学の入試沿革](https://www.toho-u.ac.jp/med/edu/jsv18u00000033wd-att/jsv18u0000003dc6.pdf#page=169)・[2025年度の統一入試](https://www.toho-u.ac.jp/info_exam/toho_nyushi2025_web_apply.html)。2025年度以降は別日に英語を課す統一入試があるため対象外。 |
+| 東邦 | 2014〜2024 | [2014年度の大学自己点検報告書](https://www.toho-u.ac.jp/univ/hojin_info/j5mt8h000000lwzc-att/ba3kg5000001ui5t.pdf#page=152)・ [大学の入試沿革](https://www.toho-u.ac.jp/med/edu/jsv18u00000033wd-att/jsv18u0000003dc6.pdf#page=169)・[2025年度の統一入試](https://www.toho-u.ac.jp/info_exam/toho_nyushi2025_web_apply.html)。2025年度以降は別日に英語を課す統一入試があるため対象外。 |
 | 福岡 | 2020、2023〜2026 | [医学科自己点検報告書](https://www.med.fukuoka-u.ac.jp/files/medicine/jacme/jacme02.pdf#page=6)・[年度別入試状況](https://nyushi.fukuoka-u.ac.jp/jokyo/)。医学科の系統別一般と共通テスト利用は別方式。 |
+| 昭和医科 | 1998〜2003 | [大学の自己点検・自己評価報告書](https://www.showa-u.ac.jp/albums/abm.php?d=171&f=abm00001197.pdf#page=54)。2004年度からⅡ期制選抜を実施。 |
 <!-- MORE VERIFIED ROWS -->
 
 ## 原本にない内容の扱い
