@@ -1544,7 +1544,7 @@
   }
   function markupOpts(label) {
     var body = isBodySection(label);
-    return { bodyTitles: label === "本文" || label === "全訳", paraNum: body, zenyaku: label === "全訳" };
+    return { alignLeadingMarks: /^(?:本文|問題|設問)$/.test(label), bodyTitles: label === "本文" || label === "全訳", paraNum: body, zenyaku: label === "全訳" };
   }
   function field(label, icon, text, metricText) {
     var body = isBodySection(label);
