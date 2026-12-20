@@ -88,8 +88,9 @@
       // A fragmented CSS table recalculates its speaker column on the next page.
       // Measure the common gutter once, then print each turn as flowing blocks.
       var dialogueCSS = "\n.booklet-source .exam-dialogue{display:block;}" +
-        ".booklet-source .exam-dialogue-turn{display:block;position:relative;padding-inline-start:var(--booklet-speaker-gutter);break-inside:avoid;page-break-inside:avoid;}" +
-        ".booklet-source .exam-dialogue-name{display:block;position:absolute;inset-inline-start:0;width:var(--booklet-speaker-gutter);box-sizing:border-box;}" +
+        ".booklet-source .exam-dialogue-turn{display:block;position:relative;padding-inline-start:calc(var(--booklet-dialogue-section-gutter, 0px) + var(--booklet-speaker-gutter));break-inside:avoid;page-break-inside:avoid;}" +
+        ".booklet-source .exam-dialogue-number{display:block;position:absolute;inset-inline-start:0;width:var(--booklet-dialogue-section-gutter);box-sizing:border-box;}" +
+        ".booklet-source .exam-dialogue-name{display:block;position:absolute;inset-inline-start:var(--booklet-dialogue-section-gutter, 0px);width:var(--booklet-speaker-gutter);box-sizing:border-box;}" +
         ".booklet-source .exam-dialogue-speech{display:block;min-width:0;}";
       var sourceStyle = doc.createElement("style"); sourceStyle.textContent = css; doc.head.appendChild(sourceStyle);
       doc.body.appendChild(source);
@@ -97,14 +98,18 @@
       if (window.Markup && window.Markup.fitMarkerLabels) window.Markup.fitMarkerLabels(doc);
       await Promise.all(Array.from(source.querySelectorAll("img")).map(function (img) { return img.decode ? img.decode().catch(function () {}) : Promise.resolve(); }));
       source.querySelectorAll(".exam-dialogue").forEach(function (dialogue) {
-        var gutter = 0;
-        dialogue.querySelectorAll(".exam-dialogue-name").forEach(function (name) {
-          var label = name.firstElementChild;
-          if (!label) return;
-          var pad = parseFloat(frame.contentWindow.getComputedStyle(name).paddingInlineEnd) || 0;
-          gutter = Math.max(gutter, label.getBoundingClientRect().width + pad);
-        });
-        if (gutter) dialogue.style.setProperty("--booklet-speaker-gutter", Math.ceil(gutter) + "px");
+        function setGutter(cellSelector, property) {
+          var gutter = 0;
+          dialogue.querySelectorAll(cellSelector).forEach(function (cell) {
+            var label = cell.firstElementChild;
+            if (!label) return;
+            var pad = parseFloat(frame.contentWindow.getComputedStyle(cell).paddingInlineEnd) || 0;
+            gutter = Math.max(gutter, label.getBoundingClientRect().width + pad);
+          });
+          if (gutter) dialogue.style.setProperty(property, Math.ceil(gutter) + "px");
+        }
+        setGutter(".exam-dialogue-number", "--booklet-dialogue-section-gutter");
+        setGutter(".exam-dialogue-name", "--booklet-speaker-gutter");
       });
       css += dialogueCSS;
       sourceStyle.textContent = css;

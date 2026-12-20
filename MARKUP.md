@@ -472,3 +472,12 @@ Alex: What did you think?
 ```
 
 コロンは話者名の直後に表示し、発話の開始位置はブロック内で揃えます。長い発話が折り返されたときも、続きは発話の列から始まります。発話の中で下線・太字・空所などの通常のインライン記法を使えます。既存のタグなし会話は従来どおり表示します。
+
+各発話に `sec` 番号がある場合は、該当行の先頭に `[paragraph type="sec" label="1" /]` と半角スペースを置きます。番号・話者名（コロンを含む）・発話がそれぞれ独立した列になり、番号のない行も発話の位置が揃います。本文・全訳の両方に使え、画面・通常印刷・冊子印刷で有効です。対タグ形式の `[paragraph type="sec"]1[/paragraph]` も表示できます。
+
+```text
+[dialogue]
+[paragraph type="sec" label="1" /] Host (Maya): Welcome to the show.
+[paragraph type="sec" label="2" /] Guest: Thank you.
+[/dialogue]
+```

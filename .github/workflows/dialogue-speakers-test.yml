@@ -5,6 +5,9 @@ on:
       - "assets/js/markup*.js"
       - "index.html"
       - "scripts/test-dialogue-speakers.cjs"
+      - "scripts/test-print-booklet-dialogue-leads.cjs"
+      - "assets/js/print-booklet.js"
+      - "assets/css/main*.css"
       - ".github/workflows/dialogue-speakers-test.yml"
 jobs:
   dialogue-speakers:
@@ -15,3 +18,6 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/test-dialogue-speakers.cjs
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-print-booklet-dialogue-leads.cjs

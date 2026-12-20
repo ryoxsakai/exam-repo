@@ -247,11 +247,14 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
       if (!line) { gap++; continue; }
+      var section = line.match(SEC_PARAGRAPH_PREFIX) ||
+        line.match(/^\[paragraph type="sec" label="([1-9]\d{0,2})" indent="(?:true|false)"\][ \t\u3000]+(?=\S)/);
+      if (section) line = line.slice(section[0].length);
       line = line.replace(/^@@[ \t　]*/, "");
       if (/^\d{1,2}[:：]\d{2}(?!\d)|^\*\*/u.test(line)) return null;
       var turn = line.match(/^([^@:：\[\]<>]{1,80}?)[ \t　]*([:：])[ \t　]*(\S.*)$/u);
       if (!turn || !turn[1].trim()) return null;
-      turns.push({ name: turn[1], colon: turn[2], speech: turn[3], gap: gap });
+      turns.push({ section: section ? section[1] : "", name: turn[1], colon: turn[2], speech: turn[3], gap: gap });
       gap = 0;
     }
     return turns.length ? turns : null;
@@ -1821,9 +1824,14 @@
         var turns = dialogueEnd < lines.length && lines[dialogueEnd].trim() === "[/dialogue]" &&
           dialogueTurns(lines.slice(i + 1, dialogueEnd).join("\n"));
         if (turns) {
-          html += '<div class="exam-dialogue' + (opts && opts.commentary ? ' exam-commentary-dialogue' : '') + '">' + turns.map(function (turn) {
+          var hasSections = turns.some(function (turn) { return !!turn.section; });
+          html += '<div class="exam-dialogue' + (hasSections ? ' exam-dialogue-numbered' : '') +
+            (opts && opts.commentary ? ' exam-commentary-dialogue' : '') + '">' + turns.map(function (turn) {
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
-            return '<div class="exam-dialogue-turn"' + gapStyle + '><strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
+            var sectionCell = hasSections ? '<span class="exam-dialogue-number"' + (turn.section ? '><strong class="sec-paragraph-label">sec ' +
+              esc(turn.section) + '</strong>' : ' aria-hidden="true">') + '</span>' : '';
+            return '<div class="exam-dialogue-turn"' + gapStyle + '>' + sectionCell +
+              '<strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
               '</span></strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
           }).join("") + '</div>';
           i = dialogueEnd;
