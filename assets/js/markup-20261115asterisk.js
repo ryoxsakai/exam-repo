@@ -845,6 +845,19 @@
     return next[0].length;
   }
 
+  var GAP_SPACES = /(?:&nbsp;|[ \t\u00A0\u3000])+$/;
+  // A dedicated insertion position may stand between two complete sentences.
+  // Use fixed, matching sentence spaces outside the position, never inside it.
+  function sentenceAfterInsertion(out, rest, leadLine) {
+    if (leadLine) return null;
+    var next = rest.replace(/^[ \t\u00A0\u3000]+/, "");
+    // Formatting around the opening word does not affect the sentence test.
+    if (!/^(?:(?:\*\*|__|==|~~|\|\|\|\||\[gothic\]|[“‘"'(（])+)?\p{Lu}/u.test(next)) return null;
+    var prefix = out.replace(/<[^>]*>/g, "").replace(GAP_SPACES, "");
+    var end = prefix.match(/([A-Za-z]*)([.?!])([”’"')\]）】」』]*)$/);
+    return end && !(end[2] === "." && !end[3] && ABBREV.test(end[1])) ? next : null;
+  }
+
   // ストレートクォート → スマートクォート変換
   function smartQuotes(s) {
     s = s.replace(/(^|[\s(\[{—])"/g, "$1“");  // opening "
@@ -1099,22 +1112,27 @@
       }
       // Keep position labels independent of blank renumbering, but use the
       // same unsplittable parenthesis layout for passages and references.
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])" mode="parenthesis"( circled="true")?\/\]/))) {
-        out += blankHtml("\uE172" + (m[2] ? "((" + m[1] + "))" : m[1]), " insert-slot-parenthesis");
-        rem = rem.slice(m[0].length); continue;
-      }
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])"\/\]/))) {
-        var slotClass = /^[Ⅰ-ⅿ]$/.test(m[1]) ? "insert-slot insert-slot-roman" : "insert-slot";
-        out += '<span class="' + slotClass + '">' + esc(m[1]) + "</span>";
-        rem = rem.slice(m[0].length); continue;
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])"( mode="parenthesis"( circled="true")?)?\/\]/))) {
+        var slotHtml = m[2]
+          ? blankHtml("\uE172" + (m[3] ? "((" + m[1] + "))" : m[1]), " insert-slot-parenthesis")
+          : '<span class="insert-slot' + (/^[Ⅰ-ⅿ]$/.test(m[1]) ? ' insert-slot-roman' : '') + '">' + esc(m[1]) + "</span>";
+        var afterSlot = rem.slice(m[0].length);
+        var nextSentence = sentenceAfterInsertion(out, afterSlot, leadLine);
+        out = nextSentence === null ? out + slotHtml : out.replace(GAP_SPACES, "") + "&nbsp;&nbsp;" + slotHtml + "&nbsp;&nbsp;";
+        rem = nextSentence === null ? afterSlot : nextSentence;
+        continue;
       }
       // 括弧付き空所は1つのまとまりにし、前後の空白を均等なCSS余白へ置き換える。
       // 行の両端揃えでも、空所と括弧の間だけが広がらないようにする。
       if ((m = rem.match(/^([（(])[ \t\u3000]*(\[\[[^\]\r\n]*\]\])[ \t\u3000]*([）)])/))) {
-        var parenTail = blankTail(rem.slice(m[0].length));
-        out += withBlankTail('<span class="blank-parentheses">' + esc(m[1]) +
+        var afterParen = rem.slice(m[0].length);
+        var parenTail = blankTail(afterParen);
+        var parenHtml = withBlankTail('<span class="blank-parentheses">' + esc(m[1]) +
                inline(m[2], footnotes, true) + esc(m[3]) + "</span>", parenTail);
-        rem = rem.slice(m[0].length + (parenTail ? parenTail[0].length : 0)); continue;
+        var nextAfterParen = parenTail ? null : sentenceAfterInsertion(out, afterParen, leadLine);
+        out = nextAfterParen === null ? out + parenHtml : out.replace(GAP_SPACES, "") + "&nbsp;&nbsp;" + parenHtml + "&nbsp;&nbsp;";
+        rem = nextAfterParen === null ? afterParen.slice(parenTail ? parenTail[0].length : 0) : nextAfterParen;
+        continue;
       }
 
       // [[N]] 空所
