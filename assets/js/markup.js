@@ -44,7 +44,7 @@
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
     label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
-    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode",
+    highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
@@ -343,6 +343,11 @@
         if (/[()（）\[\]]/.test(body)) return null;
         return name === "choice" || parent === "blank" || plain ? "((" + body + "))" : "[circled]" + body + "[/circled]";
       case "paragraph":
+        if ("inline" in a) {
+          return single && a.inline === "true" && a.mode === "bracket" && !("type" in a) &&
+            !("indent" in a) && /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label || "")
+            ? (plain ? "[" + a.label + "]" : '[paragraph label="' + a.label + '" mode="bracket" inline="true"/]') : null;
+        }
         if ("mode" in a && (!/^(boxed|bracket)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
         var paragraphMode = a.mode === "bracket" ? ' mode="bracket"' : "";
         if ("indent" in a && !/^(true|false)$/.test(a.indent)) return null;
@@ -558,7 +563,7 @@
         }
         out += source.slice(last, start);
         last = end;
-        if (name === "paragraph" && (single || "label" in attrs || "indent" in attrs)) {
+        if (name === "paragraph" && !("inline" in attrs) && (single || "label" in attrs || "indent" in attrs)) {
           // An explicit paragraph prefix is complete without a closing tag.
           single = true;
           if (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) ||
@@ -1013,6 +1018,10 @@
       }
       out = maybeWidenTrailingSpace(out, rem[0]);
 
+      if ((m = rem.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))" mode="bracket" inline="true"\/\]/))) {
+        out += bracketParagraphLabelHtml(m[1], true);
+        rem = rem.slice(m[0].length); continue;
+      }
       if ((m = rem.match(/^\[page-ref-data ([^\s\]]{1,3000})\]/))) {
         var ref;
         try { ref = JSON.parse(decodeURIComponent(m[1])); } catch (_) { ref = null; }
@@ -1683,9 +1692,14 @@
     return '<div class="exam-boxed-passage exam-boxed-document">' + html + "</div>";
   }
 
+  function bracketParagraphLabelHtml(label, inlineLabel) {
+    var value = /^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label;
+    return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
+  }
+
   function paragraphLabelHtml(label, mode) {
     var content = mode === "bracket"
-      ? '<span class="para-label-bracket">[' + esc(/^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label) + ']</span>'
+      ? bracketParagraphLabelHtml(label, false)
       : '<span class="para-badge">' + esc(label) + '</span>';
     return '<span class="paragraph-label-column">' + content + '</span>';
   }

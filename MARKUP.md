@@ -100,6 +100,7 @@
 ### 段落ごとの字下げ
 
 - `[paragraph label="1" mode="bracket" /]`：角括弧を文字として表示し、枠線のない `[１]` にします。括弧と中の文字は Kosugi です。数字1桁は全角（`[１]`）、2桁以上は半角（`[10]`）で表示します。入力は半角のままです。`indent="true"` と併用できます。`mode="boxed"` または指定なしは従来の四角枠です。`mode` は通常の番号付き段落だけに使います。
+- リード文・設問・解説など、文中で既存の段落を参照するには `[paragraph label="1" mode="bracket" inline="true" /]`。段落頭と同じ Kosugi の `[１]`／`[10]` を一つのまとまりで表示し、段落頭用の余白・字下げは付けません。`type` や `indent` とは併用できません。本文中の通常の文字列 `[1]` を自動変換しません。
 - `[paragraph label="1" indent="true" /] 英文`：番号の後ろで本文を始め、折り返しも同じ位置に揃えます。`indent="true"` を明示した場合だけこの表示になります。
 - `[paragraph label="1" indent="false" /] 英文`：番号は行頭に残し、続く本文は番号の横、折り返しは左端から始めます。`[paragraph type="sec" label="1" indent="false" /]` でも同様です。`indent` を省略した場合もこの表示です。
 - 節番号と見出しを同じ行に置く場合は `[paragraph type="sec" label="2" /] [heading]HEADING[/heading]` とします。太字になるのは見出しで、`sec 2` の太字・斜体や、次の段落の通常書体は変わりません。
