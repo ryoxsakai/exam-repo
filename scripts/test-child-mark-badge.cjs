@@ -74,6 +74,17 @@ for(const renumber of [false,true]){
  const h=ctx.qa.buildPrintHtml({questions:[{question_number:1,problem_text:'{{本文}}\n'+para}]},{renumber});
  assert.equal((h.match(/class="para-label-bracket"/g)||[]).length,3);
 }
+const numberedHeading='[paragraph type="sec" label="2" /] [heading]MEDICINE MEETS THE ALGORITHM[/heading]\nThis is the following paragraph.';
+const headingCheck=h=>{
+ assert.match(h,/<span class="blk sec-paragraph paragraph-no-hang body-title" role="heading" aria-level="4"><strong class="sec-paragraph-label">sec 2<\/strong><b>MEDICINE MEETS THE ALGORITHM<\/b><\/span><span class="blk(?: indent)?">This is the following paragraph\.<\/span>/);
+ assert.doesNotMatch(h,/\[\/?heading\]/);
+};
+headingCheck(M.render(numberedHeading,{paraNum:true}).html);
+assert.doesNotMatch(M.strip(numberedHeading),/\[\/?heading\]/);
+assert.doesNotMatch(M.render('[paragraph type="sec" label="2" /] An ordinary paragraph.').html,/role="heading"|body-title/);
+assert.doesNotMatch(M.render('[paragraph type="sec" label="2" /] This contains [heading]a fragment[/heading].').html,/role="heading"|body-title/);
+assert.match(M.render(numberedHeading.replace('label="2" /]', 'label="2" indent="true" /]')).html,/class="blk sec-paragraph body-title"/);
+for(const renumber of [false,true]) headingCheck(ctx.qa.buildPrintHtml({questions:[{question_number:1,problem_text:'{{本文}}\n'+numberedHeading}]},{renumber}));
 console.log('child mark look preserves hierarchy, number, and compact answers');
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('../panel/node_modules/playwright');const css=fs.readFileSync(path.join(root,'assets/css/main-20261118squareimages.css'),'utf8');
@@ -114,6 +125,12 @@ if(process.argv.includes('--browser'))(async()=>{
   assert.ok(layout.every(row=>row.bodyStyle==='normal'));
   assert.equal(layout[0].labelStyle,'normal');
   close(layout[6].margin,4);close(layout[7].margin,0);close(layout[8].padding,0);close(layout[8].indent,0);
+  await page.setContent('<style>'+css+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc">'+M.render(numberedHeading,{paraNum:true}).html+'</div></div>');
+  const hStyle=await page.locator('[role=heading]').evaluate(h=>{
+    const sec=getComputedStyle(h.querySelector('strong')), title=getComputedStyle(h.querySelector('b')), next=getComputedStyle(h.nextElementSibling);
+    return [sec.fontStyle,Number(title.fontWeight),Number(next.fontWeight),next.fontStyle];
+  });
+  assert.equal(hStyle[0],'italic'); assert.ok(hStyle[1]>hStyle[2]); assert.equal(hStyle[3],'normal');
   const doc=ctx.qa.renderDisplayContent('解答',answer,{optimizeAnswers:true});
   for(const width of [320,640]) {
    await page.setViewportSize({width,height:800});
