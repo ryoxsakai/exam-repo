@@ -2271,7 +2271,7 @@
         '<div class="exam-inline-child-answers">' + pairs.map(function (pair) {
           return '<span class="exam-inline-child-answer">' +
             Markup.questionBadge({ label: pair[1], level: 2, inverse: !markLook, markLook: markLook }) +
-            '<span>' + Markup.render(pair[2], options).html + '</span></span>';
+            '<span>' + Markup.render(markLook ? pair[2].replace(/^\(\(([^()\s]+)\)\)$/, "[circled]$1[/circled]") : pair[2], options).html + '</span></span>';
         }).join("") + '</div></div>');
     }
     if (!changed) return ordinary(text);
