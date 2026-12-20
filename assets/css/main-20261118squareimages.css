@@ -1935,6 +1935,7 @@ exam-word-bank.word-bank-boxed,
 }
 .exam-doc .sec-paragraph-label {
   display: inline-block;
+  font-style: italic;
   width: var(--sec-label-column);
   white-space: nowrap;
   text-indent: 0;
