@@ -2005,6 +2005,12 @@ exam-word-bank.word-bank-boxed,
   font-feature-settings: "palt" 0, "pkna" 0;
   white-space: nowrap;
 }
+.exam-doc .para-label-bracket-inline {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
 .exam-doc .blk:is(.labelled-paragraph,.sec-paragraph).paragraph-no-hang {
   padding-left: 0;
   text-indent: 0;

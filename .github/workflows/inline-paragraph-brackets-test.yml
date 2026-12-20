@@ -1,0 +1,21 @@
+name: Test inline paragraph brackets
+on:
+  pull_request:
+    paths:
+      - "assets/js/markup*.js"
+      - "assets/css/main*.css"
+      - "index.html"
+      - "assets/js/print-booklet.js"
+      - "scripts/test-inline-paragraph-brackets.cjs"
+      - ".github/workflows/inline-paragraph-brackets-test.yml"
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-inline-paragraph-brackets.cjs
