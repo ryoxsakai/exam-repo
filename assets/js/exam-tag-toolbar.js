@@ -47,6 +47,7 @@
     {l:"選択肢整列", b:'\n[aligned-choices /]\n'},
     {l:"段落番号", b:'[paragraph label="1" /]', edit:'1'},
     {l:"P1: 段落番号", b:'[paragraph label="1" mode="pcolon" /] ', edit:'1', attribute:'label', ls:true},
+    {l:"コロン付き段落", b:'[paragraph label="A" mode="colon" /] ', edit:'A', attribute:'label', ls:true},
     {l:"段落参照", b:'[paragraph label="1" mode="bracket" inline="true" /]', edit:'1'},
     {l:"sec番号", b:'[paragraph type="sec" label="1" /]', edit:'1'},
     {l:"通常行", b:'[plain-line /]', ls:true},

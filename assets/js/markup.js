@@ -348,8 +348,8 @@
             !("indent" in a) && /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/.test(a.label || "")
             ? (plain ? "[" + a.label + "]" : '[paragraph label="' + a.label + '" mode="bracket" inline="true"/]') : null;
         }
-        if ("mode" in a && (!/^(boxed|bracket|pcolon)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
-        var paragraphMode = a.mode === "bracket" || a.mode === "pcolon" ? ' mode="' + a.mode + '"' : "";
+        if ("mode" in a && (!/^(boxed|bracket|pcolon|colon)$/.test(a.mode) || !single || !("label" in a) || "type" in a)) return null;
+        var paragraphMode = a.mode === "bracket" || a.mode === "pcolon" || a.mode === "colon" ? ' mode="' + a.mode + '"' : "";
         if ("indent" in a && !/^(true|false)$/.test(a.indent)) return null;
         var indentAttr = "indent" in a ? ' indent="' + a.indent + '"' : "";
         if ("label" in a) {
@@ -1715,22 +1715,22 @@
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
-  function colonParagraphLabelHtml(label) {
-    return '<strong class="para-label-colon">P' + esc(label) + ':</strong>';
+  function colonParagraphLabelHtml(label, mode) {
+    return '<strong class="para-label-colon">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
   }
 
   function labelledParagraphHtml(label, mode, hanging, body) {
     // Keep the original inline space and flush-left wrap for a plain P1: lead.
-    if (mode === "pcolon" && !hanging) {
-      return '<span class="blk">' + colonParagraphLabelHtml(label) + ' ' + body + '</span>';
+    if ((mode === "pcolon" || mode === "colon") && !hanging) {
+      return '<span class="blk">' + colonParagraphLabelHtml(label, mode) + ' ' + body + '</span>';
     }
     return '<span class="blk labelled-paragraph' + (hanging ? '' : ' paragraph-no-hang') + '">' +
       paragraphLabelHtml(label, mode) + body + '</span>';
   }
 
   function paragraphLabelHtml(label, mode) {
-    var content = mode === "pcolon"
-      ? colonParagraphLabelHtml(label)
+    var content = mode === "pcolon" || mode === "colon"
+      ? colonParagraphLabelHtml(label, mode)
       : mode === "bracket"
       ? bracketParagraphLabelHtml(label, false)
       : '<span class="para-badge">' + esc(label) + '</span>';
@@ -2034,7 +2034,7 @@
       }
       // Numbered paragraphs wrap to the left edge unless indent=true.
       // Keep them in ordinary flow so a paragraph can span print pages.
-      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket|pcolon)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
+      var explicitParagraph = trimmed.match(/^\[paragraph(?: type="(sec)")?(?: label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))")?(?: mode="(bracket|pcolon|colon)")? indent="(true|false)"\][ \t\u3000]+(?=\S)/);
       if (explicitParagraph) {
         var label = explicitParagraph[2], hanging = explicitParagraph[4] === "true";
         var paragraphSource = trimmed.slice(explicitParagraph[0].length);
@@ -2061,7 +2061,7 @@
         paraStart = legacySec.heading;
         continue;
       }
-      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket|pcolon)")?\][ \t\u3000]+(?=\S)/);
+      var ordinaryParagraph = trimmed.match(/^\[paragraph label="((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))"(?: mode="(bracket|pcolon|colon)")?\][ \t\u3000]+(?=\S)/);
       if (ordinaryParagraph) {
         html += labelledParagraphHtml(ordinaryParagraph[1], ordinaryParagraph[2], false,
           inline(trimmed.slice(ordinaryParagraph[0].length), footnotes));

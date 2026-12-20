@@ -67,6 +67,13 @@ assert(M.render('Before '+colonDefault+copy).warnings.length);
 assert(M.render('[paragraph label="1" mode="pcolon" inline="true" /] '+copy).warnings.length);
 assert(M.render('[paragraph type="sec" label="1" mode="pcolon" /] '+copy).warnings.length);
 assert.match(M.render('In paragraph 1 (P1), what happens?').html.replace(/<[^>]+>/g,''), /\(P1\)/);
+for (const label of ['A','1','Ⅳ']) {
+  const generic = M.render('[paragraph label="'+label+'" mode="colon" /] '+copy);
+  assert.deepEqual(generic.warnings, []);
+  assert.match(generic.html, new RegExp('class="para-label-colon">'+label+':</strong> '));
+}
+assert.match(M.render('[paragraph label="A" mode="colon" indent="true" /] '+copy).html, /class="blk labelled-paragraph".*A:<\/strong>/);
+assert(M.render('[paragraph label="A" mode="colon" inline="true" /] '+copy).warnings.length);
 assert(M.render('[paragraph label="P1" mode="pcolon" /] '+copy).warnings.length);
 assert(M.render('[paragraph label="0" mode="pcolon" /] '+copy).warnings.length);
 assert.match(M.render('[paragraph label="999" mode="pcolon" /] '+copy).html, /P999:/);
