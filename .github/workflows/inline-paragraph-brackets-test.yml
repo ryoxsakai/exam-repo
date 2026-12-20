@@ -5,6 +5,8 @@ on:
       - "assets/js/markup*.js"
       - "assets/css/main*.css"
       - "index.html"
+      - "assets/js/viewer.js"
+      - "scripts/test-leading-mark-alignment.cjs"
       - "assets/js/print-booklet.js"
       - "scripts/test-inline-paragraph-brackets.cjs"
       - ".github/workflows/inline-paragraph-brackets-test.yml"
@@ -19,3 +21,4 @@ jobs:
       - run: npm ci --prefix panel
       - run: npx --prefix panel playwright install --with-deps chromium
       - run: node scripts/test-inline-paragraph-brackets.cjs
+      - run: node scripts/test-leading-mark-alignment.cjs

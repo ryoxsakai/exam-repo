@@ -2246,6 +2246,17 @@
         continue;
       }
 
+      // Mark-number-led prose in a question uses a fixed hanging label column.
+      // Whitespace from the source must not stretch with justified English.
+      var leadingMark = opts && opts.alignLeadingMarks &&
+        /^(?:@@\s*)?\[\[(\uE170[0-9０-９]{1,3})\]\][ \t\u3000]*(\S.*)$/.exec(trimmed);
+      if (leadingMark && !/^(?:\[\[|\[circled\]|[（(]{2})/.test(leadingMark[2])) {
+        html += '<span class="blk mark-led-paragraph"><span class="mark-led-column">' +
+          blankHtml(leadingMark[1]) + '</span>' + inline(leadingMark[2], footnotes) + '</span>';
+        paraStart = false;
+        continue;
+      }
+
       // 段落先頭の [1] [2]（単角括弧。空所 [[ ]] とは別）を段落番号バッジに（全セクションで有効）
       // 中身が3文字以上のときはバッジ化しない（[図] [グラフ] などをそのまま表示）
       var badgeNum = "";

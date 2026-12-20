@@ -1998,6 +1998,20 @@ exam-word-bank.word-bank-boxed,
   text-align: left;
 }
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
+/* Line-leading marks reserve the same right gap as paragraph headings. */
+.exam-doc .blk.mark-led-paragraph {
+  /* The mark itself is 2.8em at 90% of the prose font size. */
+  --mark-led-column: calc(2.52em + 1.8pt + var(--paragraph-label-gap));
+  padding-inline-start: var(--mark-led-column);
+  text-indent: calc(-1 * var(--mark-led-column));
+}
+.exam-doc .mark-led-column {
+  display: inline-block;
+  inline-size: var(--mark-led-column);
+  text-indent: 0;
+  text-align: start;
+  white-space: nowrap;
+}
 /* Some originals print literal [1], not a drawn badge. */
 .exam-doc .para-label-bracket {
   font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", sans-serif;
