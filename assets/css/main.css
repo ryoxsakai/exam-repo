@@ -970,6 +970,7 @@ body.sortlist-dragging-touch .sort-item * {
 }
 /* 行中（インライン）の段落番号は右の2emマージンを付けない */
 .para-badge-inline { margin-right: 0; color: #000; }
+.exam-doc .blk > .para-badge:not(.para-badge-inline) { margin-inline-end: 4em; }
 /* ~~~語句~~~ は下付き・通常の下線と区別できる波線で表示する */
 .exam-doc .double-underline { text-decoration-line: underline; text-decoration-style: double; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .exam-doc .wavy-underline { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1px; text-underline-offset: .14em; }
@@ -1924,8 +1925,11 @@ exam-word-bank.word-bank-boxed,
 }
 
 /* A fixed label column with ordinary, paginatable inline text. */
+.exam-doc .blk:is(.labelled-paragraph,.sec-paragraph) {
+  --paragraph-label-gap: 1.3em;
+}
 .exam-doc .blk.sec-paragraph {
-  --sec-label-column: 4.4em;
+  --sec-label-column: calc(3.75em + var(--paragraph-label-gap));
   padding-left: var(--sec-label-column);
   text-indent: calc(-1 * var(--sec-label-column));
 }
@@ -1961,7 +1965,7 @@ exam-word-bank.word-bank-boxed,
 
 /* Numbered paragraphs use the same hanging layout as sec labels. */
 .exam-doc .blk.labelled-paragraph {
-  --paragraph-label-column: 2.65em;
+  --paragraph-label-column: calc(2em + var(--paragraph-label-gap));
   padding-left: var(--paragraph-label-column);
   text-indent: calc(-1 * var(--paragraph-label-column));
 }
@@ -1986,7 +1990,7 @@ exam-word-bank.word-bank-boxed,
 }
 .exam-doc .paragraph-no-hang :is(.paragraph-label-column,.sec-paragraph-label) {
   width: auto;
-  margin-inline-end: .65em;
+  margin-inline-end: var(--paragraph-label-gap);
 }
 .exam-doc .blk.paragraph-first-indent { text-indent: 1.5em; }
 
