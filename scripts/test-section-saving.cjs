@@ -22,11 +22,16 @@ const browser = { console, document: { addEventListener() {} },
     escapeHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;') } };
 browser.window = browser;
 vm.createContext(browser);
-for (const file of ['store', 'markup', 'corpus', 'difficulty']) {
+for (const file of ['store', 'markup', 'markup-toolbar', 'corpus', 'difficulty']) {
   vm.runInContext(read(`assets/js/${file}.js`), browser);
 }
 vm.runInContext(settingsSource.replace(initMarker, marker =>
   '  window.sectionSavingTest = { collectReg, ingSectionsToQuestion, previewReg, examSections, renderReg, saveReg, loadExamIntoForm, registerIngest, ingSectionTypes, state };\n' + marker), browser);
+const grammar = read('assets/js/markup.js').split('var tagRules = {')[1].split('};')[0];
+const tagNames = [...grammar.matchAll(/(?:^|,)\s*"?(\w[\w-]*)"?:/gm)].map(match => match[1]);
+const snippets = browser.ExamMarkupToolbar.definitions;
+const buttonTags = new Set(snippets.map(item => item.b.match(/\[([a-z-]+)/)?.[1]));
+assert.deepEqual(tagNames.filter(name => !buttonTags.has(name)), [], 'Every renderer tag should have a shortcut in the shared toolbar');
 const api = browser.sectionSavingTest;
 const sections = text => plain(browser.Markup.parseSections(text));
 for (const [id, value] of Object.entries({ 'reg-year': '2023', 'reg-university': 'テスト大学',

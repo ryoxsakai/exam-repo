@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'setting/index.html'
+      - 'assets/js/settings.js'
+      - 'assets/js/markup-toolbar.js'
+      - 'assets/js/inline-question-edit.js'
+      - 'assets/css/inline-question-edit.css'
       - 'assets/js/api.js'
       - 'assets/js/store.js'
       - 'assets/js/viewer.js'
