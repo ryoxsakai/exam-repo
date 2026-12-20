@@ -10,10 +10,14 @@ function loadEntry(ctx, page) {
 const viewer = makeCtx();
 loadEntry(viewer, "index.html");
 assert.match(read("index.html"), /exam-schedule-display\.js[^]*?viewer\.js\?v=exam-stage-labels-20261220/);
-vm.runInContext(read("assets/js/viewer.js").replace(
-  '  document.addEventListener("DOMContentLoaded", init);',
-  '  globalThis.examViewerTest = { displayExamSchedule, printExamLabel };'
-), viewer);
+const viewerSource = read("assets/js/viewer.js");
+function viewerFunction(name) {
+  const fn = viewerSource.match(new RegExp("^  function " + name + "\\([^]*?^  }", "m"));
+  assert.ok(fn, "viewer function " + name);
+  return fn[0];
+}
+vm.runInContext(["displaySchedule", "displayExamSchedule", "printExamLabel"].map(viewerFunction).join("\n")
+  + "\nglobalThis.examViewerTest = { displayExamSchedule, printExamLabel };", viewer);
 const qr = makeCtx();
 loadEntry(qr, "qr/index.html");
 assert.match(read("qr/index.html"), /exam-schedule-display\.js[^]*?qr\.js\?v=exam-stage-labels-20261220/);
