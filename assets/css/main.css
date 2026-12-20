@@ -1973,6 +1973,8 @@ exam-word-bank.word-bank-boxed,
   text-align: left;
 }
 .exam-doc .paragraph-label-column .para-badge { margin-right: 0; }
+/* Some originals print literal [1], not a drawn badge. */
+.exam-doc .para-label-bracket { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .exam-doc .blk:is(.labelled-paragraph,.sec-paragraph).paragraph-no-hang {
   padding-left: 0;
   text-indent: 0;
