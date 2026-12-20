@@ -35,7 +35,7 @@
 
 ## 一般選抜が一日程の大学・年度
 
-原本や大学の入試要項・結果で、医学部の該当する一般選抜に独立した後期日程がないと確認できた大学・年度に限り、保存値 `前期` をExam上では「問題」と表示する。同一選抜内の受験日選択や、一般選抜と別の共通テスト方式・推薦等は区別する。Exam未収録や未調査を理由に判定しない。確認年の前後には自動適用しない。
+原本や大学の入試要項・結果で、医学部の該当する一般選抜で独立した後期の日程・方式による別の英語筆記がないと確認できた大学・年度に限り、保存値 `前期` をExam上では「問題」と表示する。同一選抜内の受験日選択や、一般選抜と別の共通テスト方式・推薦等は区別する。Exam未収録や未調査を理由に判定しない。確認年の前後には自動適用しない。
 
 検索・閲覧・QR画面・ブラウザー印刷の既定表紙に反映する。試験ID、保存方式、QRの `EARLY`、試験時間の設定、保存済み印刷セット・手入力の表紙を変更しない。
 
@@ -57,7 +57,13 @@
 | 東邦 | 2014〜2024 | [2014年度の大学自己点検報告書](https://www.toho-u.ac.jp/univ/hojin_info/j5mt8h000000lwzc-att/ba3kg5000001ui5t.pdf#page=152)・ [大学の入試沿革](https://www.toho-u.ac.jp/med/edu/jsv18u00000033wd-att/jsv18u0000003dc6.pdf#page=169)・[2025年度の統一入試](https://www.toho-u.ac.jp/info_exam/toho_nyushi2025_web_apply.html)。2025年度以降は別日に英語を課す統一入試があるため対象外。 |
 | 福岡 | 2020、2023〜2026 | [医学科自己点検報告書](https://www.med.fukuoka-u.ac.jp/files/medicine/jacme/jacme02.pdf#page=6)・[年度別入試状況](https://nyushi.fukuoka-u.ac.jp/jokyo/)。医学科の系統別一般と共通テスト利用は別方式。 |
 | 昭和医科 | 1998〜2003 | [大学の自己点検・自己評価報告書](https://www.showa-u.ac.jp/albums/abm.php?d=171&f=abm00001197.pdf#page=54)。2004年度からⅡ期制選抜を実施。 |
-<!-- MORE VERIFIED ROWS -->
+| 北里 | 2020、2026 | [大学の2020年度のお知らせ](https://www.kitasato-u.ac.jp/jp/news-all/index.html?c1=10&c2=&st=801)・[2026年度の告知](https://www.kitasato-u.ac.jp/jp/goukaku/albums/abm.php?f=abm00046331.pdf)。地域枠一般入試の不実施が確認できた年度のみ。 |
+| 岩手医科 | 2017、2020〜2026 | [大学の募集要項](https://www.iwate-med.ac.jp/wp/wp-content/uploads/47f8496388f7a65f02a72103ad351924.pdf#page=6)。対象者限定の[追試](https://www.iwate-med.ac.jp/news/n4-examination/23031701-nyushi/)は別募集ではない。 |
+| 川崎医科 | 2020〜2026 | [大学の自己点検・評価報告書](https://m.kawasaki-m.ac.jp/etc/document/jikotenkenhyoka2024.pdf#page=131)・[入学者選抜データ](https://m.kawasaki-m.ac.jp/examination/data.php) |
+| 愛知医科 | 2019〜2026 | [大学の点検評価報告書](https://www.aichi-med-u.jp/files/soumu/R02ninsyou-hyouka.pdf#page=12)・[入試予告](https://www.aichi-med-u.jp/files/igaku/R7_inyushiyokoku.pdf#page=1)。保存方式 `一般` の2020年度は表示変更しない。 |
+| 慶應義塾 | 2021〜2026 | [大学の事業報告書](https://www.keio.ac.jp/ja/about/assets/data/2020-report.pdf#page=18)・[大学の入試告知](https://www.keio.ac.jp/ja/news/20220214-1/) |
+| 東京慈恵会医科 | 2020〜2026 | 大学の一般選抜結果（2020〜2023年度）・[入学試験日程](https://www.jikei.ac.jp/univ/igaku/exam/schedule.html)。対象者限定の追試は別募集ではない。 |
+| 自治医科 | 2020 | [大学の試験内容変更告知](https://www.jichi.ac.jp/news/exam/20190620/)。2020年度の2次に英語筆記はない。2021年度は2次に英語筆記があるため既存の `前期` を保持。2022年度以降の「1次」「2次」に変更はない。 |
 
 ## 原本にない内容の扱い
 
