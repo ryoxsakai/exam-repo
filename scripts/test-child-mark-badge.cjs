@@ -60,9 +60,9 @@ const paragraph=(label,mode,indent)=>'[paragraph label="'+label+'"'+(mode?' mode
  (indent?' indent="'+indent+'"':'')+' /] A paragraph with words.';
 const para=paragraph('1','bracket','')+'\n'+paragraph('23','bracket','true')+'\n'+paragraph('Ⅳ','bracket','false')+'\n'+paragraph('2','','');
 const paraHtml=M.render(para).html;
-assert.match(paraHtml,/paragraph-no-hang.{0,160}class="para-label-bracket">.*?>1</s);
-assert.match(paraHtml,/class="blk labelled-paragraph".{0,120}class="para-label-bracket">.*?>23</s);
-assert.match(paraHtml,/class="para-label-bracket">.*?>Ⅳ</s);
+assert.match(paraHtml,/paragraph-no-hang.{0,160}class="para-label-bracket">\[１\]</s);
+assert.match(paraHtml,/class="blk labelled-paragraph".{0,120}class="para-label-bracket">\[23\]</s);
+assert.match(paraHtml,/class="para-label-bracket">\[Ⅳ\]</s);
 assert.match(paraHtml,/class="para-badge">2</);
 assert.equal(M.render(paragraph('1','boxed','')).html,M.render(paragraph('1','','')).html);
 assert.doesNotMatch(M.render('[1] Legacy.').html,/para-label-bracket/);
@@ -88,10 +88,11 @@ if(process.argv.includes('--browser'))(async()=>{
   assert.deepEqual(sample[0],sample[1],medium+' badge geometry');
   await page.setContent('<style>'+css+'</style><div id="'+(medium==='print'?'print-area':'view')+'"><div class="exam-doc">'+paraHtml+'</div></div>');
   const paragraphLayout=await page.locator('.para-label-bracket, .para-badge').evaluateAll(items=>items.map(el=>({
-    content:el.textContent, width:el.getBoundingClientRect().width, border:getComputedStyle(el).borderTopStyle,
+    content:el.textContent, font:getComputedStyle(el).fontFamily, width:el.getBoundingClientRect().width, border:getComputedStyle(el).borderTopStyle,
     padding:parseFloat(getComputedStyle(el.closest('.labelled-paragraph')).paddingLeft)
   })));
-  assert.deepEqual(paragraphLayout.map(x=>x.content),['[1]','[23]','[Ⅳ]','2']);
+  assert.deepEqual(paragraphLayout.map(x=>x.content),['[１]','[23]','[Ⅳ]','2']);
+  assert.ok(paragraphLayout.slice(0,3).every(x=>x.font.replace(/["']/g,'').startsWith('Kosugi,')));
   assert.ok(paragraphLayout.every(x=>x.width>0));
   assert.deepEqual(paragraphLayout.map(x=>x.border),['none','none','none','solid']);
   assert.equal(paragraphLayout[0].padding,0);

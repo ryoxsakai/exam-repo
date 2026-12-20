@@ -1629,7 +1629,7 @@
 
   function paragraphLabelHtml(label, mode) {
     var content = mode === "bracket"
-      ? '<span class="para-label-bracket"><span class="blank-edge">[</span>' + esc(label) + '<span class="blank-edge">]</span></span>'
+      ? '<span class="para-label-bracket">[' + esc(/^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label) + ']</span>'
       : '<span class="para-badge">' + esc(label) + '</span>';
     return '<span class="paragraph-label-column">' + content + '</span>';
   }
