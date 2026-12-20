@@ -2235,12 +2235,41 @@
     var ordinary = function (value) {
       return optimize ? renderOptimizedAnswers(value, options) : Markup.render(value, options).html;
     };
-    if (!/\[question-(?:inverse|mark)\]/.test(text) || /##|:::/.test(text)) return ordinary(text);
+    if (!/(?:\[question-(?:inverse|mark)\]|\{\{\{[(（])/.test(text) || /##|:::/.test(text)) return ordinary(text);
+
+    // A compact answer can have both a parenthesized child number and a real mark.
+    // Treat all three pieces as one cell; never infer groups from prose alone.
+    function parenthesizedMarkAnswers(line) {
+      if (!/^\s*\{\{\{[(（]/.test(line)) return null;
+      var parts = line.trim().split(/[ \t]*　+[ \t]*(?=\{\{\{[(（])/);
+      if (parts.length < 2) return null;
+      var cells = parts.map(function (part) {
+        return part.match(/^\{\{\{((?:\([0-9０-９]{1,3}\)|（[0-9０-９]{1,3}）))\}\}\}[ \t]+\[\[(\uE170[0-9０-９]{1,3})\]\][ \t]+(\(\([^()\s]{1,16}\)\)|\[circled\][^\[\]\s]{1,16}\[\/circled\])$/);
+      });
+      if (cells.some(function (cell, i) {
+        return !cell || (i > 0 && +cell[1].normalize("NFKC").slice(1, -1) !==
+          +cells[i - 1][1].normalize("NFKC").slice(1, -1) + 1);
+      })) return null;
+      return '<div class="question-subgroup question-subgroup-level-2"><div class="exam-inline-child-answers">' +
+        cells.map(function (cell) {
+          var answer = cell[3].replace(/^\(\(([^()\s]+)\)\)$/, "[circled]$1[/circled]");
+          return '<span class="exam-inline-child-answer">' + Markup.questionBadge({ label: cell[1], level: 2 }) +
+            Markup.blankHtml(cell[2]) + '<span>' + Markup.render(answer, options).html + '</span></span>';
+        }).join("") + '</div></div>';
+    }
     var pending = [], output = [], changed = false;
     var lines = String(text).split("\n");
     var parentOnly = /^\s*(?:\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])\s*$/;
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i], joined = false, candidate = line;
+      var parenthesized = parenthesizedMarkAnswers(line);
+      if (parenthesized) {
+        if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
+        pending = [];
+        changed = true;
+        output.push(parenthesized);
+        continue;
+      }
       // Mark-style children can occupy the line immediately after their parent.
       if (parentOnly.test(line) && /^\s*\[question-mark\]/.test(lines[i + 1] || "")) {
         candidate = line.trim() + " " + lines[i + 1].trim();
