@@ -632,10 +632,27 @@
     return { raw: match[0], label: match[2], level: match[1].length - 1 };
   }
   function questionLevelClass(level) { return level > 1 ? " question-level-" + level : ""; }
+  // Typographic rendering only. Unicode has dedicated forms for I through XII.
+  var ROMAN_FORMS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+  function romanGlyph(value, explicitLabel) {
+    var lowercase = /^[ivx]+$/.test(value);
+    if (!lowercase && !(explicitLabel && /^[IVX]+$/.test(value))) return "";
+    var index = ROMAN_FORMS.indexOf(value.toLowerCase());
+    return index < 0 ? "" : String.fromCharCode((lowercase ? 0x2170 : 0x2160) + index);
+  }
+  function bracketedRoman(value, explicitLabel) {
+    var match = /^([（(［\[])([ \t　]*)([A-Za-z]+|[Ⅰ-Ⅻⅰ-ⅻ])([ \t　]*)([）)］\]])$/.exec(value);
+    if (!match || {"(":")", "（":"）", "[":"]", "［":"］"}[match[1]] !== match[5]) return null;
+    var glyph = romanGlyph(match[3], explicitLabel) || (/^[Ⅰ-Ⅻⅰ-ⅻ]$/.test(match[3]) ? match[3] : "");
+    return glyph ? [match[1] + match[2], glyph, match[4] + match[5]] : null;
+  }
+
   // Display only: retain source labels and numbering identities. Decimal/grouped
   // numbers are ambiguous labels, so leave those complete sequences untouched.
   function questionLabel(label) {
     var source = String(label);
+    var roman = bracketedRoman(source, true);
+    if (roman) return roman.join("");
     var halfWidth = source.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (character) {
       return String.fromCharCode(character.charCodeAt(0) - 0xFEE0);
     }).replace(/\u3000/g, " ");
@@ -703,6 +720,9 @@
         '</span><span class="marker-angle-glyph">' + esc(angle[3]) + '</span></span>';
     }
     var raw = String(marker || "");
+    var roman = bracketedRoman(raw, !!underline);
+    if (roman) return '<span class="marker-parentheses">' + esc(roman[0]) +
+      '<span class="marker-label">' + esc(roman[1]) + "</span>" + esc(roman[2]) + "</span>";
     var m = raw.match(underline
       ? /^([（(])([A-Za-z0-9Ａ-Ｚａ-ｚ０-９ぁ-ゖァ-ヺ]{1,2})([）)])$/
       : /^([（(])([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2})([）)])$/);
@@ -784,9 +804,11 @@
       return '<span class="' + cls + '">' + blankLabelHtml(label, fullwidthBoxLetter) + '</span>';
     }
     var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
+    var value = label.slice(1);
+    var roman = pair && romanGlyph(value, true);
     return '<span class="' + cls + ' blank-' + mode + '">' +
       (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
-      '<span class="blank-value">' + blankLabelHtml(label.slice(1), mode === "bracket" || /^[A-Za-z]$/.test(label.slice(1))) + '</span>' +
+      '<span class="blank-value">' + (roman || blankLabelHtml(value, mode === "bracket" || /^[A-Za-z]$/.test(value))) + '</span>' +
       (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
   }
 
@@ -1194,6 +1216,14 @@
         } else if (!leadLine && rem.length && !/^[\s.,;:!?\]）」』】。、！？]/.test(rem)) out += " ";
         continue;
       }
+      // Roman references retain their original delimiters. This is not a
+      // rewrite of links, choice syntax, literal blocks, or unbracketed words.
+      var romanRef = rem.match(/^(?:\([ \t　]*(?:[ivx]+|[Ⅰ-Ⅻⅰ-ⅻ])[ \t　]*\)|（[ \t　]*(?:[ivx]+|[Ⅰ-Ⅻⅰ-ⅻ])[ \t　]*）|\[[ \t　]*(?:[ivx]+|[Ⅰ-Ⅻⅰ-ⅻ])[ \t　]*\]|［[ \t　]*(?:[ivx]+|[Ⅰ-Ⅻⅰ-ⅻ])[ \t　]*］)/);
+      // Underline-adjacent parentheses must reach the existing subscript path.
+      if (romanRef && /^[\[［]/.test(romanRef[0]) && bracketedRoman(romanRef[0], false)) {
+        out += markerLabelHtml(romanRef[0]);
+        rem = rem.slice(romanRef[0].length); continue;
+      }
       // [N] 段落番号バッジ（行中。空所 [[ ]] とは別の単角括弧。[[ は上で処理済み）
       // 中身が3文字以上のときはバッジ化せずリテラル [..] として出力
       if ((m = rem.match(/^\[([^\[\]]+)\]/))) {
@@ -1370,7 +1400,8 @@
 
       // Short parenthesized labels use the same inner width outside underlines.
       // Keep prose, empty answer spaces and special ((choice)) notation intact.
-      if ((m = rem.match(/^(?:\([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}\)|（[A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}）)/))) {
+      if ((m = romanRef && /^[（(]/.test(romanRef[0]) && bracketedRoman(romanRef[0], false) ? romanRef :
+        rem.match(/^(?:\([A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}\)|（[A-Za-z0-9ぁ-ゖァ-ヺ]{1,2}）)/))) {
         var followingParenthesis = rem.slice(m[0].length);
         var proseBeforeUnderline = !isImplicitUnderlinedLabel(m[0]) &&
           /^[ \t]*(?===[^=]+==(?!:\w)|__[^_]+__|~~(?!~)[^~]+~~)/.test(followingParenthesis);
@@ -1391,7 +1422,7 @@
             /^[0-9]{2}(?=__|~~|==)/.test(rem.slice(end))) break;
         if (/[A-Za-z0-9ぁ-ゖァ-ヺ]/.test(ch) && /[\s“‘"'(（【「『]/.test(rem[end - 1]) &&
             (rem.slice(end + 1, end + 3) === "==" || rem.slice(end + 1, end + 3) === "__" || rem.slice(end + 1, end + 3) === "~~")) break;
-        if (ch === "\uE17D" || ch === "\uE176" || ch === "[" || ch === "#" || ch === "=" || ch === "_" ||
+        if (ch === "\uE17D" || ch === "\uE176" || ch === "[" || ch === "［" || ch === "#" || ch === "=" || ch === "_" ||
             ch === ":" || ch === "~" || ch === "^" || ch === "{" || ch === "(" || ch === "（" || ch === "*" ||
             ch === "!" || ch === "|" || ch === "<" || ch === "〈" || ch === "《") break;
         end++;
@@ -1736,7 +1767,7 @@
   }
 
   function bracketParagraphLabelHtml(label, inlineLabel) {
-    var value = /^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : label;
+    var value = /^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : romanGlyph(label, true) || label;
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
@@ -2223,7 +2254,7 @@
         var rest = trimmed.slice(qm.raw.length).trim().replace(/^\[aligned-choices \/\][ \t\u3000]*/, "");
         // A short number/letter is a label. A phrase heading like "Writing
         // Question" is not a number and keeps the ordinary full-width layout.
-        if (opts && opts.commentary && /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1"))) {
+        if (opts && opts.commentary && (bracketedRoman(qm.label.trim(), true) || /^(?:(?:問[ \t　]*)?[0-9０-９]{1,3}(?:[-－.．][0-9０-９]{1,2}|[A-Za-z])?|[A-Za-zＡ-Ｚａ-ｚア-ン①-⑳Ⅰ-Ⅻⅰ-ⅻ]|[IVXivx]{2,4})$/.test(qm.label.trim().replace(/^[（(]([^()（）]+)[）)]$/, "$1")))) {
           startCommentaryEntry(questionBadge(qm), qm.level, rest,
             /^(?:問?[0-9０-９]{1,2}|[（(][0-9０-９][）)]|[Ⅰ-Ⅻⅰ-ⅻ])$/.test(qm.label.trim()), qm);
           continue;
@@ -2320,7 +2351,7 @@
       var badgeNum = "";
       if (paraStart) {
         var pm = trimmed.match(/^\[([^\[\]]+)\]\s?/);
-        if (pm && pm[1].length < 3 && !/^\s*$/.test(pm[1])) {
+        if (pm && pm[1].length < 3 && !/^\s*$/.test(pm[1]) && !bracketedRoman(pm[0].trim(), false)) {
           badgeNum = pm[1];
           line = line.replace(/^\s*\[[^\[\]]+\]\s?/, "");
           trimmed = line.trim();
