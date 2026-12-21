@@ -51,7 +51,7 @@
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
-    table: "borders width widths choice-columns", columns: "count widths", column: ""
+    table: "borders width widths choice-columns padding", columns: "count widths", column: ""
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
   // literal in existing blocks, including spaces and punctuation inside phrases.
@@ -464,16 +464,16 @@
       }
       case "table": {
         var borders = a.borders === undefined ? "all" : a.borders;
-        var width = a.width, widths = a.widths, cap = a["choice-columns"];
+        var width = a.width, widths = a.widths, cap = a["choice-columns"], padding = a.padding;
         if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) ||
             (width !== undefined && !/^(?:[1-9][0-9]?|100)%$/.test(width)) ||
             (widths !== undefined && !/^[1-9][0-9]?(?::[1-9][0-9]?){1,23}$/.test(widths)) ||
-            (cap !== undefined && !/^[12]$/.test(cap))) return null;
+            (cap !== undefined && !/^[12]$/.test(cap)) || (padding !== undefined && padding !== "compact")) return null;
         var rows = layoutTableLines(body, borders);
         if (!rows || (widths && widths.split(":").length !== splitRow(rows[0]).length)) return null;
         return plain ? body : '[table borders="' + borders + '"' +
           (width ? ' width="' + width + '"' : "") + (widths ? ' widths="' + widths + '"' : "") +
-          (cap ? ' choice-columns="' + cap + '"' : "") + "]" + body + "[/table]";
+          (cap ? ' choice-columns="' + cap + '"' : "") + (padding ? ' padding="compact"' : "") + "]" + body + "[/table]";
       }
       case "column":
         if (parent !== "columns" || !body.trim()) return null;
@@ -1489,7 +1489,7 @@
 
   // lines[start] をヘッダ、lines[start+1] を区切り行とする表を描画。
   // 返り値 next は表の次に処理すべき行インデックス。
-  function renderTable(lines, start, footnotes, borders, width, widths, choiceColumns) {
+  function renderTable(lines, start, footnotes, borders, width, widths, choiceColumns, padding) {
     var headers = splitRow(lines[start]);
     var aligns = splitRow(lines[start + 1]).map(function (c) {
       var l = c.charAt(0) === ":", r = c.charAt(c.length - 1) === ":";
@@ -1515,6 +1515,7 @@
     function cell(tag, txt, al, column, ri) {
       var format = al ? "text-align:" + al : "";
       if (width || widths) format += (format ? ";" : "") + "overflow-wrap:anywhere";
+      if (padding === "compact") format += (format ? ";" : "") + "padding:.24em .4em";
       var attrs = format ? ' style="' + format + '"' : "";
       if (!column || tag !== "td") return "<" + tag + attrs + ">" +
              inline(txt || "", footnotes) + "</" + tag + ">";
@@ -1950,7 +1951,7 @@
           continue;
         }
       }
-      var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"(?: width="((?:[1-9][0-9]?|100)%)")?(?: widths="([1-9][0-9]?(?::[1-9][0-9]?){1,23})")?(?: choice-columns="([12])")?\]$/);
+      var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"(?: width="((?:[1-9][0-9]?|100)%)")?(?: widths="([1-9][0-9]?(?::[1-9][0-9]?){1,23})")?(?: choice-columns="([12])")?(?: padding="(compact)")?\]$/);
       var columnsLayout = trimmed.match(/^\[columns count="([23])"(?: widths="([1-4](?::[1-4]){1,2})")?\]$/);
       if (tableLayout || columnsLayout) {
         var closing = tableLayout ? "[/table]" : "[/columns]", layoutEnd = i + 1;
@@ -1964,7 +1965,7 @@
           var ratios = columnsLayout && (columnsLayout[2] || (columnCount === 2 ? "1:1" : "1:1:1")).split(":");
           var columns = ratios && ratios.length === columnCount && layoutColumns(layoutBody, columnCount);
           if (tableRows || columns) {
-            if (tableRows) html += renderTable(tableRows, 0, footnotes, tableLayout[1], tableLayout[2], tableLayout[3], tableLayout[4]).html;
+            if (tableRows) html += renderTable(tableRows, 0, footnotes, tableLayout[1], tableLayout[2], tableLayout[3], tableLayout[4], tableLayout[5]).html;
             else {
               var largest = Math.max.apply(null, ratios.map(Number));
               var smallest = Math.min.apply(null, ratios.map(Number));
