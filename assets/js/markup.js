@@ -51,7 +51,7 @@
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
-    table: "borders", columns: "count widths", column: ""
+    table: "borders width widths choice-columns", columns: "count widths", column: ""
   };
   // Only compact banks infer a delimiter. One complete line per entry remains
   // literal in existing blocks, including spaces and punctuation inside phrases.
@@ -462,10 +462,19 @@
           return '[syllable label="' + s.label + '"]' + s.text + '[/syllable]';
         }).join("") + "[/pronunciation]";
       }
-      case "table":
+      case "table": {
         var borders = a.borders === undefined ? "all" : a.borders;
-        if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) || !layoutTableLines(body, borders)) return null;
-        return plain ? body : '[table borders="' + borders + '"]' + body + "[/table]";
+        var width = a.width, widths = a.widths, cap = a["choice-columns"];
+        if ((parent && parent !== "column") || !/^(all|rows|none)$/.test(borders) ||
+            (width !== undefined && !/^(?:[1-9][0-9]?|100)%$/.test(width)) ||
+            (widths !== undefined && !/^[1-9][0-9]?(?::[1-9][0-9]?){1,23}$/.test(widths)) ||
+            (cap !== undefined && !/^[12]$/.test(cap))) return null;
+        var rows = layoutTableLines(body, borders);
+        if (!rows || (widths && widths.split(":").length !== splitRow(rows[0]).length)) return null;
+        return plain ? body : '[table borders="' + borders + '"' +
+          (width ? ' width="' + width + '"' : "") + (widths ? ' widths="' + widths + '"' : "") +
+          (cap ? ' choice-columns="' + cap + '"' : "") + "]" + body + "[/table]";
+      }
       case "column":
         if (parent !== "columns" || !body.trim()) return null;
         // The parent validates the number and order of all column delimiters.
@@ -498,7 +507,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font|value)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font|choice-columns)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font|value)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -542,7 +551,7 @@
       } else {
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
-          var attr = rest.match(/^([a-z]+|label-shape|label-font)="([^"\r\n]*)"(?=\s|$)/);
+          var attr = rest.match(/^([a-z]+|label-shape|label-font|choice-columns)="([^"\r\n]*)"(?=\s|$)/);
           if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape|label-font)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && (name === "blank" || name === "mark" || name === "order-slots" || name === "label")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
@@ -1480,7 +1489,7 @@
 
   // lines[start] をヘッダ、lines[start+1] を区切り行とする表を描画。
   // 返り値 next は表の次に処理すべき行インデックス。
-  function renderTable(lines, start, footnotes, borders) {
+  function renderTable(lines, start, footnotes, borders, width, widths, choiceColumns) {
     var headers = splitRow(lines[start]);
     var aligns = splitRow(lines[start + 1]).map(function (c) {
       var l = c.charAt(0) === ":", r = c.charAt(c.length - 1) === ":";
@@ -1504,7 +1513,9 @@
     });
     var singleChoiceColumn = optionColumns.filter(Boolean).length === 1;
     function cell(tag, txt, al, column, ri) {
-      var attrs = al ? ' style="text-align:' + al + '"' : "";
+      var format = al ? "text-align:" + al : "";
+      if (width || widths) format += (format ? ";" : "") + "overflow-wrap:anywhere";
+      var attrs = format ? ' style="' + format + '"' : "";
       if (!column || tag !== "td") return "<" + tag + attrs + ">" +
              inline(txt || "", footnotes) + "</" + tag + ">";
       var choices = column.rows[ri].map(function (choice) {
@@ -1512,12 +1523,25 @@
                '<span class="exam-table-choice-text">' + inline(choice.text, footnotes) + "</span></span>";
       }).join("");
       return '<td class="exam-table-choice-cell"' + attrs + '><div class="exam-table-choice-width">' +
-             '<div class="exam-table-choice-grid' + (column.compact ? " is-compact" : "") +
-             '">' + choices + "</div></div></td>";
+             '<div class="exam-table-choice-grid' + (column.compact && !choiceColumns ? " is-compact" : "") +
+             '"' + (choiceColumns === "1" ? ' style="grid-template-columns:minmax(0,1fr)"' : '') +
+             '>' + choices + "</div></div></td>";
     }
     var h = '<div class="exam-table-wrap"><table class="exam-table' +
             (borders ? " exam-table-tagged exam-table-borders-" + borders : "") +
-            (singleChoiceColumn ? ' exam-table-has-choice-column' : '') + '"><thead><tr>';
+            (singleChoiceColumn ? ' exam-table-has-choice-column' : '') + '"';
+    if (width || widths) {
+      h += ' style="width:' + (width || "100%") + ';min-width:0' + (widths ? ';table-layout:fixed' : '') + '"';
+    }
+    h += '>';
+    if (widths) {
+      var weights = widths.split(":").map(Number);
+      var total = weights.reduce(function (sum, weight) { return sum + weight; }, 0);
+      h += "<colgroup>" + weights.map(function (weight) {
+        return '<col style="width:' + (100 * weight / total).toFixed(6) + '%">';
+      }).join("") + "</colgroup>";
+    }
+    h += '<thead><tr>';
     headers.forEach(function (c, ci) { h += cell("th", c, aligns[ci]); });
     h += "</tr></thead><tbody>";
     bodies.forEach(function (row, ri) {
@@ -1926,7 +1950,7 @@
           continue;
         }
       }
-      var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"\]$/);
+      var tableLayout = trimmed.match(/^\[table borders="(all|rows|none)"(?: width="((?:[1-9][0-9]?|100)%)")?(?: widths="([1-9][0-9]?(?::[1-9][0-9]?){1,23})")?(?: choice-columns="([12])")?\]$/);
       var columnsLayout = trimmed.match(/^\[columns count="([23])"(?: widths="([1-4](?::[1-4]){1,2})")?\]$/);
       if (tableLayout || columnsLayout) {
         var closing = tableLayout ? "[/table]" : "[/columns]", layoutEnd = i + 1;
@@ -1940,7 +1964,7 @@
           var ratios = columnsLayout && (columnsLayout[2] || (columnCount === 2 ? "1:1" : "1:1:1")).split(":");
           var columns = ratios && ratios.length === columnCount && layoutColumns(layoutBody, columnCount);
           if (tableRows || columns) {
-            if (tableRows) html += renderTable(tableRows, 0, footnotes, tableLayout[1]).html;
+            if (tableRows) html += renderTable(tableRows, 0, footnotes, tableLayout[1], tableLayout[2], tableLayout[3], tableLayout[4]).html;
             else {
               var largest = Math.max.apply(null, ratios.map(Number));
               var smallest = Math.min.apply(null, ratios.map(Number));
