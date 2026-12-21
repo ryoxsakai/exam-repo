@@ -9,7 +9,10 @@ const body = '\n| A | B |\n| :--- | :---: |\n| reference | [choice label="1" /] 
 const table = attributes => '[table' + attributes + ']' + body + '[/table]';
 const legacy = render(table(' borders="all"')).html;
 assert.match(legacy, /is-compact/);
-assert.doesNotMatch(legacy, /colgroup|min-width:0/);
+assert.doesNotMatch(legacy, /colgroup|min-width:0|padding:/);
+const compact = render(table(' padding="compact" borders="none"')).html;
+assert.match(compact, /exam-table-borders-none/);
+assert.equal((compact.match(/padding:\.24em \.4em/g) || []).length, 4);
 
 const sized = render(table(' choice-columns="2" widths="1:2" borders="rows" width="80%"')).html;
 assert.match(sized, /exam-table-borders-rows[^>]*style="width:80%;min-width:0;table-layout:fixed"/);
@@ -21,7 +24,7 @@ assert.match(render(table(' width="47%"')).html, /style="width:47%;min-width:0"/
 assert.match(render(table(' choice-columns="1"')).html, /grid-template-columns:minmax\(0,1fr\)/);
 assert.match(render('[columns]\n[column]\n' + table(' width="90%" widths="2:1"') + '\n[/column]\n[column]\nOther column\n[/column]\n[/columns]').html, /width:90%;min-width:0;table-layout:fixed/);
 
-for (const invalid of [' width="0%"', ' width="101%"', ' width="80px"', ' width="80%;color:red"', ' widths="1:0"', ' widths="1:2:3"', ' choice-columns="3"']) {
+for (const invalid of [' width="0%"', ' width="101%"', ' width="80px"', ' width="80%;color:red"', ' widths="1:0"', ' widths="1:2:3"', ' choice-columns="3"', ' padding="0"']) {
   const warnings = [];
   normalizeTags(table(invalid), warnings);
   assert.ok(warnings.some(w => w.tag === 'table'), invalid);
@@ -42,9 +45,11 @@ if (process.argv.includes('--browser')) (async () => {
     await page.route('**/*', route => route.abort());
     const css = fs.readFileSync(path.join(root, 'assets/css/main-20261118squareimages.css'), 'utf8');
     const sample = render(table(' width="80%" widths="1:2" choice-columns="2"')).html;
-    await page.setContent('<style>' + css + '</style><div id="print-area" class="print-out exam-doc" style="display:block"><div class="wide" style="width:720px">' + sample + '</div><div class="narrow" style="width:220px">' + sample + '</div></div>');
+    await page.setContent('<style>' + css + '</style><div id="print-area" class="print-out exam-doc" style="display:block"><div class="wide" style="width:720px">' + sample + '</div><div class="narrow" style="width:220px">' + sample + '</div><div class="padding-standard">' + render(table(' borders="none"')).html + '</div><div class="padding-compact">' + compact + '</div></div>');
     for (const media of ['screen', 'print']) {
       await page.emulateMedia({media});
+      const padding = await page.locator('.padding-standard td, .padding-compact td').evaluateAll(cells => cells.map(c => parseFloat(getComputedStyle(c).paddingLeft)));
+      assert.ok(Math.abs(padding[2] / padding[0] - .5) < .02, JSON.stringify(padding));
       for (const [name, expected] of [['wide', 2], ['narrow', 1]]) {
         const g = await page.locator('.' + name).evaluate(el => {
           const table = el.querySelector('table'), cells = table.rows[0].cells, choices = [...el.querySelectorAll('.exam-table-choice')];
