@@ -1532,7 +1532,7 @@
             (borders ? " exam-table-tagged exam-table-borders-" + borders : "") +
             (singleChoiceColumn ? ' exam-table-has-choice-column' : '') + '"';
     if (width || widths) {
-      h += ' style="width:' + (width || "100%") + ';min-width:0' + (widths ? ';table-layout:fixed' : '') + '"';
+      h += ' style="width:' + (width || "100%") + ';min-width:0' + (widths ? ';table-layout:fixed' : ';table-layout:auto') + '"';
     }
     h += '>';
     if (widths) {

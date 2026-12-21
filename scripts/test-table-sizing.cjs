@@ -20,7 +20,7 @@ assert.match(sized, /<colgroup><col style="width:33\.333333%"><col style="width:
 assert.deepEqual(Array.from(sized.matchAll(/exam-table-choice-text">([^<]+)/g), m => m[1]), ['one', 'two', 'three', 'four', 'five']);
 assert.doesNotMatch(sized, /is-compact/);
 assert.match(render(table(' borders="none" widths="2:1"')).html, /exam-table-borders-none[^>]*style="width:100%;/);
-assert.match(render(table(' width="47%"')).html, /style="width:47%;min-width:0"/);
+assert.match(render(table(' width="47%"')).html, /style="width:47%;min-width:0;table-layout:auto"/);
 assert.match(render(table(' choice-columns="1"')).html, /grid-template-columns:minmax\(0,1fr\)/);
 assert.match(render('[columns]\n[column]\n' + table(' width="90%" widths="2:1"') + '\n[/column]\n[column]\nOther column\n[/column]\n[/columns]').html, /width:90%;min-width:0;table-layout:fixed/);
 
@@ -45,9 +45,19 @@ if (process.argv.includes('--browser')) (async () => {
     await page.route('**/*', route => route.abort());
     const css = fs.readFileSync(path.join(root, 'assets/css/main-20261118squareimages.css'), 'utf8');
     const sample = render(table(' width="80%" widths="1:2" choice-columns="2"')).html;
-    await page.setContent('<style>' + css + '</style><div id="print-area" class="print-out exam-doc" style="display:block"><div class="wide" style="width:720px">' + sample + '</div><div class="narrow" style="width:220px">' + sample + '</div><div class="padding-standard">' + render(table(' borders="none"')).html + '</div><div class="padding-compact">' + compact + '</div></div>');
+    const uneven = render('[columns]\n[column]\n[table width="70%"]\n| A | B |\n| --- | --- |\n| x | significantly-longer-label-with-more-content |\n[/table]\n[/column]\n[column]\nOther column\n[/column]\n[/columns]').html;
+    await page.setContent('<style>' + css + '</style><div id="print-area" class="print-out exam-doc" style="display:block"><div class="wide" style="width:720px">' + sample + '</div><div class="narrow" style="width:220px">' + sample + '</div><div class="padding-standard">' + render(table(' borders="none"')).html + '</div><div class="padding-compact">' + compact + '</div><div class="nested" style="width:1000px">' + uneven + '</div></div>');
     for (const media of ['screen', 'print']) {
       await page.emulateMedia({media});
+      const allocation = await page.locator('.nested table').evaluate(table => {
+        const wrapper = table.closest('.exam-table-wrap');
+        const [first, second] = table.tBodies[0].rows[0].cells;
+        return { mode: getComputedStyle(table).tableLayout, width: table.offsetWidth,
+          available: wrapper.clientWidth, first: first.offsetWidth, second: second.offsetWidth };
+      });
+      assert.equal(allocation.mode, 'auto');
+      assert.ok(Math.abs(allocation.width - allocation.available * .7) <= 2, JSON.stringify(allocation));
+      assert.ok(allocation.second > allocation.first * 1.5, JSON.stringify(allocation));
       const padding = await page.locator('.padding-standard td, .padding-compact td').evaluateAll(cells => cells.map(c => parseFloat(getComputedStyle(c).paddingLeft)));
       assert.ok(Math.abs(padding[2] / padding[0] - .5) < .02, JSON.stringify(padding));
       for (const [name, expected] of [['wide', 2], ['narrow', 1]]) {
