@@ -47,7 +47,7 @@ function renderField(next) {
     const heading = document.createElement('h3'); heading.textContent = s.type === '問題' ? fieldLabels[field] : s.type;
     const content = document.createElement('div');
     if (!['本文','和訳','全訳'].includes(s.type) && field !== 'translation_text') content.className = 'no-indent exam-doc';
-    const rendered = markup.render(s.text, { paraNum: ['本文', '和訳'].includes(s.type), zenyaku: field === 'translation_text' || s.type === '全訳', commentary: field === 'commentary_text' || s.type === '解説' });
+    const rendered = markup.render(s.text, { section: field === "problem_text" ? s.type : "", paraNum: ['本文', '和訳'].includes(s.type), zenyaku: field === 'translation_text' || s.type === '全訳', commentary: field === 'commentary_text' || s.type === '解説' });
     content.innerHTML = rendered.html;
     // Registered text is rendered with the site's escaping parser. Keep image
     // requests on the permitted Exam origin (no arbitrary external requests).

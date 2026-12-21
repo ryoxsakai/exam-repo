@@ -27,6 +27,7 @@ on:
       - 'scripts/test-marker-width.cjs'
       - 'scripts/test-parentheses-labels.cjs'
       - 'scripts/test-bracketed-roman-labels.cjs'
+      - 'scripts/test-prompt-references.cjs'
       - 'scripts/test-angle-markers.cjs'
       - 'scripts/test-markup-dash.cjs'
       - 'scripts/test-blank-sentence-spacing.cjs'
@@ -51,6 +52,7 @@ jobs:
       - run: ./panel/node_modules/.bin/playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk poppler-utils
       - run: npm run build --prefix panel
+      - run: node scripts/test-prompt-references.cjs --browser
       - run: node scripts/test-bracketed-roman-labels.cjs --browser
       - run: node scripts/test-table-sizing.cjs --browser
       - run: node scripts/test-page-ref.cjs --browser

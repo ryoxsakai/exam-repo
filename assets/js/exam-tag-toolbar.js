@@ -38,6 +38,7 @@
     {l:"マーク風子問", b:'[question level="2" badge="mark"]', a:'[/question]'},
     {l:"枠なし子問", b:'[question level="2" badge="plain"]', a:'[/question]'},
     {l:"ラベル", b:'[label value="A" /]', edit:'A'},
+    {l:"文中参照", b:"[ref]", a:"[/ref]", sample:"(ア)"},
     {l:"ゴシック", b:'[gothic]', a:'[/gothic]'},
     {l:"丸括弧空所", b:'[blank mode="parenthesis"]', a:'[/blank]'},
     {l:"角括弧空所", b:'[blank mode="bracket"]', a:'[/blank]'},

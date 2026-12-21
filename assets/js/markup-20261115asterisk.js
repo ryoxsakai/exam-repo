@@ -43,7 +43,7 @@
   // Compile only complete, allow-listed tags. Never rewrite stored question data.
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
-    label: "value", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
+    label: "value", ref: "", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
@@ -278,6 +278,10 @@
         var labelValue = a.value.normalize("NFKC");
         return plain ? labelValue : '[label value="' + labelValue + '"/]';
       }
+      case "ref":
+        if (body !== body.trim() || !/^[\p{L}\p{N}\p{M}［］\[\]（）() .・:：　]{1,24}$/u.test(body) ||
+            !/[\p{L}\p{N}]/u.test(body)) return null;
+        return plain ? body : "[ref]" + body + "[/ref]";
       case "italic": return pair("||||");
       case "superscript": return pair("^^");
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
@@ -741,6 +745,49 @@
       '<span class="marker-label">' + esc(width(m[2])) + '</span>' + esc(m[3]) + '</span>';
   }
 
+  // A reference is not a question, answer-sheet mark, or an insertion position.
+  function promptReferenceHtml(value) {
+    var roman = bracketedRoman(value, true);
+    return '<span class="gothic-text"><strong>' +
+      markerLabelHtml(roman ? roman.join("") : value) + "</strong></span>";
+  }
+
+  function isPromptSection(section) { return /^(?:設問|問題|リード文)$/.test(section); }
+  var PROMPT_PAREN = /^([（(])[ \t　]*([A-Za-zＡ-Ｚａ-ｚぁ-ゖァ-ヺⅠ-Ⅻⅰ-ⅻ]|[0-9０-９]{1,3}|[ivx]{2,4}|[IVX]{2,4})[ \t　]*([）)])/;
+  function promptParen(text) {
+    var label = PROMPT_PAREN.exec(text);
+    return label && (label[1] === "(" ? label[3] === ")" : label[3] === "）") &&
+      !/^[)）]/.test(text.slice(label[0].length)) ? label : null;
+  }
+  function promptReferencesAt(rem, prefix) {
+    var first = promptParen(rem);
+    if (!first) return null;
+    var reference = /(?:下線部|二重下線部|波線部|傍線部|設問|小問|段落|第)[ \t　]*$/.test(prefix) ||
+      /\b(?:marked|underlines?|underlined (?:part|word|phrase|expression|sentence)|question|paragraph)[ \t]*$/i.test(prefix);
+    var choose = /(?:選択肢|選択項目)[ \t　]*(?:の[ \t　]*)?$/.test(prefix) ||
+      /\b(?:options?|choices?)[ \t]*$/i.test(prefix);
+    var parts = [{ label: first, gap: "" }], consumed = first[0].length;
+    while (parts.length < 24) {
+      var gap = /^[ \t　]*(?:[〜～–—−-]|から|と|、|,[ \t]*(?:and\b)?|(?:and|or|to)\b)[ \t　]*/i.exec(rem.slice(consumed));
+      if (!gap) break;
+      var next = promptParen(rem.slice(consumed + gap[0].length));
+      if (!next) break;
+      parts.push({ label: next, gap: gap[0] });
+      consumed += gap[0].length + next[0].length;
+    }
+    // Parenthesized prose on its own is ambiguous. A range of letter/kana
+    // choices followed directly by a choose instruction is not a paragraph label.
+    if (!reference && !choose && parts.length >= 2 &&
+        parts.every(function (item) { return /^[a-zA-ZＡ-Ｚａ-ｚぁ-ゖァ-ヺ]$/.test(item.label[2]); }) &&
+        /^[ \t　]*(?:から|のうち)[^。！？\n]{0,24}(?:選[べびぶ]|選択)/.test(rem.slice(consumed))) choose = true;
+    if (!reference && !choose) return null;
+    return {length: consumed, html: parts.map(function (item) {
+      var label = item.label[2].normalize("NFKC");
+      return esc(item.gap) + (reference ? promptReferenceHtml(item.label[0]) :
+        circledChoiceLabel(label) ? choiceLabelHtml(label, "choice-inline") : esc(item.label[0]));
+    }).join("")};
+  }
+
   var VALID_COLORS = ["yellow", "blue", "red", "purple", "pink", "green", "aqua"];
 
   // 選択肢ラベルの表示用丸囲み文字。データは常に ((1)) / ((a)) / ((ア)) の
@@ -1131,6 +1178,10 @@
         out += '<span class="gothic-text exam-inline-label">' + esc(displayLabel) + '</span>';
         rem = rem.slice(m[0].length); continue;
       }
+      if ((m = rem.match(/^\[ref\]([^<>\r\n]{1,24}?)\[\/ref\]/))) {
+        out += promptReferenceHtml(m[1]);
+        rem = rem.slice(m[0].length); continue;
+      }
       if ((m = rem.match(/^\[gothic\]((?:(?!\[\/?gothic(?:[ \t]|\]))[^\r\n])+)\[\/gothic\]/)) && m[1].trim()) {
         out += '<span class="gothic-text">' + inline(m[1], footnotes, leadLine) + '</span>';
         rem = rem.slice(m[0].length); continue;
@@ -1396,6 +1447,14 @@
       if ((m = rem.match(/^[（(]{2}([^()（）]+)[）)]{2}/))) {
         out += choiceLabelHtml(m[1], "choice-inline");
         rem = rem.slice(m[0].length); continue;
+      }
+
+      if ((footnotes.promptRefs || leadLine && footnotes.mergedPromptRefs) && /^[（(]/.test(rem)) {
+        var promptRef = promptReferencesAt(rem, text.slice(Math.max(0, text.length - rem.length - 120), text.length - rem.length));
+        if (promptRef) {
+          out += promptRef.html;
+          rem = rem.slice(promptRef.length); continue;
+        }
       }
 
       // Short parenthesized labels use the same inner width outside underlines.
@@ -1803,6 +1862,8 @@
     // 発音問題の単語は t__oe__ のように語末まで下線が続く。
     // 通常の裸小文字ラベルと区別するため、明示オプションか原本の指示文で判定する。
     footnotes.ipaCommentary = !!(opts && opts.commentary);
+    footnotes.promptRefs = !!(opts && isPromptSection(opts.section));
+    footnotes.mergedPromptRefs = !!(opts && opts.section === "本文");
     footnotes.phoneticWords = !!(opts && opts.phoneticWords) || /下線部の発音/.test(source);
     footnotes.literalPrefix = "\uE000";
     while (source.indexOf(footnotes.literalPrefix) >= 0) footnotes.literalPrefix += "\uE000";
@@ -1821,6 +1882,7 @@
     var linkStart = /(?<!!)\[[^\]\n]*\]\(/g, link, lastLink = 0, linked = "";
     while ((link = linkStart.exec(input))) {
       // A validated self-closing label before ordinary parentheses is not a Markdown link.
+      if (link[0] === "[ref](" && /^[^\[\]\r\n]{1,22}\)\[\/ref\]/.test(input.slice(linkStart.lastIndex))) continue;
       if (/^\[label value="(?:[A-Za-z]{1,4}|[0-9]{1,3})"\/\]\($/.test(link[0])) continue;
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
       if (/^\[underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
