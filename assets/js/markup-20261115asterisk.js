@@ -214,7 +214,8 @@
     var mode = a.mode === undefined ? "boxed" : a.mode, columns = a.columns || "";
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
         (a.columns !== undefined && !/^[2-8]$/.test(a.columns)) ||
-        (a.size !== undefined && !/^(normal|wide|extra-wide)$/.test(a.size)) ||
+        (a.size !== undefined && !/^(normal|wide|extra-wide|mark)$/.test(a.size)) ||
+        (a.size === "mark" && (ORDER_MODES[mode] !== "b" || columns)) ||
         /[\uE176-\uE17C\r\n]/.test(body)) return null;
     var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
     var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
@@ -238,7 +239,7 @@
     var tail = body.slice(last);
     if (!count || (columns && tail.trim())) return null;
     rendered += tail;
-    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + columns + "\uE17A" + rendered + "\uE177";
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : a.size === "mark" ? "m" : "n") + columns + "\uE17A" + rendered + "\uE177";
   }
 
   function dialogueTurns(body) {
@@ -1082,7 +1083,7 @@
           '>' + (m[2].trim() ? '<span class="order-slot-number">' + labelHtml + '</span> ' : '') + '<span class="order-slot-word">' + esc(m[3]) + "</span></span>");
       }
       var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
-        (mark ? ' order-slot-mark' : '') + (!columns && mode === "b" && (mark || !m[1] || m[1] === "b") ? ' order-slot-boxed' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
+        (mark ? ' order-slot-mark' : '') + (size === "m" && (mark || !m[1] || m[1] === "b") ? ' order-slot-mark-sized' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
       last = tokens.lastIndex;
       var tail = columns ? null : blankTail(rest || after);
       if (tail) {
@@ -1122,7 +1123,7 @@
           rem = rem.slice(m[0].length); continue;
         }
       }
-      if ((m = rem.match(/^\uE176([busp])([wnx])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
+      if ((m = rem.match(/^\uE176([busp])([wnxm])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
         var ordered = orderSlotsHtml(m[1], m[2], m[3], m[4], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
         rem = rem.slice(m[0].length + ordered.consumed); continue;
@@ -2523,7 +2524,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnxm][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
     t = t.replace(/^([ \t]*(?:sec [1-9]\d{0,2}[ \t\u3000]+)?)\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1$2");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");
