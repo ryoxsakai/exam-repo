@@ -1082,7 +1082,7 @@
           '>' + (m[2].trim() ? '<span class="order-slot-number">' + labelHtml + '</span> ' : '') + '<span class="order-slot-word">' + esc(m[3]) + "</span></span>");
       }
       var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
-        (mark ? ' order-slot-mark' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
+        (mark ? ' order-slot-mark' : '') + (!columns && mode === "b" && (mark || !m[1] || m[1] === "b") ? ' order-slot-boxed' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
       last = tokens.lastIndex;
       var tail = columns ? null : blankTail(rest || after);
       if (tail) {
