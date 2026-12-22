@@ -2276,12 +2276,31 @@
             Markup.blankHtml(cell[2]) + '<span>' + Markup.render(answer, options).html + '</span></span>';
         }).join("") + '</div></div>';
     }
+    // A run of mark-style child answers is a responsive row-major grid.
+    // Each marked number and its single choice are kept together; mixed or
+    // multi-choice/long answers continue through their existing layout.
+    function alignedMarkAnswers(line) {
+      if (!/^\s*\[question-mark\]/.test(line)) return null;
+      var parts = line.trim().split(/[ \t]*　+[ \t]*(?=\[question-mark\])/);
+      if (parts.length < 2) return null;
+      var pairs = parts.map(function (part) {
+        return part.match(/^\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t]*(?:\(\(([0-9０-９A-Za-z]{1,2})\)\)|\[circled\]([0-9０-９A-Za-z]{1,2})\[\/circled\])$/);
+      });
+      if (pairs.some(function (p, i) {
+        return !p || (i && Number(p[1].normalize("NFKC")) !== Number(pairs[i - 1][1].normalize("NFKC")) + 1);
+      })) return null;
+      return '<div class="question-subgroup question-subgroup-level-2"><div class="exam-mark-answer-grid">' +
+        pairs.map(function (p) {
+          return '<span class="exam-inline-child-answer">' + Markup.questionBadge({label:p[1],level:2,markLook:true}) +
+            '<span>' + Markup.render('[circled]' + (p[2] || p[3]) + '[/circled]', options).html + '</span></span>';
+        }).join("") + '</div></div>';
+    }
     var pending = [], output = [], changed = false;
     var lines = String(text).split("\n");
     var parentOnly = /^\s*(?:\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}|\[question-outline\]\{\{(?:問[ \t　]*)?[0-9０-９]{1,3}\}\}\[\/question-outline\])\s*$/;
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i], joined = false, candidate = line;
-      var parenthesized = parenthesizedMarkAnswers(line);
+      var parenthesized = alignedMarkAnswers(line) || parenthesizedMarkAnswers(line);
       if (parenthesized) {
         if (pending.some(function (row) { return row.trim(); })) output.push(ordinary(pending.join("\n")));
         pending = [];
