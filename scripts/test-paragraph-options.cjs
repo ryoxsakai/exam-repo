@@ -147,6 +147,16 @@ if (!process.argv.includes('--browser')) process.exit();
           return [slot.width,slot.height,frame.width,frame.height,slot.bottom-frame.bottom,slot.left-frame.left];
         }));
         assert.equal(bounds.length, 6);
+        const framePaint = await orderPage.locator('.order-slot-mark-sized > .blank-badge, .exam-doc .mark-number').evaluateAll(nodes=>nodes.map(node=>{
+          const base=getComputedStyle(node), outline=getComputedStyle(node,'::before');
+          const scale=new DOMMatrix(outline.transform).a;
+          return [parseFloat(base.borderTopWidth), parseFloat(outline.borderTopWidth)*scale, outline.borderTopStyle, outline.borderTopColor];
+        }));
+        const regularPaint = framePaint.at(-1);
+        assert.equal(framePaint.length, 7);
+        assert(regularPaint[1]>0 && regularPaint[2]==='solid', JSON.stringify(regularPaint));
+        assert(framePaint.every(([direct,stroke,style,color])=>direct===0 && near(stroke,regularPaint[1]) && style===regularPaint[2] && color===regularPaint[3]),JSON.stringify({media,framePaint}));
+
         const regular=await orderPage.locator('.mark-number').last().boundingBox();
         assert(regular && near(bounds[0][0],regular.width) && near(bounds[0][1],regular.height),JSON.stringify({media,width,bounds,regular}));
         assert(bounds.every(([sw,sh,fw,fh,dy,dx])=>sw>0 && sh>0 && near(sw,fw) && near(sh,fh) && near(dy,0) && near(dx,0)),JSON.stringify({media,width,bounds}));
