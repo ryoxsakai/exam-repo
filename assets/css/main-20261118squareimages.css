@@ -961,7 +961,7 @@ body.sortlist-dragging-touch .sort-item * {
   box-sizing: border-box; inline-size: 100%; block-size: 100%;
   min-block-size: 0; padding: 0;
 }
-.order-slot-mark-sized > .blank-badge { position: relative; border: 0; border-radius: 0; }
+.order-slot-mark-sized > .blank-badge { border: 0; border-radius: 0; overflow: visible; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
   --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;
