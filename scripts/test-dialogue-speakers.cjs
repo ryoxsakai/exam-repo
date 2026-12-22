@@ -176,3 +176,23 @@ for (const file of ['assets/js/markup.js', active]) {
   assert.doesNotMatch(render(make(['[paragraph type="sec" label="35" /] 8:30 At the station'])).html, /class="exam-dialogue/);
 }
 console.log('PASS: explicit section numbering inside English and translated dialogue');
+
+
+for (const file of ['assets/js/markup.js', active]) {
+  const ctx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+  const {render,strip} = ctx.window.Markup;
+  const input = '[dialogue]\n[paragraph type="sec" label="1" /] Host: First paragraph.\n\n[continue /] We continue: with [bold]emphasis[/bold] and [[A]].\n[continue /] Third paragraph.\n\n[paragraph type="sec" label="2" /] Guest： Thanks.\n[/dialogue]';
+  for (const opts of [{paraNum:true},{zenyaku:true},{commentary:true}]) {
+    const {html,warnings}=render(input,opts);
+    assert.equal(warnings.length,0);
+    assert.equal((html.match(/exam-dialogue-continuation/g)||[]).length,2);
+    assert.equal((html.match(/<strong class="exam-dialogue-name"/g)||[]).length,2);
+    assert.match(html,/exam-dialogue-continuation" style="--dialogue-gap:0\.6em"><span class="exam-dialogue-number" aria-hidden="true"><\/span><span class="exam-dialogue-name" aria-hidden="true"><\/span><span class="exam-dialogue-speech">We continue:/);
+    assert.match(html,/<strong>emphasis<\/strong>/);
+    assert.doesNotMatch(html,/\[continue\s*\/\]/);
+  }
+  assert.doesNotMatch(strip(input),/\[continue\s*\/\]/);
+  assert.match(strip(input),/First paragraph\.\n\nWe continue:/);
+  for (const bad of ['[continue /] Outside.', '[dialogue]\n[continue /] First.\n[/dialogue]', '[dialogue]\nHost: First [continue /] inline.\n[/dialogue]', '[dialogue]\nHost: First.\n[continue /]\n[/dialogue]']) assert.ok(render(bad).warnings.length, bad);
+}
+console.log('PASS: explicit same-speaker continuation, section alignment, stripping and validation');
