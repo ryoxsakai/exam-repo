@@ -87,6 +87,13 @@ assert.equal(M.strip(lines[2]).trim(), copy);
 assert.equal(fs.readFileSync('assets/js/markup.js','utf8'),fs.readFileSync('assets/js/markup-20261115asterisk.js','utf8'));
 assert.equal(fs.readFileSync('assets/css/main.css','utf8'),fs.readFileSync('assets/css/main-20261118squareimages.css','utf8'));
 console.log('PASS: valid/invalid attributes, canonical/legacy equivalence, safe slash break opportunities');
+const viewerSource = fs.readFileSync('assets/js/viewer.js','utf8');
+const renderBoxedChildren = new Function('Markup', viewerSource.slice(viewerSource.indexOf('  function renderAnswerWithInlineBoxedChildren'),viewerSource.indexOf('  function renderOptimizedAnswers')) + '\nreturn renderAnswerWithInlineBoxedChildren;')(M);
+const answerPair = (n, a) => '[question level="2" badge="mark"]'+n+'[/question] (('+a+'))';
+const answerGrid = renderBoxedChildren(M.normalizeTags('[question badge="plain"]b[/question]\n'+[31,32,33,34,35,36,37].map(n=>answerPair(n,1)).join('　')),{},false);
+assert.equal((answerGrid.match(/exam-inline-child-answer"/g)||[]).length,7);
+assert(answerGrid.includes('exam-mark-answer-grid'));
+assert(!renderBoxedChildren(M.normalizeTags(answerPair(30,4)+' ((7))　'+answerPair(31,1)),{},false).includes('exam-mark-answer-grid'));
 if (!process.argv.includes('--browser')) process.exit();
 (async () => {
   const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
@@ -152,6 +159,15 @@ if (!process.argv.includes('--browser')) process.exit();
         }));
         assert.equal(gap.length,2);
         assert(gap[0].clearance >= 15 && near(gap[0].left,gap[1].left),JSON.stringify({media,width,gap}));
+        await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+fs.readFileSync('assets/css/print-choices.css','utf8')+
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:380px;font:16px/2 Georgia;">'+answerGrid+'</div></div>');
+        const answerBounds=await orderPage.locator('.exam-mark-answer-grid .question-badge-mark').evaluateAll(nodes=>nodes.map(node=>{
+          const r=node.getBoundingClientRect(), c=node.nextElementSibling.getBoundingClientRect();
+          return {x:r.left,y:r.top,choiceY:c.top,choiceBottom:c.bottom,markBottom:r.bottom};
+        }));
+        assert.equal(answerBounds.length,7);
+        assert(near(answerBounds[0].x,answerBounds[4].x) && answerBounds[4].y>answerBounds[0].y,JSON.stringify({media,answerBounds}));
+        assert(answerBounds.every(r=>r.choiceY<r.markBottom && r.y<r.choiceBottom));
       } finally { await orderPage.close(); }
       const markerOffsets = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
         const start=row.querySelector('.underline-start');
