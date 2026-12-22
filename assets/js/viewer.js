@@ -2352,8 +2352,94 @@
     if (/##[A-Za-z0-9_-]{1,64}@[^:#]+::|^[ \t]*##->|^[ \t]*:::注釈[ \t]*\r?$/m.test(String(text || ""))) {
       return Markup.render(text, options).html;
     }
-    if (Markup.normalizeTags && /\[(?:question|blank|mark)[ \t]/.test(text)) text = Markup.normalizeTags(text);
+    if (Markup.normalizeTags && /\[(?:question|blank|mark)(?:[ \t]|\])/.test(text)) text = Markup.normalizeTags(text);
     var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+
+    // All explicitly tagged answer rows share the same compact layout, regardless
+    // of label glyph or badge style. Old inline lists and mixed mark/blank blocks
+    // still use the compatibility paths below.
+    function renderTaggedRows() {
+      if (/##|:::|\[dialogue\]|\[boxed\]|\[word-bank\]|\[table\b/.test(text)) return null;
+      function parseRow(line) {
+        var s = line.trim();
+        var m = s.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t　]*(.*)$/);
+        if (m) return {label:m[1],level:2,inverse:true,body:m[2]};
+        m = s.match(/^\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t　]*(.*)$/);
+        if (m) return {label:m[1],level:2,markLook:true,body:m[2]};
+        m = s.match(/^\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\][ \t　]*(.*)$/);
+        if (m && m[1].length === m[3].length) return {label:m[2],level:m[1].length-1,outline:true,body:m[4]};
+        m = s.match(/^(\{{2,4})([^{}\n]+)(\}{2,4})(?!})[ \t　]*(.*)$/);
+        if (m && m[1].length === m[3].length) return {label:m[2],level:m[1].length-1,body:m[4]};
+        return null;
+      }
+      var roots = [], stack = [], baseLevel = 0, count = 0, current = null;
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        var row = parseRow(line);
+        if (!row) {
+          if (!line.trim()) { if (current) current.lines.push(""); continue; }
+          // Bare marks/blank answers (or malformed question tags) must retain
+          // their existing semantic grouping, not become a parent's prose.
+          if (!current || /^\s*(?:\[\[|\{\{|\[question-)/.test(line)) return null;
+          current.lines.push(line);
+          continue;
+        }
+        // Inline labelled lists have independent parsing rules. Never treat
+        // those embedded labels as an ordinary single answer.
+        if (/\{\{|\[question-(?:mark|inverse|outline)\]/.test(row.body)) return null;
+        if (!baseLevel) baseLevel = row.level;
+        if (row.level < baseLevel) return null;
+        while (stack.length && stack[stack.length - 1].level >= row.level) stack.pop();
+        if (row.level > baseLevel && (!stack.length || stack[stack.length - 1].level !== row.level - 1)) return null;
+        row.lines = [row.body]; row.children = [];
+        (stack.length ? stack[stack.length - 1].children : roots).push(row);
+        stack.push(row); current = row; count++;
+      }
+      if (count < 2) return null;
+      function widthUnits(value) {
+        return value.replace(/[\u2E80-\uA4CF\uAC00-\uD7FF\uF900-\uFAFF\uFF01-\uFF60\uFFE0-\uFFE6]/g, "xx").length;
+      }
+      function valid(row) {
+        var body = row.lines.join("\n").trim();
+        if (!row.children.length && !body) return false;
+        // The normal renderer handles quoted exchanges and paragraph-rich
+        // parent bodies. Compact sibling runs must never break these layouts.
+        if (row.children.length && body) return false;
+        if (row.level > baseLevel && body.split("\n").filter(function (l) { return l.trim(); }).length > 1) return false;
+        return row.children.every(valid);
+      }
+      if (!roots.every(valid)) return null;
+      function renderLevel(rows, level) {
+        var html = "", open = false;
+        function endGroup() { if (open) { html += "</div>"; open = false; } }
+        rows.forEach(function (row) {
+          var body = row.lines.join("\n").trim();
+          var badge = Markup.questionBadge(row), answerHtml = Markup.render(body, options).html;
+          var visible = answerHtml.replace(/<[^>]*>/g, "").replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, "x");
+          if (row.children.length) {
+            endGroup();
+            html += '<div class="question-block-header' + (level > 1 ? " question-level-" + level : "") + '">' + badge +
+              (body ? '<span class="qtext">' + answerHtml + '</span>' : "") + '</div>';
+            html += renderLevel(row.children, level + 1);
+            return;
+          }
+          var long = widthUnits(visible) > 40 || widthUnits(row.label) > 24 || body.length > 80 ||
+            /^(?:解答例|別解|模範解答|例文)$/.test(row.label.trim()) ||
+            body.split("\n").filter(function (l) { return l.trim(); }).length > 1 || /\|.*\||!\[/.test(body) ||
+            /<(?:img|table)\b/i.test(answerHtml);
+          if (long) endGroup();
+          if (!open) { html += '<div class="print-answer-group">'; open = true; }
+          html += '<div class="print-answer-item' + (long ? ' print-answer-long' : '') + '">' + badge +
+            '<div class="print-answer-text">' + answerHtml + '</div></div>';
+          if (long) endGroup();
+        });
+        endGroup();
+        return level > 1 ? '<div class="question-subgroup question-subgroup-level-' + level + '">' + html + '</div>' : html;
+      }
+      return renderLevel(roots, baseLevel);
+    }
+    var taggedRows = renderTaggedRows();
+    if (taggedRows !== null) return taggedRows;
     var entries = [], preamble = [], current = null;
     var labelBody = "(?:問)?[0-9０-９]+(?:[-－.．][0-9０-９]+|[A-Za-z])?|[A-Za-z]|[IVXivx]+";
     var bracketedLineMarker = /^\s*\{\{([\[［][0-9０-９]+[\]］])\}\}[ \t　]*(.*)$/;
