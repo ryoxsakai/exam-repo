@@ -214,7 +214,8 @@
     var mode = a.mode === undefined ? "boxed" : a.mode, columns = a.columns || "";
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
         (a.columns !== undefined && !/^[2-8]$/.test(a.columns)) ||
-        (a.size !== undefined && !/^(normal|wide|extra-wide)$/.test(a.size)) ||
+        (a.size !== undefined && !/^(normal|wide|extra-wide|mark)$/.test(a.size)) ||
+        (a.size === "mark" && (ORDER_MODES[mode] !== "b" || columns)) ||
         /[\uE176-\uE17C\r\n]/.test(body)) return null;
     var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
     var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
@@ -238,7 +239,7 @@
     var tail = body.slice(last);
     if (!count || (columns && tail.trim())) return null;
     rendered += tail;
-    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : "n") + columns + "\uE17A" + rendered + "\uE177";
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : a.size === "mark" ? "m" : "n") + columns + "\uE17A" + rendered + "\uE177";
   }
 
   function dialogueTurns(body) {
@@ -1082,7 +1083,7 @@
           '>' + (m[2].trim() ? '<span class="order-slot-number">' + labelHtml + '</span> ' : '') + '<span class="order-slot-word">' + esc(m[3]) + "</span></span>");
       }
       var cell = esc(open) + '<span class="order-slot' + (size === "x" ? ' order-slot-extra-wide' : size === "w" ? ' order-slot-wide' : '') +
-        (mark ? ' order-slot-mark' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
+        (mark ? ' order-slot-mark' : '') + (size === "m" && (mark || !m[1] || m[1] === "b") ? ' order-slot-mark-sized' : '') + (m[3] ? ' order-slot-fixed' : '') + '">' + shell + valueHtml + '</span>';
       last = tokens.lastIndex;
       var tail = columns ? null : blankTail(rest || after);
       if (tail) {
@@ -1122,7 +1123,7 @@
           rem = rem.slice(m[0].length); continue;
         }
       }
-      if ((m = rem.match(/^\uE176([busp])([wnx])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
+      if ((m = rem.match(/^\uE176([busp])([wnxm])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
         var ordered = orderSlotsHtml(m[1], m[2], m[3], m[4], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
         rem = rem.slice(m[0].length + ordered.consumed); continue;
@@ -1969,12 +1970,14 @@
         width > 4 ? " exam-commentary-wider" : width > 2.95 ? " exam-commentary-wide" : "";
       // Reserve one full-width character beyond the widest label at this depth.
       // Use the Kosugi half/full-width metrics and retain block flow for print.
-      var labelWidth = question && (question.inverse || question.outline && /^(?:[A-Za-z0-9]|[0-9]{2})$/.test(question.label))
+      var markFrames = question && question.markLook || !question && /class="mark-number"/.test(badge) ? 1 : 0;
+      var labelWidth = markFrames ? 2.52 : question && (question.inverse || question.outline && /^(?:[A-Za-z0-9]|[0-9]{2})$/.test(question.label))
         ? 1.1 : question ? Array.from(questionLabel(question.label)).reduce(function (sum, char) {
           return sum + (/[\x20-\x7e]/.test(char) ? .5 : 1);
-        }, question.outline ? .5 : 0) : /class="mark-number"/.test(badge) ? 2.75 : 1.8;
-      if (pair) labelWidth += 3.1;
-      commentaryWidths[level] = Math.max(commentaryWidths[level] || 0, labelWidth);
+        }, question.outline ? .5 : 0) : 1.8;
+      if (pair) { labelWidth += 2.52 + .35; markFrames++; }
+      var widths = commentaryWidths[level] || (commentaryWidths[level] = {});
+      widths[markFrames] = Math.max(widths[markFrames] || 0, labelWidth);
       commentaryEntries.push({ offset: html.length, level: level });
       html += '<div class="exam-commentary-entry exam-commentary-level-' + level + gutter + '">' +
         '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
@@ -2473,8 +2476,13 @@
     for (var ce = commentaryEntries.length - 1; ce >= 0; ce--) {
       var item = commentaryEntries[ce];
       var offset = html.indexOf('">', item.offset) + 1; // after the entry class attribute
+      var group = commentaryWidths[item.level];
+      var gutters = Object.keys(group).map(function (marks) {
+        var em = (group[marks] + 1).toFixed(2) + "em";
+        return +marks ? "calc(" + em + " + " + (1.8 * marks).toFixed(1) + "pt)" : em;
+      });
       html = html.slice(0, offset) + ' style="--commentary-gutter:' +
-        (commentaryWidths[item.level] + 1).toFixed(2) + 'em"' + html.slice(offset);
+        (gutters.length > 1 ? "max(" + gutters.join(", ") + ")" : gutters[0]) + '"' + html.slice(offset);
     }
     // Resolve after parsing so a same-section reference may precede its
     // definition. A failed group stays visible and does not consume any notes.
@@ -2523,7 +2531,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnx][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnxm][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
     t = t.replace(/^([ \t]*(?:sec [1-9]\d{0,2}[ \t\u3000]+)?)\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1$2");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");

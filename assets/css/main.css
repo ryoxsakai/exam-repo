@@ -892,6 +892,13 @@ body.sortlist-dragging-touch .sort-item * {
 .blank-answer-label { min-width: 2em; text-align: center; font-size: .9em; }
 .blank-answer-separator { margin-inline: .35em; font-weight: 400; }
 .print-answer-group > .print-answer-item:has(> .blank-answer) { gap: 0; }
+.exam-mark-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 4.6em), calc((100% - 2.1em) / 4)), 1fr));
+  gap: .35em .7em;
+}
+.exam-mark-answer-grid > .exam-inline-child-answer { min-inline-size: 0; break-inside: avoid; }
+
 .mark-number, .question-badge-mark {
   flex: none; width: calc(2.8em + 1.8pt); min-height: 1.38em; padding-inline: .9em;
   font-size: .9em; position: relative;
@@ -947,6 +954,13 @@ body.sortlist-dragging-touch .sort-item * {
 .order-slot > .blank-underline { inline-size: 100%; block-size: 1.05em; }
 /* The frame lands on the same bottom edge as an unnumbered underline. */
 .order-slot > .mark-number { margin: 0; max-inline-size: 100%; }
+/* size="mark": match the regular mark frame's dimensions at .9em. */
+.order-slot-mark-sized { inline-size: calc(2.52em + 1.8pt); block-size: 1.242em; }
+.order-slot-mark-sized > :is(.blank-badge,.mark-number) {
+  box-sizing: border-box; inline-size: 100%; block-size: 100%;
+  min-block-size: 0; padding: 0;
+}
+.order-slot-mark-sized > .blank-badge { border-width: 1.2px; border-radius: 0; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
   --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;

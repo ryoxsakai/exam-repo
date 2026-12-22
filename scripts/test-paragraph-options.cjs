@@ -87,6 +87,13 @@ assert.equal(M.strip(lines[2]).trim(), copy);
 assert.equal(fs.readFileSync('assets/js/markup.js','utf8'),fs.readFileSync('assets/js/markup-20261115asterisk.js','utf8'));
 assert.equal(fs.readFileSync('assets/css/main.css','utf8'),fs.readFileSync('assets/css/main-20261118squareimages.css','utf8'));
 console.log('PASS: valid/invalid attributes, canonical/legacy equivalence, safe slash break opportunities');
+const viewerSource = fs.readFileSync('assets/js/viewer.js','utf8');
+const renderBoxedChildren = new Function('Markup', viewerSource.slice(viewerSource.indexOf('  function renderAnswerWithInlineBoxedChildren'),viewerSource.indexOf('  function renderOptimizedAnswers')) + '\nreturn renderAnswerWithInlineBoxedChildren;')(M);
+const answerPair = (n, a) => '[question level="2" badge="mark"]'+n+'[/question] (('+a+'))';
+const answerGrid = renderBoxedChildren(M.normalizeTags('[question badge="plain"]b[/question]\n'+[31,32,33,34,35,36,37].map(n=>answerPair(n,1)).join('　')),{},false);
+assert.equal((answerGrid.match(/exam-inline-child-answer"/g)||[]).length,7);
+assert(answerGrid.includes('exam-mark-answer-grid'));
+assert(!renderBoxedChildren(M.normalizeTags(answerPair(30,4)+' ((7))　'+answerPair(31,1)),{},false).includes('exam-mark-answer-grid'));
 if (!process.argv.includes('--browser')) process.exit();
 (async () => {
   const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '../panel/node_modules/playwright');
@@ -124,6 +131,44 @@ if (!process.argv.includes('--browser')) process.exit();
         '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+
         markerRows.join('') + M.render('[paragraph /] ' + marker,bodyOpts).html +
         M.render('[paragraph indent="true" /] ' + marker,bodyOpts).html + '</div></div>');
+      const boxedOrder = M.render('A [order-slots mode="boxed" size="mark"][][#9][][#10][] then [][/order-slots].').html;
+      assert.equal((boxedOrder.match(/order-slot-mark-sized/g)||[]).length, 6);
+      for (const mode of ['underline', 'parenthesis', 'bracket']) {
+        assert(!M.render('[order-slots mode="' + mode + '"][][#9][][/order-slots]').html.includes('order-slot-mark-sized'));
+      }
+      const orderPage = await browser.newPage({viewport:{width:390,height:850}});
+      try {
+        await orderPage.emulateMedia({media});
+        await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+boxedOrder+M.render('[mark label="10" /]').html+'</div></div>');
+        const commentary = M.render('[question badge="plain"]a[/question]\n[question level="2" badge="mark"]19[/question] ((2)) ' + copy + '\n[question level="2" badge="plain"]A[/question] ((1)) ' + copy, {commentary:true}).html;
+        const bounds = await orderPage.locator('.order-slot-mark-sized').evaluateAll(nodes=>nodes.map(node=>{
+          const slot=node.getBoundingClientRect(), frame=node.firstElementChild.getBoundingClientRect();
+          return [slot.width,slot.height,frame.width,frame.height,slot.bottom-frame.bottom,slot.left-frame.left];
+        }));
+        assert.equal(bounds.length, 6);
+        const regular=await orderPage.locator('.mark-number').last().boundingBox();
+        assert(regular && near(bounds[0][0],regular.width) && near(bounds[0][1],regular.height),JSON.stringify({media,width,bounds,regular}));
+        assert(bounds.every(([sw,sh,fw,fh,dy,dx])=>sw>0 && sh>0 && near(sw,fw) && near(sh,fh) && near(dy,0) && near(dx,0)),JSON.stringify({media,width,bounds}));
+        await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+commentary+'</div></div>');
+        const gap = await orderPage.locator('.exam-commentary-level-2').evaluateAll(rows=>rows.map(row=>{
+          const body=row.querySelector('.exam-commentary-body').getBoundingClientRect();
+          const label=row.querySelector('.exam-commentary-label').getBoundingClientRect();
+          return {left:body.left, clearance:body.left-label.right};
+        }));
+        assert.equal(gap.length,2);
+        assert(gap[0].clearance >= 15 && near(gap[0].left,gap[1].left),JSON.stringify({media,width,gap}));
+        await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+fs.readFileSync('assets/css/print-choices.css','utf8')+
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:380px;font:16px/2 Georgia;">'+answerGrid+'</div></div>');
+        const answerBounds=await orderPage.locator('.exam-mark-answer-grid .question-badge-mark').evaluateAll(nodes=>nodes.map(node=>{
+          const r=node.getBoundingClientRect(), c=node.nextElementSibling.getBoundingClientRect();
+          return {x:r.left,y:r.top,choiceY:c.top,choiceBottom:c.bottom,markBottom:r.bottom};
+        }));
+        assert.equal(answerBounds.length,7);
+        assert(near(answerBounds[0].x,answerBounds[4].x) && answerBounds[4].y>answerBounds[0].y,JSON.stringify({media,answerBounds}));
+        assert(answerBounds.every(r=>r.choiceY<r.markBottom && r.y<r.choiceBottom));
+      } finally { await orderPage.close(); }
       const markerOffsets = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
         const start=row.querySelector('.underline-start');
         const marker=start.querySelector('.underline-marker').getBoundingClientRect();
