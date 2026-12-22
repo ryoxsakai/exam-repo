@@ -147,7 +147,7 @@ if (!process.argv.includes('--browser')) process.exit();
           return [slot.width,slot.height,frame.width,frame.height,slot.bottom-frame.bottom,slot.left-frame.left];
         }));
         assert.equal(bounds.length, 6);
-        const framePaint = await orderPage.locator('.order-slot-mark-sized > :is(.blank-badge,.mark-number), .exam-doc > .mark-number').evaluateAll(nodes=>nodes.map(node=>{
+        const framePaint = await orderPage.locator('.order-slot-mark-sized > .blank-badge, .exam-doc .mark-number').evaluateAll(nodes=>nodes.map(node=>{
           const base=getComputedStyle(node), outline=getComputedStyle(node,'::before');
           const scale=new DOMMatrix(outline.transform).a;
           return [parseFloat(base.borderTopWidth), parseFloat(outline.borderTopWidth)*scale, outline.borderTopStyle, outline.borderTopColor];
