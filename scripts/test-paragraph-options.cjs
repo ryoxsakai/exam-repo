@@ -134,6 +134,7 @@ if (!process.argv.includes('--browser')) process.exit();
         await orderPage.emulateMedia({media});
         await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+
           '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+boxedOrder+M.render('[mark label="10" /]').html+'</div></div>');
+        const commentary = M.render('[question badge="plain"]a[/question]\n[question level="2" badge="mark"]19[/question] ((2)) ' + copy + '\n[question level="2" badge="plain"]A[/question] ((1)) ' + copy, {commentary:true}).html;
         const bounds = await orderPage.locator('.order-slot-mark-sized').evaluateAll(nodes=>nodes.map(node=>{
           const slot=node.getBoundingClientRect(), frame=node.firstElementChild.getBoundingClientRect();
           return [slot.width,slot.height,frame.width,frame.height,slot.bottom-frame.bottom,slot.left-frame.left];
@@ -142,6 +143,15 @@ if (!process.argv.includes('--browser')) process.exit();
         const regular=await orderPage.locator('.mark-number').last().boundingBox();
         assert(regular && near(bounds[0][0],regular.width) && near(bounds[0][1],regular.height),JSON.stringify({media,width,bounds,regular}));
         assert(bounds.every(([sw,sh,fw,fh,dy,dx])=>sw>0 && sh>0 && near(sw,fw) && near(sh,fh) && near(dy,0) && near(dx,0)),JSON.stringify({media,width,bounds}));
+        await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+commentary+'</div></div>');
+        const gap = await orderPage.locator('.exam-commentary-level-2').evaluateAll(rows=>rows.map(row=>{
+          const body=row.querySelector('.exam-commentary-body').getBoundingClientRect();
+          const label=row.querySelector('.exam-commentary-label').getBoundingClientRect();
+          return {left:body.left, clearance:body.left-label.right};
+        }));
+        assert.equal(gap.length,2);
+        assert(gap[0].clearance >= 15 && near(gap[0].left,gap[1].left),JSON.stringify({media,width,gap}));
       } finally { await orderPage.close(); }
       const markerOffsets = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
         const start=row.querySelector('.underline-start');
