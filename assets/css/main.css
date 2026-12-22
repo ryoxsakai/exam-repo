@@ -906,7 +906,8 @@ body.sortlist-dragging-touch .sort-item * {
 }
 /* Chromium rounds 0.6pt and 0.8pt to the same 1px stroke in PDFs.
    Scale only the frame (6px / 5 = 0.9pt), leaving the digits untouched. */
-:is(.mark-number,.question-badge-mark)::before {
+:is(.mark-number,.question-badge-mark)::before,
+.order-slot-mark-sized > .blank-badge::before {
   content: ""; position: absolute; top: 50%; left: 50%; pointer-events: none;
   box-sizing: border-box; width: 500%; height: 500%; border: 6px solid currentColor;
   transform: translate(-50%, -50%) scale(.2);
@@ -960,7 +961,7 @@ body.sortlist-dragging-touch .sort-item * {
   box-sizing: border-box; inline-size: 100%; block-size: 100%;
   min-block-size: 0; padding: 0;
 }
-.order-slot-mark-sized > .blank-badge { border-width: 1.2px; border-radius: 0; }
+.order-slot-mark-sized > .blank-badge { position: relative; border: 0; border-radius: 0; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
 .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
   --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;
