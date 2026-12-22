@@ -1970,12 +1970,14 @@
         width > 4 ? " exam-commentary-wider" : width > 2.95 ? " exam-commentary-wide" : "";
       // Reserve one full-width character beyond the widest label at this depth.
       // Use the Kosugi half/full-width metrics and retain block flow for print.
-      var labelWidth = question && (question.inverse || question.outline && /^(?:[A-Za-z0-9]|[0-9]{2})$/.test(question.label))
+      var markFrames = question && question.markLook || !question && /class="mark-number"/.test(badge) ? 1 : 0;
+      var labelWidth = markFrames ? 2.52 : question && (question.inverse || question.outline && /^(?:[A-Za-z0-9]|[0-9]{2})$/.test(question.label))
         ? 1.1 : question ? Array.from(questionLabel(question.label)).reduce(function (sum, char) {
           return sum + (/[\x20-\x7e]/.test(char) ? .5 : 1);
-        }, question.outline ? .5 : 0) : /class="mark-number"/.test(badge) ? 2.75 : 1.8;
-      if (pair) labelWidth += 3.1;
-      commentaryWidths[level] = Math.max(commentaryWidths[level] || 0, labelWidth);
+        }, question.outline ? .5 : 0) : 1.8;
+      if (pair) { labelWidth += 2.52 + .35; markFrames++; }
+      var widths = commentaryWidths[level] || (commentaryWidths[level] = {});
+      widths[markFrames] = Math.max(widths[markFrames] || 0, labelWidth);
       commentaryEntries.push({ offset: html.length, level: level });
       html += '<div class="exam-commentary-entry exam-commentary-level-' + level + gutter + '">' +
         '<div class="exam-commentary-label">' + badge + '</div><div class="exam-commentary-body">';
@@ -2474,8 +2476,13 @@
     for (var ce = commentaryEntries.length - 1; ce >= 0; ce--) {
       var item = commentaryEntries[ce];
       var offset = html.indexOf('">', item.offset) + 1; // after the entry class attribute
+      var group = commentaryWidths[item.level];
+      var gutters = Object.keys(group).map(function (marks) {
+        var em = (group[marks] + 1).toFixed(2) + "em";
+        return +marks ? "calc(" + em + " + " + (1.8 * marks).toFixed(1) + "pt)" : em;
+      });
       html = html.slice(0, offset) + ' style="--commentary-gutter:' +
-        (commentaryWidths[item.level] + 1).toFixed(2) + 'em"' + html.slice(offset);
+        (gutters.length > 1 ? "max(" + gutters.join(", ") + ")" : gutters[0]) + '"' + html.slice(offset);
     }
     // Resolve after parsing so a same-section reference may precede its
     // definition. A failed group stays visible and does not consume any notes.
