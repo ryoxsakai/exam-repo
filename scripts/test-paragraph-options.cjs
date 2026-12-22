@@ -124,21 +124,23 @@ if (!process.argv.includes('--browser')) process.exit();
         '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+
         markerRows.join('') + M.render('[paragraph /] ' + marker,bodyOpts).html +
         M.render('[paragraph indent="true" /] ' + marker,bodyOpts).html + '</div></div>');
-      const boxedOrder = M.render('A [order-slots mode="boxed"][][#9][][#10][] then [][/order-slots].').html;
-      assert.equal((boxedOrder.match(/order-slot-boxed/g)||[]).length, 6);
+      const boxedOrder = M.render('A [order-slots mode="boxed" size="mark"][][#9][][#10][] then [][/order-slots].').html;
+      assert.equal((boxedOrder.match(/order-slot-mark-sized/g)||[]).length, 6);
       for (const mode of ['underline', 'parenthesis', 'bracket']) {
-        assert(!M.render('[order-slots mode="' + mode + '"][][#9][][/order-slots]').html.includes('order-slot-boxed'));
+        assert(!M.render('[order-slots mode="' + mode + '"][][#9][][/order-slots]').html.includes('order-slot-mark-sized'));
       }
       const orderPage = await browser.newPage({viewport:{width:390,height:850}});
       try {
         await orderPage.emulateMedia({media});
         await orderPage.setContent('<style>'+fs.readFileSync('assets/css/main.css','utf8')+
-          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+boxedOrder+'</div></div>');
-        const bounds = await orderPage.locator('.order-slot-boxed').evaluateAll(nodes=>nodes.map(node=>{
+          '</style><div id="print-area" style="display:block!important"><div class="exam-doc" style="width:'+width+'px;font:16px/2 Georgia;">'+boxedOrder+M.render('[mark label="10" /]').html+'</div></div>');
+        const bounds = await orderPage.locator('.order-slot-mark-sized').evaluateAll(nodes=>nodes.map(node=>{
           const slot=node.getBoundingClientRect(), frame=node.firstElementChild.getBoundingClientRect();
           return [slot.width,slot.height,frame.width,frame.height,slot.bottom-frame.bottom,slot.left-frame.left];
         }));
         assert.equal(bounds.length, 6);
+        const regular=await orderPage.locator('.mark-number').last().boundingBox();
+        assert(regular && near(bounds[0][0],regular.width) && near(bounds[0][1],regular.height),JSON.stringify({media,width,bounds,regular}));
         assert(bounds.every(([sw,sh,fw,fh,dy,dx])=>sw>0 && sh>0 && near(sw,fw) && near(sh,fh) && near(dy,0) && near(dx,0)),JSON.stringify({media,width,bounds}));
       } finally { await orderPage.close(); }
       const markerOffsets = await page.locator('.exam-doc .blk').evaluateAll(rows=>rows.map(row=>{
