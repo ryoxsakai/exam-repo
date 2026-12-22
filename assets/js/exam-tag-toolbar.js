@@ -55,6 +55,7 @@
     {l:"見出し", b:'\n[heading]', a:'[/heading]\n'},
     {l:"枠付き文書", b:'\n[boxed layout="document"]\n', a:'\n[/boxed]\n'},
     {l:"会話", b:'\n[dialogue]\n', a:'\n[/dialogue]\n', sample:'A: \nB: '},
+    {l:"会話継続", t:"会話中の同じ話者の継続段落 [continue /]", b:'[continue /] ', ls:true},
     {l:"発音記号", b:'[ipa]', a:'[/ipa]'},
     {l:"発音問題", b:'\n[pronunciation]\n', a:'\n[/pronunciation]\n', sample:'[syllable label="1"]音節[/syllable]'},
     {l:"音節", b:'[syllable label="1"]', a:'[/syllable]'},

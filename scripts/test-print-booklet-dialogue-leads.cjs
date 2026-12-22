@@ -24,7 +24,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
       const normalized = text => text.trim().replace(/\s+/g, " ");
       for (const [height, numbered] of [[905, false], [935, true], [963, false], [986, true]]) {
         const speech = Array.from({length: numbered ? 35 : 22}, (_, i) => `TURN${i} ` + "This is a short continuation running across lines without changing the shared speech column. ".repeat(2));
-        const rows = speech.map((text, i) =>
+        const rows = speech.map((text, i) => i % 7 === 3 ? "[continue /] " + text.trim() :
           (numbered ? `[paragraph type="sec" label="${i+1}" /] ` : "") +
           (i === 0 ? "Longer speaker:" : "A:") + " " + text.trim());
         const dialogue = Markup.render("[dialogue]\n" + rows.join("\n") + "\n[/dialogue]", {paraNum: true});
@@ -50,7 +50,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
           labels: [...doc.querySelectorAll(".exam-dialogue-number")].map(cell => cell.textContent),
           aligned: [...doc.querySelectorAll(".exam-dialogue-turn")].every(row => {
             const label = row.querySelector(".sec-paragraph-label")?.getBoundingClientRect();
-            const name = row.querySelector(".exam-dialogue-name > span").getBoundingClientRect();
+            const name = (row.querySelector(".exam-dialogue-name > span") || row.querySelector(".exam-dialogue-name")).getBoundingClientRect();
             const speech = row.querySelector(".exam-dialogue-speech").getBoundingClientRect();
             return (!label || name.left > label.right) && speech.left + .5 >= name.right;
           }),
@@ -64,7 +64,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     for (const layout of result) {
       assert.equal(layout.major, layout.intro, JSON.stringify(layout));
       assert.equal(layout.major, layout.first, JSON.stringify(layout));
-      assert.deepEqual(layout.labels, layout.numbered ? Array.from({length: 35}, (_, i) => `sec ${i+1}`) : []);
+      assert.deepEqual(layout.labels, layout.numbered ? Array.from({length: 35}, (_, i) => i % 7 === 3 ? "" : `sec ${i+1}`) : []);
       assert.ok(layout.aligned && layout.complete && layout.minimum > 300 && layout.maximum - layout.minimum < 1, JSON.stringify(layout));
     }
     assert.ok(result.some(layout => layout.major > 0), JSON.stringify(result));

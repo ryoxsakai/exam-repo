@@ -48,7 +48,7 @@
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
-    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", continue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders width widths choice-columns padding", columns: "count widths", column: ""
@@ -248,6 +248,14 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
       if (!line) { gap++; continue; }
+      var continuation = line.match(/^\[continue\s*\/\][ \t\u3000]+(\S.*)$/u);
+      if (continuation) {
+        if (!turns.length || /\[continue\s*\/\]/.test(continuation[1])) return null;
+        turns.push({ section: "", name: "", colon: "", speech: continuation[1], gap: gap, continuation: true });
+        gap = 0;
+        continue;
+      }
+      if (/\[continue\s*\/\]/.test(line)) return null;
       var section = line.match(SEC_PARAGRAPH_PREFIX) ||
         line.match(/^\[paragraph type="sec" label="([1-9]\d{0,2})" indent="(?:true|false)"\][ \t\u3000]+(?=\S)/);
       if (section) line = line.slice(section[0].length);
@@ -263,7 +271,7 @@
 
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
-    var alone = /^(notes|no-indent|plain-line|aligned-choices|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref)$/.test(name) ||
+    var alone = /^(notes|no-indent|plain-line|aligned-choices|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref|continue)$/.test(name) ||
       (/^(paragraph|choice|circled)$/.test(name) && "label" in a) ||
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
@@ -492,9 +500,10 @@
         if (!columns) return null;
         return plain ? "\n" + columns.join("\n\n") + "\n" :
           '[columns count="' + count + '"' + (widths ? ' widths="' + widths + '"' : "") + "]" + body + "[/columns]";
+      case "continue": return parent === "dialogue" ? "[continue /]" : null;
       case "dialogue":
         return (!parent || parent === "column") && dialogueTurns(body)
-          ? (plain ? body.replace(/^([ \t　]*)@@[ \t　]*/gm, "$1") : "[dialogue]" + body + "[/dialogue]") : null;
+          ? (plain ? body.replace(/^([ \t　]*)@@[ \t　]*/gm, "$1").replace(/^[ \t　]*\[continue\s*\/\][ \t　]+/gm, "") : "[dialogue]" + body + "[/dialogue]") : null;
       case "heading":
         if (!body.trim() || (a.align !== undefined && a.align !== "center") ||
             (a.marker !== undefined && !/^(arrow|triangle)$/.test(a.marker)) ||
@@ -590,6 +599,7 @@
       }
       var parent = stack.length && stack[stack.length - 1].name;
       if (parent === "blank" && name !== "circled") bad = true;
+      if (name === "continue" && (!/^[ \t]*$/.test(scan.slice(scan.lastIndexOf("\n", start) + 1, start)) || !/^[ \t\u3000]+[^ \t\u3000\r\n]/.test(source.slice(end)))) bad = true;
       var value = bad || parent === name ? null : compileTag(name, attrs, body, single, parent, plain, !!grids);
       // Keep the original tag through repeated normalization. Render only validated standalone grids.
       if (name === "answer-grid" && value) {
@@ -2038,9 +2048,9 @@
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
             var sectionCell = hasSections ? '<span class="exam-dialogue-number"' + (turn.section ? '><strong class="sec-paragraph-label">sec ' +
               esc(turn.section) + '</strong>' : ' aria-hidden="true">') + '</span>' : '';
-            return '<div class="exam-dialogue-turn"' + gapStyle + '>' + sectionCell +
-              '<strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) +
-              '</span></strong><span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
+            return '<div class="exam-dialogue-turn' + (turn.continuation ? ' exam-dialogue-continuation' : '') + '"' + gapStyle + '>' + sectionCell +
+              (turn.continuation ? '<span class="exam-dialogue-name" aria-hidden="true"></span>' : '<strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) + '</span></strong>') +
+              '<span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
           }).join("") + '</div>';
           i = dialogueEnd;
           paraStart = true;
