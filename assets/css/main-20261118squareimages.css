@@ -892,6 +892,13 @@ body.sortlist-dragging-touch .sort-item * {
 .blank-answer-label { min-width: 2em; text-align: center; font-size: .9em; }
 .blank-answer-separator { margin-inline: .35em; font-weight: 400; }
 .print-answer-group > .print-answer-item:has(> .blank-answer) { gap: 0; }
+.exam-mark-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 4.6em), calc((100% - 2.1em) / 4)), 1fr));
+  gap: .35em .7em;
+}
+.exam-mark-answer-grid > .exam-inline-child-answer { min-inline-size: 0; break-inside: avoid; }
+
 .mark-number, .question-badge-mark {
   flex: none; width: calc(2.8em + 1.8pt); min-height: 1.38em; padding-inline: .9em;
   font-size: .9em; position: relative;
