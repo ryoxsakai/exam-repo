@@ -1546,19 +1546,20 @@
     return cells;
   }
   // Repeated four-option blanks are one visually aligned block. Require
-  // an explicit blank reference and an exact A–D sequence to avoid prose.
+  // an explicit heading or blank reference and an exact four-option sequence to avoid prose.
   function blankChoiceRow(line) {
     var ref = line.trim().match(/^(空欄[ \t\u3000]*\[\[[^\[\]\r\n]{1,12}\]\])[ \t\u3000]+/);
     var heading = null, start = ref ? ref[0].length : 0;
     if (!ref) {
       heading = questionTag(line.trim());
-      if (!heading || !/^(?:問[ \t]?)?[0-9０-９]{1,3}$/.test(heading.label.trim())) return null;
+      if (!heading || !/^(?:(?:問[ \t]?)?[0-9０-９]{1,3}|(?:[A-Za-zＡ-Ｚａ-ｚ]|\([A-Za-zＡ-Ｚａ-ｚ]\))[:.]?)$/.test(heading.label.trim())) return null;
       var prefix = line.trim().slice(heading.raw.length).match(/^[ \t\u3000]*\[aligned-choices \/\][ \t\u3000]+/);
       if (!prefix) return null;
       start = heading.raw.length + prefix[0].length;
     }
     var options = line.trim().slice(start);
-    var marker = /(^|[ \t\u3000]+)\(\(([A-Za-z])\)\)[ \t\u3000]+/g;
+    var marker = heading ? /(^|[ \t\u3000]+)\(\(([A-Za-z1-4])\)\)[ \t\u3000]+/g :
+      /(^|[ \t\u3000]+)\(\(([A-Za-z])\)\)[ \t\u3000]+/g;
     var choices = [], labels = [], prev = null, m;
     while ((m = marker.exec(options))) {
       if (!prev && m.index !== 0) return null;
@@ -1566,9 +1567,10 @@
       labels.push(m[2]);
       prev = marker.lastIndex;
     }
-    if (labels.join("").toUpperCase() !== "ABCD") return null;
+    var sequence = labels.join("").toUpperCase();
+    if (sequence !== "ABCD" && !(heading && sequence === "1234")) return null;
     choices.push(options.slice(prev).trim());
-    if (choices.some(function (choice) { return !choice || /\(\([A-Za-z]\)\)/.test(choice); })) return null;
+    if (choices.some(function (choice) { return !choice || (heading ? /\(\([A-Za-z1-4]\)\)/ : /\(\([A-Za-z]\)\)/).test(choice); })) return null;
     return { ref: ref ? ref[1] : "", heading: heading, labels: labels, choices: choices };
   }
 
