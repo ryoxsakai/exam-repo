@@ -63,7 +63,7 @@ const paraHtml=M.render(para).html;
 assert.match(paraHtml,/paragraph-no-hang.{0,160}class="para-label-bracket">\[１\]</s);
 assert.match(paraHtml,/class="blk labelled-paragraph".{0,120}class="para-label-bracket">\[23\]</s);
 assert.match(paraHtml,/class="para-label-bracket">\[Ⅳ\]</s);
-assert.match(paraHtml,/class="para-badge">2</);
+assert.match(paraHtml,/class="para-badge">２</);
 assert.equal(M.render(paragraph('1','boxed','')).html,M.render(paragraph('1','','')).html);
 assert.doesNotMatch(M.render('[1] Legacy.').html,/para-label-bracket/);
 assert.equal(M.strip(paragraph('1','bracket','')).trim(),'A paragraph with words.');
@@ -76,7 +76,7 @@ for(const renumber of [false,true]){
 }
 const numberedHeading='[paragraph type="sec" label="2" /] [heading]MEDICINE MEETS THE ALGORITHM[/heading]\nThis is the following paragraph.';
 const headingCheck=h=>{
- assert.match(h,/<span class="blk sec-paragraph paragraph-no-hang body-title" role="heading" aria-level="4"><strong class="sec-paragraph-label">sec 2<\/strong><b>MEDICINE MEETS THE ALGORITHM<\/b><\/span><span class="blk(?: indent)?">This is the following paragraph\.<\/span>/);
+ assert.match(h,/<span class="blk sec-paragraph paragraph-no-hang body-title" role="heading" aria-level="4"><strong class="sec-paragraph-label">sec ２<\/strong><b>MEDICINE MEETS THE ALGORITHM<\/b><\/span><span class="blk(?: indent)?">This is the following paragraph\.<\/span>/);
  assert.doesNotMatch(h,/\[\/?heading\]/);
 };
 headingCheck(M.render(numberedHeading,{paraNum:true}).html);
