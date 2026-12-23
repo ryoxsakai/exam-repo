@@ -501,7 +501,7 @@ Bring the completed form.
 
 `空欄[[Ⅰ]]　((A)) one　((B)) two　((C)) three　((D)) four` のような、空欄参照にA〜Dが続く行を2行以上続けると、空欄と選択肢の列をそれぞれ揃えます。小文字および自己終了型の選択肢タグも使用できます。幅が足りない場合は選択肢だけを2列、さらに狭い場合は1列に折り返します。選択肢の文言・順序・元データは変わりません。昭和医科2026年前期の大問2問1などで使います。
 
-設問番号に続くA〜Dの選択肢を揃えるには、番号の直後に `[aligned-choices /]` を置きます。大学共通で、指定した連続行だけに適用します。例：`[question]1[/question] [aligned-choices /] ((a)) first　((b)) second　((c)) third　((d)) fourth`。設問番号を左に、右側の選択肢を同じ幅の4列（狭い幅では2列、さらに狭い幅では1列）に揃えます。選択肢の文字とラベルは同じセルに収まります。
+短い4択の選択肢の縦ラインを揃えるには、設問番号タグの直後に `[aligned-choices /]` を置きます。大学共通で、指定した連続行だけに適用します。設問ラベルは数字（問1など）または英字1文字（A、(A)、(A):など）、選択肢は A〜D／a〜d または 1〜4 の順です。例：`[question]1[/question] [aligned-choices /] ((a)) first　((b)) second　((c)) third　((d)) fourth`、`[question level="2" badge="plain"](A):[/question] [aligned-choices /] [choice label="1" /] first　[choice label="2" /] second　[choice label="3" /] third　[choice label="4" /] fourth`。設問番号を左に、右側の選択肢を同じ幅の4列（狭い幅では2列、さらに狭い幅では1列）に揃えます。選択肢の文字とラベルは同じセルに収まります。長い英文の選択肢はこの指定をせず1項目1行を基本とします。
 
 ### 会話ブロック（`[dialogue]`）
 
