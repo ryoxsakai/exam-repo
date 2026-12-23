@@ -23,7 +23,7 @@ for (const section of ['リード文','本文','問題','解答','解説','全�
   }
 }
 assert.match(M.render('paragraph '+ref('bracket','10')).html,/\[10\]/);
-assert.match(M.render('paragraph '+ref('boxed','4')+'–'+ref('boxed','6')).html,/>4<\/span>–<span[^>]+>6<\/span>/);
+assert.match(M.render('paragraph '+ref('boxed','4')+'–'+ref('boxed','6')).html,/>4<\/span> <span class="em-dash">——<\/span> <span[^>]+>6<\/span>/);
 assert.equal(M.strip('According to paragraph '+ref('pcolon')+'.'),'According to paragraph P2:.');
 for (const invalid of ['[ref mode="boxed"]2[/ref]','[ref type="paragraph"]2[/ref]',ref('pcolon','P2'),ref('sec','0'),ref('bracket','2-3')]) assert(M.render(invalid).warnings.length);
 assert.match(M.render('See [ref](a)[/ref].').html,/ⅰ|a/);
