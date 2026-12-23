@@ -1854,8 +1854,8 @@
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
-  function colonParagraphLabelHtml(label, mode) {
-    return '<strong class="para-label-colon">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
+  function colonParagraphLabelHtml(label, mode, inlineLabel) {
+    return '<strong class="para-label-colon' + (inlineLabel ? ' para-ref-inline' : '') + '">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
   }
 
   function labelledParagraphHtml(label, mode, hanging, body) {
@@ -1870,7 +1870,7 @@
   function paragraphLabelContentHtml(label, mode, inlineLabel) {
     if (mode === "sec") return '<strong class="sec-paragraph-label' + (inlineLabel ? ' para-ref-inline' : '') + '">sec ' + esc(label) + '</strong>';
     return mode === "pcolon" || mode === "colon"
-      ? colonParagraphLabelHtml(label, mode)
+      ? colonParagraphLabelHtml(label, mode, inlineLabel)
       : mode === "bracket"
       ? bracketParagraphLabelHtml(label, inlineLabel)
       : '<span class="para-badge' + (inlineLabel ? ' para-ref-inline' : '') + '">' + esc(label) + '</span>';
