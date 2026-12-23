@@ -55,7 +55,7 @@ for (const label of ["Ⅰ","Ⅳ","Ⅻ","Ⅿ","ⅰ","ⅳ","ⅻ","ⅿ"]) {
 const colonDefault = '[paragraph label="1" mode="pcolon" /] ';
 const colonHang = '[paragraph label="10" mode="pcolon" indent="true" /] ';
 for (const opts of [bodyOpts, {zenyaku:true}, {answerLines:"print"}]) {
-  const legacy = M.render('[no-indent /][bold]P1:[/bold] '+copy, opts);
+  const legacy = M.render('[no-indent /][bold]P１:[/bold] '+copy, opts);
   const modern = M.render(colonDefault+copy, opts);
   assert.deepEqual(modern.warnings, []);
   assert.equal(modern.html.replace(' class="para-label-colon"', ''), legacy.html);
@@ -70,9 +70,9 @@ assert.match(M.render('In paragraph 1 (P1), what happens?').html.replace(/<[^>]+
 for (const label of ['A','1','Ⅳ']) {
   const generic = M.render('[paragraph label="'+label+'" mode="colon" /] '+copy);
   assert.deepEqual(generic.warnings, []);
-  assert.match(generic.html, new RegExp('class="para-label-colon">'+label+':</strong> '));
+  assert.match(generic.html, new RegExp('class="para-label-colon">'+(/^[A-Za-z0-9]$/.test(label)?String.fromCharCode(label.charCodeAt(0)+0xFEE0):label)+':</strong> '));
 }
-assert.match(M.render('[paragraph label="A" mode="colon" indent="true" /] '+copy).html, /class="blk labelled-paragraph".*A:<\/strong>/);
+assert.match(M.render('[paragraph label="A" mode="colon" indent="true" /] '+copy).html, /class="blk labelled-paragraph".*Ａ:<\/strong>/);
 assert(M.render('[paragraph label="A" mode="colon" inline="true" /] '+copy).warnings.length);
 assert(M.render('[paragraph label="P1" mode="pcolon" /] '+copy).warnings.length);
 assert(M.render('[paragraph label="0" mode="pcolon" /] '+copy).warnings.length);

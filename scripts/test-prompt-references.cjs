@@ -9,10 +9,10 @@ for (const markup of [canonical,published]) {
   assert.deepEqual(h.warnings, []);
   assert.equal((h.html.match(/class="gothic-text"><strong>/g) || []).length, 5);
   assert.equal((h.html.match(/class="question-badge"/g) || []).length,1);
-  assert.match(visible(h.html),/下線部\(ア\)〜（カ）、marked \(ⅱ\) in the text\. 選択肢ⓐ〜ⓓから選べ。大問1 \(Ⅳ\)/);
+  assert.match(visible(h.html),/下線部\(ア\)〜（カ）、marked \(ⅱ\) in the text\. 選択肢ⓐ〜ⓓから選べ。大問１ \(Ⅳ\)/);
   assert.match(visible(markup.render("(a)〜(d)のうち、正しいものを1つ選べ。", options).html), /^ⓐ〜ⓓ/);
   assert.match(visible(markup.render("Read options (a), (b) and (c).", options).html), /ⓐ, ⓑ and ⓒ/);
-  assert.match(visible(markup.render("Translate the words marked (1), (2), and (3).", options).html), /\(1\), \(2\), and \(3\)/);
+  assert.match(visible(markup.render("Translate the words marked (1), (2), and (3).", options).html), /\(１\), \(２\), and \(３\)/);
   const plain = "ordinary (a) and (I) are not labels. (a), (b) are variables.";
   assert.equal(markup.render(plain, options).html, markup.render(plain).html);
   const body = "Options (a) and (b) are merely quoted here.";
@@ -64,7 +64,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "../panel/node_mod
       assert.deepEqual(selection,["ⓐ","ⓓ"]);
       assert.equal(await doc.locator(".question-badge").count(),1);
       const refs = await doc.locator(".gothic-text strong").evaluateAll(ns=>ns.map(n=>[n.textContent,getComputedStyle(n).fontWeight,getComputedStyle(n).fontFamily]));
-      assert.deepEqual(refs.map(r=>r[0]),["(ア)","（カ）","(ⅱ)","大問1","(Ⅳ)"]);
+      assert.deepEqual(refs.map(r=>r[0]),["(ア)","（カ）","(ⅱ)","大問１","(Ⅳ)"]);
       assert.ok(refs.every(r=>Number(r[1])>=700&&r[2].includes("Kosugi")),JSON.stringify(refs));
       assert.ok(await doc.locator(".gothic-text .marker-label").evaluateAll(ns=>ns.every(n=>getComputedStyle(n).fontFamily.includes("Kosugi"))));
     }

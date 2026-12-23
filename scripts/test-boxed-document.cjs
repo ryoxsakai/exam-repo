@@ -15,7 +15,7 @@ assert.match(result.html, /blank-value">５/);
 assert.match(result.html, /blank-value">３/);
 assert.equal((result.html.match(/exam-boxed-document-lead/g) || []).length, 2);
 assert.match(renderer.render('[boxed]\nLegacy body.\n[/boxed]').html, /class="exam-boxed-passage">Legacy body\.<\/div>/);
-assert.match(renderer.render('[paragraph type="sec" label="2" /] [heading]TITLE[/heading]').html, /sec 2<\/strong><b>TITLE<\/b>/);
+assert.match(renderer.render('[paragraph type="sec" label="2" /] [heading]TITLE[/heading]').html, /sec ２<\/strong><b>TITLE<\/b>/);
 assert.ok(renderer.render('[boxed layout="grid"]\nKeep this text\n[/boxed]').warnings.length);
 assert.ok(!renderer.strip(input).includes("[heading"));
 console.log("Document markup and legacy behavior passed.");

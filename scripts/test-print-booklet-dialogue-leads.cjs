@@ -64,7 +64,7 @@ const origin = "https://booklet-layout.test", root = path.resolve(__dirname, "..
     for (const layout of result) {
       assert.equal(layout.major, layout.intro, JSON.stringify(layout));
       assert.equal(layout.major, layout.first, JSON.stringify(layout));
-      assert.deepEqual(layout.labels, layout.numbered ? Array.from({length: 35}, (_, i) => i % 7 === 3 ? "" : `sec ${i+1}`) : []);
+      assert.deepEqual(layout.labels, layout.numbered ? Array.from({length: 35}, (_, i) => i % 7 === 3 ? "" : `sec ${i+1<10?String.fromCharCode(0xFF10+i+1):i+1}`) : []);
       assert.ok(layout.aligned && layout.complete && layout.minimum > 300 && layout.maximum - layout.minimum < 1, JSON.stringify(layout));
     }
     assert.ok(result.some(layout => layout.major > 0), JSON.stringify(result));

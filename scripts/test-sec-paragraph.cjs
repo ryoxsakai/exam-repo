@@ -24,7 +24,7 @@ for(const invalid of ['[paragraph label=“1” /]', '[paragraph type=“other�
 const parsed = M.parseSections('{{本文}}\n'+first+'\n'+second+'\n{{設問}}\nSee sec 1.');
 assert.deepEqual(parsed.map(x=>x.type), ['本文','設問']);
 const html = M.render(parsed[0].text,{paraNum:true,answerLines:'print'}).html;
-assert.match(html, /<span class="blk sec-paragraph paragraph-no-hang"><strong class="sec-paragraph-label">sec 1<\/strong>This <u[^>]*>starts<\/u>/);
+assert.match(html, /<span class="blk sec-paragraph paragraph-no-hang"><strong class="sec-paragraph-label">sec １<\/strong>This <u[^>]*>starts<\/u>/);
 assert.match(html, /sec 10<\/strong>Another paragraph/);
 assert.match(html, /See sec 10\./);
 assert.doesNotMatch(html, /\[\/?paragraph/);
