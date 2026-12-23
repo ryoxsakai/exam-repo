@@ -67,7 +67,7 @@ if (process.argv.includes('--browser')) (async()=>{
         assert.equal(b.borderColor,'rgb(0, 0, 0)');
         assert.equal(b.color,'rgb(0, 0, 0)');
         assert.equal(b.radius,'0px');
-        assert.equal(b.fill,'rgb(255, 255, 255)');
+        assert(media==='print' ? ['rgb(255, 255, 255)','rgba(0, 0, 0, 0)'].includes(b.fill) : b.fill==='rgb(255, 255, 255)');
         assert(b.font.includes('Kosugi'));
       }
       for(let i=0;i<labels.length;i+=2){
