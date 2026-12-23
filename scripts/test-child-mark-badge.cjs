@@ -102,7 +102,7 @@ if(process.argv.includes('--browser'))(async()=>{
     content:el.textContent, font:getComputedStyle(el).fontFamily, width:el.getBoundingClientRect().width, border:getComputedStyle(el).borderTopStyle,
     padding:parseFloat(getComputedStyle(el.closest('.labelled-paragraph')).paddingLeft)
   })));
-  assert.deepEqual(paragraphLayout.map(x=>x.content),['[１]','[23]','[Ⅳ]','2']);
+  assert.deepEqual(paragraphLayout.map(x=>x.content),['[１]','[23]','[Ⅳ]','２']);
   assert.ok(paragraphLayout.slice(0,3).every(x=>x.font.replace(/["']/g,'').startsWith('Kosugi,')));
   assert.ok(paragraphLayout.every(x=>x.width>0));
   assert.deepEqual(paragraphLayout.map(x=>x.border),['none','none','none','solid']);
