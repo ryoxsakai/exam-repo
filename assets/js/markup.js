@@ -43,7 +43,7 @@
   // Compile only complete, allow-listed tags. Never rewrite stored question data.
   // The editor, reader, print pipeline and Worker share this grammar.
   var tagRules = {
-    label: "value", ref: "", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
+    label: "value", ref: "type mode", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
     blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
@@ -288,6 +288,13 @@
         return plain ? labelValue : '[label value="' + labelValue + '"/]';
       }
       case "ref":
+        if ("type" in a || "mode" in a) {
+          if (a.type !== "paragraph" || !/^(boxed|bracket|pcolon|colon|sec)$/.test(a.mode || "")) return null;
+          if (!(a.mode === "pcolon" || a.mode === "sec" ? /^[1-9]\d{0,2}$/ : /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/).test(body)) return null;
+          if (plain) return a.mode === "bracket" ? "[" + body + "]" :
+            a.mode === "pcolon" ? "P" + body + ":" : a.mode === "colon" ? body + ":" : a.mode === "sec" ? "sec " + body : body;
+          return '[ref type="paragraph" mode="' + a.mode + '"]' + body + '[/ref]';
+        }
         if (body !== body.trim() || !/^[\p{L}\p{N}\p{M}［］\[\]（）() .・:：　]{1,24}$/u.test(body) ||
             !/[\p{L}\p{N}]/u.test(body)) return null;
         return plain ? body : "[ref]" + body + "[/ref]";
@@ -1189,6 +1196,10 @@
         out += '<span class="gothic-text exam-inline-label">' + esc(displayLabel) + '</span>';
         rem = rem.slice(m[0].length); continue;
       }
+      if ((m = rem.match(/^\[ref type="paragraph" mode="(boxed|bracket|pcolon|colon|sec)"\]((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))\[\/ref\]/))) {
+        out += paragraphLabelContentHtml(m[2], m[1], true);
+        rem = rem.slice(m[0].length); continue;
+      }
       if ((m = rem.match(/^\[ref\]([^<>\r\n]{1,24}?)\[\/ref\]/))) {
         out += promptReferenceHtml(m[1]);
         rem = rem.slice(m[0].length); continue;
@@ -1843,8 +1854,8 @@
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
-  function colonParagraphLabelHtml(label, mode) {
-    return '<strong class="para-label-colon">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
+  function colonParagraphLabelHtml(label, mode, inlineLabel) {
+    return '<strong class="para-label-colon' + (inlineLabel ? ' para-ref-inline' : '') + '">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
   }
 
   function labelledParagraphHtml(label, mode, hanging, body) {
@@ -1856,13 +1867,17 @@
       paragraphLabelHtml(label, mode) + body + '</span>';
   }
 
-  function paragraphLabelHtml(label, mode) {
-    var content = mode === "pcolon" || mode === "colon"
-      ? colonParagraphLabelHtml(label, mode)
+  function paragraphLabelContentHtml(label, mode, inlineLabel) {
+    if (mode === "sec") return '<strong class="sec-paragraph-label' + (inlineLabel ? ' para-ref-inline' : '') + '">sec ' + esc(label) + '</strong>';
+    return mode === "pcolon" || mode === "colon"
+      ? colonParagraphLabelHtml(label, mode, inlineLabel)
       : mode === "bracket"
-      ? bracketParagraphLabelHtml(label, false)
-      : '<span class="para-badge">' + esc(label) + '</span>';
-    return '<span class="paragraph-label-column">' + content + '</span>';
+      ? bracketParagraphLabelHtml(label, inlineLabel)
+      : '<span class="para-badge' + (inlineLabel ? ' para-ref-inline' : '') + '">' + esc(label) + '</span>';
+  }
+
+  function paragraphLabelHtml(label, mode) {
+    return '<span class="paragraph-label-column">' + paragraphLabelContentHtml(label, mode, false) + '</span>';
   }
 
   function render(text, opts) {
@@ -1896,6 +1911,7 @@
     while ((link = linkStart.exec(input))) {
       // A validated self-closing label before ordinary parentheses is not a Markdown link.
       if (link[0] === "[ref](" && /^[^\[\]\r\n]{1,22}\)\[\/ref\]/.test(input.slice(linkStart.lastIndex))) continue;
+      if (link[0] === "[/ref](" && /\[ref(?: type="paragraph" mode="(?:boxed|bracket|pcolon|colon|sec)")?\][^\[\]\r\n]{1,24}$/.test(input.slice(0, link.index))) continue;
       if (/^\[label value="(?:[A-Za-z]{1,4}|[0-9]{1,3})"\/\]\($/.test(link[0])) continue;
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
       if (/^\[underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
