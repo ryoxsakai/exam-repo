@@ -165,7 +165,7 @@ for (const file of ['assets/js/markup.js', active]) {
     assert.equal(warnings.length, 0, file);
     assert.match(html, /class="exam-dialogue exam-dialogue-numbered/);
     assert.equal((html.match(/class="exam-dialogue-number"/g) || []).length, 4);
-    assert.deepEqual([...html.matchAll(/class="sec-paragraph-label">sec (\d+)/g)].map(m => m[1]), ['1', '2', '35']);
+    assert.deepEqual([...html.matchAll(/class="sec-paragraph-label">sec ([0-9０-９]+)/g)].map(m => m[1]), ['１', '２', '35']);
     assert.match(html, /class="exam-dialogue-number" aria-hidden="true"><\/span>/);
     assert.match(html, /Host \(Maya\):<\/span><\/strong><span class="exam-dialogue-speech">Welcome <u>back<\/u>/);
     assert.match(html, /ゲスト：<\/span><\/strong><span class="exam-dialogue-speech">そうですね。/);
