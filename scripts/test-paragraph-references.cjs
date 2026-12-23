@@ -4,8 +4,8 @@ const M = require('../assets/js/markup.js');
 const modes = {
   boxed:['para-badge para-ref-inline','2'],
   bracket:['para-label-bracket para-label-bracket-inline','[２]'],
-  pcolon:['para-label-colon','P2:'],
-  colon:['para-label-colon','2:'],
+  pcolon:['para-label-colon para-ref-inline','P2:'],
+  colon:['para-label-colon para-ref-inline','2:'],
   sec:['sec-paragraph-label para-ref-inline','sec 2'],
 };
 const ref = (mode, label='2') => '[ref type="paragraph" mode="'+mode+'"]'+label+'[/ref]';
@@ -54,7 +54,7 @@ if (process.argv.includes('--browser')) (async()=>{
         for (const key of ['font','size','weight','style','color','border']) assert.equal(inline[key],start[key],media+' '+i+' '+key);
         assert(Math.abs(start.width-inline.width)<1,JSON.stringify({media,start,inline}));
         assert.equal(inline.margin,'0px');
-        assert.equal(inline.indent,'0px');
+        assert.equal(inline.indent,'0px',media+' '+i+' '+JSON.stringify(inline));
       }
       if(media==='print') assert((await page.pdf({format:'A4'})).length>1000);
     }
