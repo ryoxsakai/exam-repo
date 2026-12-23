@@ -980,8 +980,8 @@ body.sortlist-dragging-touch .sort-item * {
 .para-badge {
   display: inline-flex; align-items: center; justify-content: center; position: relative; top: 1px;
   width: 1.8em; height: 1.8em; min-width: 1.8em; box-sizing: border-box; padding: 0; margin: 0 2em 0 0;
-  background: #fff; color: #555; border: 1px solid #999; border-radius: 1.5px;
-  font-size: .6em; font-family: var(--sans); font-weight: 400; letter-spacing: -.08em;
+  background: #fff; color: #000; border: 1px solid #000; border-radius: 0;
+  font-size: .6em; font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", sans-serif; font-weight: 400; letter-spacing: -.08em;
   white-space: nowrap; vertical-align: .28em; line-height: 1;
   text-indent: 0; overflow: hidden;
 }
