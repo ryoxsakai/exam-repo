@@ -764,10 +764,25 @@
   }
 
   // A reference is not a question, answer-sheet mark, or an insertion position.
+  function referenceLabelWidth(label) {
+    // Only numeric labels (not prose) normalize multi-digit full-width input.
+    return singleLabelFullwidth(/^[0-9０-９]+$/.test(label) ? label.normalize("NFKC") : label);
+  }
+
   function promptReferenceHtml(value) {
     var roman = bracketedRoman(value, true);
+    var label = roman ? roman.join("") : referenceLabelWidth(value);
+    if (!roman) {
+      label = label.replace(/^([（(［\[])([ \t　]*)([A-Za-zＡ-Ｚａ-ｚ]|[0-9０-９]{1,3})([ \t　]*)([）)］\]])$/, function (raw, open, before, number, after, close) {
+        return ({"(":")", "（":"）", "[":"]", "［":"］"})[open] === close ? open + before + referenceLabelWidth(number) + after + close : raw;
+      });
+      // Frequently used semantic Japanese labels are not prose.
+      if (/^(?:(?:大問|小問|問|第)[0-9０-９]{1,3}(?:段(?:落)?|問|文|節)?)+$/.test(label)) {
+        label = label.replace(/[0-9０-９]+/g, referenceLabelWidth);
+      }
+    }
     return '<span class="gothic-text"><strong>' +
-      markerLabelHtml(roman ? roman.join("") : value) + "</strong></span>";
+      markerLabelHtml(label, true) + "</strong></span>";
   }
 
   function isPromptSection(section) { return /^(?:設問|問題|リード文)$/.test(section); }
@@ -1307,7 +1322,7 @@
           out += "[" + inline(m[1], footnotes, leadLine) + "]";
           rem = rem.slice(m[0].length); continue;
         }
-        out += '<span class="para-badge para-badge-inline">' + esc(m[1]) + "</span>";
+        out += '<span class="para-badge para-badge-inline">' + esc(referenceLabelWidth(m[1])) + "</span>";
         rem = rem.slice(m[0].length); continue;
       }
       // ##本文|見出し語::訳## または従来の ##語::訳## 脚注
@@ -1811,7 +1826,7 @@
     return {
       html: '<span class="blk sec-paragraph' + modifier + (title
         ? ' body-title" role="heading" aria-level="4">'
-        : '">') + '<strong class="sec-paragraph-label">sec ' + esc(label) + '</strong>' +
+        : '">') + '<strong class="sec-paragraph-label">sec ' + esc(referenceLabelWidth(label)) + '</strong>' +
         (title ? '<b>' + inline(title, footnotes) + '</b>' : inline(body, footnotes)) + '</span>',
       heading: !!title
     };
@@ -1850,12 +1865,12 @@
   }
 
   function bracketParagraphLabelHtml(label, inlineLabel) {
-    var value = /^[0-9]$/.test(label) ? String.fromCharCode(label.charCodeAt(0) + 0xFEE0) : romanGlyph(label, true) || label;
+    var value = romanGlyph(label, true) || referenceLabelWidth(label);
     return '<span class="para-label-bracket' + (inlineLabel ? ' para-label-bracket-inline' : '') + '">[' + esc(value) + ']</span>';
   }
 
   function colonParagraphLabelHtml(label, mode, inlineLabel) {
-    return '<strong class="para-label-colon' + (inlineLabel ? ' para-ref-inline' : '') + '">' + (mode === "pcolon" ? "P" : "") + esc(label) + ':</strong>';
+    return '<strong class="para-label-colon' + (inlineLabel ? ' para-ref-inline' : '') + '">' + (mode === "pcolon" ? "P" : "") + esc(referenceLabelWidth(label)) + ':</strong>';
   }
 
   function labelledParagraphHtml(label, mode, hanging, body) {
@@ -1868,12 +1883,12 @@
   }
 
   function paragraphLabelContentHtml(label, mode, inlineLabel) {
-    if (mode === "sec") return '<strong class="sec-paragraph-label' + (inlineLabel ? ' para-ref-inline' : '') + '">sec ' + esc(label) + '</strong>';
+    if (mode === "sec") return '<strong class="sec-paragraph-label' + (inlineLabel ? ' para-ref-inline' : '') + '">sec ' + esc(referenceLabelWidth(label)) + '</strong>';
     return mode === "pcolon" || mode === "colon"
       ? colonParagraphLabelHtml(label, mode, inlineLabel)
       : mode === "bracket"
       ? bracketParagraphLabelHtml(label, inlineLabel)
-      : '<span class="para-badge' + (inlineLabel ? ' para-ref-inline' : '') + '">' + esc(label) + '</span>';
+      : '<span class="para-badge' + (inlineLabel ? ' para-ref-inline' : '') + '">' + esc(referenceLabelWidth(label)) + '</span>';
   }
 
   function paragraphLabelHtml(label, mode) {
@@ -2065,7 +2080,7 @@
             (opts && opts.commentary ? ' exam-commentary-dialogue' : '') + '">' + turns.map(function (turn) {
             var gapStyle = turn.gap ? ' style="--dialogue-gap:' + (turn.gap * 6 / 10) + 'em"' : '';
             var sectionCell = hasSections ? '<span class="exam-dialogue-number"' + (turn.section ? '><strong class="sec-paragraph-label">sec ' +
-              esc(turn.section) + '</strong>' : ' aria-hidden="true">') + '</span>' : '';
+              esc(referenceLabelWidth(turn.section)) + '</strong>' : ' aria-hidden="true">') + '</span>' : '';
             return '<div class="exam-dialogue-turn' + (turn.continuation ? ' exam-dialogue-continuation' : '') + '"' + gapStyle + '>' + sectionCell +
               (turn.continuation ? '<span class="exam-dialogue-name" aria-hidden="true"></span>' : '<strong class="exam-dialogue-name"><span>' + esc(turn.name + turn.colon) + '</span></strong>') +
               '<span class="exam-dialogue-speech">' + inline(turn.speech, footnotes) + '</span></div>';
@@ -2172,7 +2187,7 @@
               '<div class="exam-boxed-passage">' +
               boxLines.map(function (row) {
                 var text = row.trim(), badge = text.match(/^\[([A-Z])\]$/);
-                return badge ? '<span class="para-badge">' + esc(badge[1]) + "</span>" : inline(text, footnotes);
+                return badge ? '<span class="para-badge">' + esc(referenceLabelWidth(badge[1])) + "</span>" : inline(text, footnotes);
               }).join("<br>") +
               "</div>";
             i = boxEnd;
@@ -2277,7 +2292,7 @@
       var paragraphBlank = trimmed.match(/^(?:@@\s*)?(?:\[([^\[\]\r\n]{1,2})\][ \t\u3000]*)?(?:@@\s*)?\[\[=([^=\[\]\r\n]*)=\]\]$/);
       if (paragraphBlank && (!paragraphBlank[1] || paragraphBlank[1].trim())) {
         html += '<span class="blk blank-line">' +
-          (paragraphBlank[1] ? '<span class="para-badge">' + esc(paragraphBlank[1]) + '</span>' : '') +
+          (paragraphBlank[1] ? '<span class="para-badge">' + esc(referenceLabelWidth(paragraphBlank[1])) + '</span>' : '') +
           blankHtml(paragraphBlank[2], " blank-badge-line") + '</span>';
         paraStart = true;
         continue;
@@ -2494,7 +2509,7 @@
       var indent = !noIndent && ((opts && opts.zenyaku)
         ? !badgeNum && !/^\[[^\[\]]{1,2}\]/.test(trimmed) && !/^《/.test(trimmed)
         : (paraStart && (paraNum ? (!badgeNum && /^["'“‘]?[A-Za-z]/.test(proseStart)) : /^["'“‘]?[A-Z]/.test(proseStart))));
-      var prefix = badgeNum ? '<span class="para-badge">' + esc(badgeNum) + "</span>" : "";
+      var prefix = badgeNum ? '<span class="para-badge">' + esc(referenceLabelWidth(badgeNum)) + "</span>" : "";
       html += '<span class="blk' + (bulletLine ? " bullet-line" : "") + (indent ? " indent" : "") + (speaker ? " dialogue-line" : "") + (leadLine ? " lead-line" : "") + '">' + prefix + content + "</span>";
       paraStart = false;
     }
