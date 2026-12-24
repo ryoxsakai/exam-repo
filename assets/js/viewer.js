@@ -2627,7 +2627,7 @@
     refs.forEach(function (ref) {
       rendered = rendered.replace(ref.token, '<span class="print-line-ref" data-phrase="' + esc(ref.phrase) + '" data-original="' + esc(ref.original) + '">' + esc(ref.original) + "</span>");
     });
-    return '<div class="print-field">' +
+    return '<div class="print-field"' + (opts && opts.headless ? ' data-headless-section="' + esc(label) + '"' : '') + '>' +
       (hideLabel ? "" : '<div class="print-field-label">' + esc(label) + "</div>") +
       '<div class="exam-doc' + (body ? "" : " no-indent") + (lineNum ? " linenum-target" : "") + '">' +
       rendered + "</div></div>";
@@ -2951,7 +2951,7 @@
         inner + "</div>";
     }
     if (opts.side !== "answer") html += part("問題", false);
-    if (opts.side !== "question") html += part("解答・解説", true);
+    if (opts.side !== "question") html += part(opts.headlessAnswerTitle || "解答・解説", true);
     return html;
   }
 
@@ -5111,6 +5111,134 @@
           backgroundColor: ["rgba(5,150,105,.85)", "rgba(16,185,129,.45)", "rgba(37,99,235,.2)"] }] },
       options: { plugins: { legend: { position: "bottom" } } }
     });
+  }
+
+  // Cloud PDF harness uses the same rendering code as ordinary print, only
+  // inside a fresh isolated document carrying the explicit headless marker.
+  // No browser print dialog, account settings, or device routing is touched.
+  if (document.documentElement.hasAttribute("data-exam-headless")) {
+    window.ExamHeadlessPrint = {
+      prepare: async function(bundle, profile) {
+        if (!bundle || !bundle.exam || !Array.isArray(bundle.exam.questions) ||
+            ["booklet", "instructor"].indexOf(bundle.mode) < 0 ||
+            !window.PrintSettings || !PrintSettings.valid(profile)) throw Error("Invalid print bundle/profile");
+        var exam = Object.assign({}, bundle.exam, {kind: "exam", duration: bundle.print.duration});
+        var c = profile.controls;
+        Store.setPrintFontSize(c.fontsize || "md");
+        Store.setPrintLineHeight(c.lineheight || "3");
+        if (bundle.content_font === "kosugi") document.documentElement.setAttribute("data-exam-font", "kosugi");
+        // The mode is mandatory. Explicit profile flags cannot accidentally
+        // expose translation in a student booklet or questions in the guide.
+        var opts = {
+          headless: true, headlessAnswerTitle: bundle.mode === "booklet" ? "解答" : "解答・解説", side: bundle.mode === "instructor" ? "answer" : undefined,
+          cover: c.cover === undefined ? bundle.mode === "booklet" : c.cover,
+          duration: c.duration !== false, nameField: !!c["name-field"],
+          pageNumbers: c["page-numbers"] !== false, pageNumberStyle: c["page-number-style"] || "plain",
+          answerLeft: bundle.mode === "booklet" && c["answer-left"] !== false,
+          hideLabels: !!c["hide-labels"], qBreakQ: !!c["qbreak-q"], qBreakA: !!c["qbreak-a"],
+          sBreakQ: !!c["sbreak-q"], sBreakA: !!c["sbreak-a"],
+          hideHeadQ: !!c["hide-head-q"], hideHeadA: !!c["hide-head-a"],
+          qSubtitle: !!c.qsubtitle, renumber: !!c.renumber,
+          lineNumbers: !!(c.linenum || c["line-refs"]), lineReferences: !!c["line-refs"],
+          questionExamBreak: !!c["question-exam-break"], answerExamBreak: !!c["answer-exam-break"],
+          optimizeFootnotes: !!c["optimize-footnotes"], optimizeAnswers: !!c["optimize-answers"],
+          compactCommentary: !!c["compact-commentary"], optimizeChoices: !!c["optimize-choices"],
+          writingLines: Number(c["writing-lines"] || 10), writingSpace: !!c["writing-space"], grayscale: !!c.grayscale
+        };
+        state.printQSel = {};
+        var expected = [], warnings = [];
+        exam.questions = exam.questions.map(function(q) {
+          return Object.assign({}, q, {exam_id: exam.id, _ctx: {year: exam.year, university_name: exam.university_name, schedule: exam.schedule}});
+        });
+        var sections = {};
+        exam.questions.forEach(function(q, i) {
+          var present = [];
+          questionSections(q, opts.renumber).forEach(function(s) {
+            var answer = isAnswerSide(s.type), isAnswer = /^(?:解答|答|解答例|正答|答案)$/.test(s.type);
+            var include = bundle.mode === "booklet" ? (!answer || isAnswer) : answer;
+            // Mode contract takes precedence over remembered section switches.
+            sections[s.type] = include;
+            if (include && s.text && s.text.trim()) {
+              present.push(s.type);
+              var result = Markup.render(s.text, markupOpts(s.type, q.problem_text));
+              if (result.warnings.length) warnings.push({question_number:q.question_number,field:s.type,count:result.warnings.length});
+            }
+          });
+          if (!present.some(function(s){ return /^(?:解答|答|解答例|正答|答案)$/.test(s); })) warnings.push({question_number:q.question_number,missing:"解答"});
+          if (bundle.mode === "instructor") {
+            if (present.indexOf("解説") < 0) warnings.push({question_number:q.question_number,missing:"解説"});
+            if (/長文/.test(q.category || "") && !present.some(function(s){return /全訳|和訳/.test(s);})) warnings.push({question_number:q.question_number,missing:"全訳"});
+          }
+          if (bundle.mode==="booklet" && !present.some(function(s){return !isAnswerSide(s);})) warnings.push({question_number:q.question_number,missing:"問題"});
+          expected.push({number:q.question_number,label:printQHeading(q,i+1,opts),sections:present});
+        });
+        Object.keys(sections).forEach(function(s){Store.setPrintSection(s,sections[s]);});
+        var area=el("print-area") || create("div",{id:"print-area"});
+        if (!area.isConnected) document.body.appendChild(area);
+        area.className="print-out "+printDocClasses(opts);
+        area.innerHTML=buildPrintHtml(exam,opts,false);
+        if (bundle.mode==="instructor" && !opts.cover) {
+          var title=document.createElement("h2");
+          title.className="print-exam-head";
+          title.style.cssText="margin:0 0 9pt;font-size:12pt;color:#000;border-bottom:0;padding:0";
+          title.textContent=printExamLabel(exam)+"　指導用";
+          area.querySelector(".print-part-a")?.prepend(title);
+        }
+        if (!area.querySelector(".print-q")) throw Error("No printable major");
+        await document.fonts.ready;
+        await Promise.all($all("img",area).map(function(img){return img.decode ? img.decode().catch(function(){}) : Promise.resolve();}));
+        var failedImages=$all("img",area).filter(function(img){return !img.complete || img.naturalWidth===0;}).length;
+        alignPrintQuestionBadges(area);
+        if(opts.optimizeChoices) optimizePrintChoices(area,true);
+        if(opts.optimizeAnswers) layoutPrintAnswerGroups(area,true);
+        if(opts.lineNumbers) applyPrintLineNumbers(area,true);
+        // Use the shared Paged.js path even for an unnumbered PDF: only the
+        // final paginated document can be checked for split/isolated headings.
+        var sourceFields=$all(".print-field",area).map(function(f,i){f.setAttribute("data-headless-field-id",String(i));return String(i);});
+        var sourceMajors=$all(".print-q-head",area).map(function(f){return f.textContent;});
+        var sourceText=area.textContent.replace(/\s+/g,"");
+        var frame=await PrintBooklet.prepare(area,opts);
+        var doc=frame.contentDocument;
+        await doc.fonts.ready;
+        var pages=Array.from(doc.querySelectorAll(".pagedjs_page"));
+        var reportPages=pages.map(function(p,index){
+          var content=p.querySelector(".pagedjs_page_content"), bounds=content.getBoundingClientRect();
+          var overflows=0;
+          content.querySelectorAll(".exam-doc .blk,.exam-doc table,.exam-doc img,.print-answer-item,.exam-dialogue-speech").forEach(function(n){
+            if (!n.getClientRects().length) return;
+            var r=n.getBoundingClientRect();
+            if(r.right>bounds.right+2 || r.left<bounds.left-2 || r.bottom>bounds.bottom+2) overflows++;
+          });
+          var orphaned=Array.from(content.querySelectorAll(".print-q-head,[data-booklet-heading]")).filter(function(h){
+            var range=doc.createRange(); range.selectNodeContents(content);range.setStartAfter(h);
+            var clone=range.cloneContents();
+            clone.querySelectorAll(".print-q-head,.print-field-label,[data-booklet-heading],.print-linenum").forEach(function(n){n.remove();});
+            return !clone.textContent.trim()&&!clone.querySelector("img,table,.print-answer-box,.print-writing-space,.mark-number");
+          }).length;
+          var fields=Array.from(content.querySelectorAll("[data-headless-section]")).map(function(n){return n.getAttribute("data-headless-section");});
+          var fieldIds=Array.from(content.querySelectorAll("[data-headless-field-id]")).map(function(n){return n.getAttribute("data-headless-field-id");});
+          return {page:index+1,blank:p.classList.contains("pagedjs_blank_page"),majors:Array.from(content.querySelectorAll(".print-q-head")).map(function(n){return n.textContent;}),
+            fields:fields,field_ids:fieldIds,overflow_count:overflows,isolated_heading_count:orphaned,
+            raw_tag_count:(content.textContent.match(/\[\/?(?:dialogue|continue|question|label|ref|ipa|blank|order-slot|answer-box|paragraph)\b[^\]]*\]|\{\{(?:本文|設問|全訳|解答|解説)\}\}/g)||[]).length,
+            has_answer_start:!!content.querySelector("[data-booklet-answer-start]")};
+        });
+        var actualText=pages.map(function(p){return p.querySelector(".pagedjs_page_content").textContent;}).join("").replace(/\s+/g,"");
+        var pagedMajors=reportPages.flatMap(function(p){return p.majors;});
+        var pagedFields=reportPages.flatMap(function(p){return p.field_ids;});
+        var absentMajors=sourceMajors.filter(function(m){return !pagedMajors.includes(m);});
+        var absentFields=sourceFields.filter(function(f){return !pagedFields.includes(f);});
+        function countTextLabels(arr){return arr.reduce(function(out,m){out[m]=(out[m]||0)+1;return out;},{});}
+        var expectedCounts=countTextLabels(sourceMajors), actualCounts=countTextLabels(pagedMajors);
+        var droppedMajorCount=Object.keys(expectedCounts).reduce(function(n,k){return n+Math.max(0,expectedCounts[k]-(actualCounts[k]||0));},0);
+        var hasRef=area.querySelector("[data-page-ref]")!==null;
+        var clone=doc.documentElement.cloneNode(true);
+        clone.querySelectorAll("script").forEach(function(s){s.remove();});
+        return {html:"<!doctype html>"+clone.outerHTML,report:{mode:bundle.mode,expected:expected,pages:reportPages,failed_images:failedImages,warnings:warnings,
+          absent_majors:absentMajors,absent_fields:absentFields,dropped_major_count:droppedMajorCount,
+          source_text_length:sourceText.length,paged_text_length:actualText.length,normalized_text_equal:sourceText===actualText,has_page_references:hasRef,
+          line_reference_warning_count:area.querySelectorAll(".print-line-ref-warning").length}};
+      }
+    };
   }
 
   var global = window;
