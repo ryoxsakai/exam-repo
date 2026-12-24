@@ -5116,7 +5116,7 @@
   // Cloud PDF harness uses the same rendering code as ordinary print, only
   // inside a fresh isolated document carrying the explicit headless marker.
   // No browser print dialog, account settings, or device routing is touched.
-  if (document.documentElement.hasAttribute("data-exam-headless")) {
+  if (document.documentElement?.hasAttribute?.("data-exam-headless")) {
     window.ExamHeadlessPrint = {
       prepare: async function(bundle, profile) {
         if (!bundle || !bundle.exam || !Array.isArray(bundle.exam.questions) ||
