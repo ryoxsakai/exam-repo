@@ -4,7 +4,7 @@ OneDriveに残した原本の**コピー**を専用の非公開R2に保有する
 
 ## 取得方法（Macがオフラインでも可）
 
-**本番接続の状態:** 非公開原本の取得実装は存在するが、既存CIトークンが専用バケットのメタデータを取得できないため直接バインディングは保留中。現在のWorkerは `provider_not_configured` を返し、公開化や認証権限の拡張で回避しない。既存機能のデプロイを維持し、許可された非公開接続が整ってから有効にする。
+**接続方式:** Exam Workerはアカウント内部のサービスバインディング `ORIGINAL_READER` で専用読み取りWorkerに接続する。専用Workerには原本用R2バケットのみをバインドし、公開ターゲット（workers.dev・preview URL・カスタムルート）やGraph認証は持たせない。ExamのCIトークンの権限拡大は不要。接続が未設定なら `provider_not_configured` を返す。
 
 1. ownerの `exams:write` 接続から `list_original_files` で相対パスを検索する。例:
 
@@ -24,7 +24,7 @@ OneDriveに残した原本の**コピー**を専用の非公開R2に保有する
 - マニフェスト内の厳密な相対パス、容量、SHA256、キー一致、NFCでの重複の有無を確認する。未確認・曖昧・外部URL・パストラバーサル・マニフェストにない任意キーへのアクセスは拒否。旧原本対応が現行マニフェストにないときは取得可能と表現しない。
 - 一覧・取得許可の発行・原本対応付けはowner接続のみ。取出し許可は既存の秘密鍵で用途別にHMAC署名し、SHA・マニフェスト・容量・ETag・R2版・期限・配信ホストを固定する。有効期限内でもマニフェストが変更・撤回された場合は失効する。任意のファイルや別ホストへの転用不可。全ファイルの検証のため部分取得は提供しない。
 - 原本バケット内のファイルを列挙するR2 list APIは使わない。公開URLの作成・共有範囲・課金・印刷・OneDrive側の変更を行わない。原本・実際の相対パス・本番マニフェストの内容をGitHubに置かない。
-- Workerの専用バインディング `ORIGINALS` は既存の非公開バケットにのみ結び付ける。取得時のHTTP応答はno-store・強制添付・no-referrerを指定する。
+- 専用Reader Workerの `ORIGINALS` バインディングのみを非公開バケットに結び付け、Exam Workerからは `ORIGINAL_READER` を通じて確定マニフェストとSHA指定原本を読み取る。サービス間のリクエストは固定内部ホスト・厳密なGET/HEAD経路のみ。取得時のHTTP応答はno-store・強制添付・no-referrerを指定する。
 
 R2 Worker API: https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
 
