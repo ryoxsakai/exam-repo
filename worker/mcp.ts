@@ -1492,6 +1492,21 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     sql += " ORDER BY e.year DESC, u.name ASC LIMIT ?"; values.push(limit(args.limit));
     return { exams: (await env.DB.prepare(sql).bind(...values).all()).results };
   }
+  if (name === "get_exam_print_bundle") {
+    // Same authenticated examination data and short-lived image grants as
+    // get_exam. No server-side external fetching or public PDF URLs.
+    if (!hasScope(auth, MCP_SCOPE)) throw new Error("exams:read scope is required");
+    if (!Number.isSafeInteger(args.exam_id) || Number(args.exam_id) < 1 ||
+        !["booklet", "instructor"].includes(String(args.mode)) ||
+        (args.content_font !== undefined && !["serif","kosugi"].includes(String(args.content_font))) ||
+        Object.keys(args).some(k=>!["exam_id","mode","content_font"].includes(k))) throw new Error("Exact exam_id, mode and optional content_font are required");
+    const identity = await env.DB.prepare("SELECT e.id FROM exams e JOIN universities u ON u.id=e.university_id WHERE e.id=? AND u.hidden=0").bind(args.exam_id).first();
+    if (!identity) throw new Error("Exam not found");
+    const result = await callTool("get_exam", {exam_id:args.exam_id}, env, auth) as {exam:Record<string,unknown>; print:Record<string,unknown>};
+    return {...result, bundle_version:1, mode:args.mode, content_font:args.content_font || "serif",
+      paper:"A4", renderer:"assets/js/viewer.js + assets/js/print-booklet.js", output:"private_pdf_via_cloud_cli",
+      note:"This is an authenticated print bundle (not a PDF). Render with scripts/render-exam-pdf.cjs and a compatible saved PrintSettings profile. Image grants expire in 15 minutes."};
+  }
   if (name === "get_exam") {
     const examId = Number(args.exam_id); if (!examId) throw new Error("exam_id is required");
     const exam = await env.DB.prepare("SELECT e.id, e.year, e.schedule, u.name AS university_name FROM exams e JOIN universities u ON e.university_id = u.id WHERE e.id = ?").bind(examId).first<Record<string, unknown>>();
@@ -2244,6 +2259,7 @@ const TOOLS = [
   { name: "add_question_image", title: "問題画像を追加", description: "audit_question_for_correctionで対象フィールドを監査し、画像・挿入位置・対象問題についてユーザーの確認を得た後に使います。PNG・JPEG・GIF・WebP（10MB以下）をR2へ保存し、監査時点から問題が変わっていない場合だけMarkdown画像を挿入して変更履歴を残します。画像は公開HTTPS URLまたはbase64のどちらか一方で指定し、confirm=trueが必要です。", inputSchema: { type: "object", properties: { audit_id: { type: "string", description: "audit_question_for_correctionで発行された未使用の監査ID" }, image_url: { type: "string", format: "uri", maxLength: 2048, description: "取得可能な公開HTTPS画像URL。image_base64とは同時指定不可" }, image_base64: { type: "string", maxLength: 14100000, description: "画像のbase64またはdata URL。image_urlとは同時指定不可" }, media_type: { type: "string", enum: ["image/png", "image/jpeg", "image/gif", "image/webp"], description: "image_base64がdata URLでない場合に必須" }, alt_text: { type: "string", maxLength: 200, default: "図", description: "Markdown画像の代替テキスト" }, placement: { type: "string", enum: ["append", "prepend", "before_anchor", "after_anchor"], description: "監査対象フィールド内の挿入位置" }, anchor_text: { type: "string", maxLength: 2000, description: "before_anchor/after_anchorの場合に必須。監査対象内で一度だけ出現する完全一致文字列" }, confirm: { type: "boolean", description: "対象問題・画像・挿入位置を確認して追加する場合のみtrue" } }, required: ["audit_id", "placement", "confirm"], additionalProperties: false } },
   { name: "get_question_correction_history", title: "問題修正履歴", description: "指定した大問について、監査済み修正の変更ID・対象フィールド・理由・修正前後ハッシュ・実行日時を取得します。原文の過去版は返しません。", inputSchema: { type: "object", properties: { exam_id: { type: "integer", minimum: 1 }, question_number: { type: "integer", minimum: 1 }, limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } }, required: ["exam_id", "question_number"], additionalProperties: false } },
   { name: "validate_questions", title: "問題データ検査", description: "登録済み問題を読み取り専用で検査し、問題・解答・全訳・解説・出典の欠落、マークアップの閉じ忘れ、選択肢番号や解答番号の不整合を一覧化します。データは変更しません。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, issue_code: { type: "string", enum: ["missing_problem_text", "missing_body", "missing_questions", "missing_answer", "missing_translation", "missing_commentary", "missing_source", "undefined_note_id", "duplicate_note_id", "unclosed_annotation", "unclosed_glossary", "unclosed_source", "unbalanced_blank", "unbalanced_choice", "non_contiguous_choices", "answer_out_of_range"] }, severity: { type: "string", enum: ["error", "warning"] }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: "get_exam_print_bundle", title: "PDF印刷用データ", description: "指定試験の問題冊子（問題＋解答、全訳・解説なし）または指導用（解答・解説・全訳）向けの認証済みレンダリング用データを取得。PDFそのものではありません。共有レンダラーのクラウドCLIでPDFと配置検査を生成できます。画像URLは15分有効。読み取り専用で印刷機には送信しません。", inputSchema: {type:"object",properties:{exam_id:{type:"integer",minimum:1},mode:{type:"string",enum:["booklet","instructor"]},content_font:{type:"string",enum:["serif","kosugi"],default:"serif"}},required:["exam_id","mode"],additionalProperties:false} },
   { name: "get_exam", title: "試験詳細", description: "exam_idを指定し、試験内の全大問・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" } }, required: ["exam_id"], additionalProperties: false } },
   { name: "get_question", title: "大問詳細", description: "exam_idと大問番号を指定し、問題・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },
 ];
