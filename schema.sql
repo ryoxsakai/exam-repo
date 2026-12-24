@@ -323,3 +323,9 @@ CREATE TABLE IF NOT EXISTS mcp_exam_reviews (
 CREATE TABLE IF NOT EXISTS mcp_exam_review_guard (
   guard_key TEXT PRIMARY KEY, ok INTEGER NOT NULL CHECK(ok=1)
 );
+
+-- Restoration proposals are linked to one-use atomic batch audits and exact historical change IDs.
+CREATE TABLE IF NOT EXISTS mcp_exam_restore_plans (
+  audit_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, selected_change_ids TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
