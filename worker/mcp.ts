@@ -1,4 +1,4 @@
-import { PRIVATE_ORIGINAL_NAMES, PRIVATE_ORIGINAL_TOOLS, listOriginalFiles, grantOriginalPdf, decoratePrivateOriginalSources, assertPrivateOriginalMapping } from "./private-originals";
+import { PRIVATE_ORIGINAL_NAMES, PRIVATE_ORIGINAL_TOOLS, listOriginalFiles, grantOriginalPdf, decoratePrivateOriginalSources, assertPrivateOriginalMapping, hasOriginalArchive } from "./private-originals";
 import { EXAM_REVIEW_TOOLS, REVIEW_NAMES, runExamReview } from "./exam-reviews";
 import { EXAM_BATCH_TOOLS, BATCH_NAMES, runExamBatch, EXAM_RESTORE_TOOLS, RESTORE_NAMES, runExamRestore } from "./exam-batch";
 import { isReviewedTranslationChoiceExam, migrateTranslationChoices } from "./translation-choice-category";
@@ -16,6 +16,7 @@ export interface McpEnv {
   DB: D1Database;
   IMAGES?: R2Bucket;
   ORIGINALS?: R2Bucket;
+  ORIGINAL_READER?: Fetcher;
   EXAM_API_KEY?: string;
   EXAM_SESSION_SECRET?: string;
 }
@@ -1550,9 +1551,9 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     // require the owner's write-authorized MCP connection.
     if (!hasScope(auth, MCP_WRITE_SCOPE)) throw new Error("exams:write scope is required for the private original source registry");
     if (name === "get_exam_source") return decoratePrivateOriginalSources(env, await getExamSource(env.DB,args));
-    if (args.provider === "private_r2" && env.ORIGINALS) await assertPrivateOriginalMapping(env,args.locator);
+    if (args.provider === "private_r2" && hasOriginalArchive(env)) await assertPrivateOriginalMapping(env,args.locator);
     const saved=await registerExamSource(env.DB,args);
-    if (args.provider==="private_r2"&&env.ORIGINALS) {
+    if (args.provider==="private_r2"&&hasOriginalArchive(env)) {
       try {
         const read=await decoratePrivateOriginalSources(env,await getExamSource(env.DB,{exam_id:args.exam_id}));
         const source=read.sources.find(x=>x.source_id===saved.source_id);
