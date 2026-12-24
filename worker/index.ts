@@ -1,3 +1,4 @@
+import { privateOriginalDownloadRoute } from "./private-originals";
 import { inlineQuestionEdit } from "./inline-question-edit";
 import { migrateTranslationChoices, translationChoiceCategory } from "./translation-choice-category";
 import { isPrintDevice, printAssetRoute, printDeviceRoute } from "./print-reader";
@@ -2038,6 +2039,8 @@ export default {
         return await inlineQuestionEdit(request, env.DB, user, examId, Number(inline[2]),
           () => safeRefreshUniversityIndexForExam(env, examId));
       }
+      const original = await privateOriginalDownloadRoute(request,env);
+      if (original) return original;
       const printAsset = await printAssetRoute(request, env);
       if (printAsset) return printAsset;
       const device = await printDeviceRoute(request, env, () => webIdentity(request, env));
