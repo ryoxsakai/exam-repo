@@ -309,3 +309,17 @@ CREATE TABLE IF NOT EXISTS mcp_exam_batch_audits (
 CREATE TABLE IF NOT EXISTS mcp_exam_batch_guard (
   guard_key TEXT PRIMARY KEY, ok INTEGER NOT NULL CHECK(ok = 1)
 );
+
+-- Append-only exam review ledger; no private source locator or question bytes.
+CREATE TABLE IF NOT EXISTS mcp_exam_reviews (
+  exam_id INTEGER NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('regular_exam','two_hour_major')),
+  revision INTEGER NOT NULL CHECK(revision>0), review_id TEXT NOT NULL UNIQUE, actor_client_id TEXT NOT NULL,
+  identity_json TEXT NOT NULL, data_hash TEXT NOT NULL, source_hash TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('complete','partial','pending','placeholder')),
+  coverage_json TEXT NOT NULL, renderer_json TEXT NOT NULL, tasks_json TEXT NOT NULL,
+  summary TEXT NOT NULL, meaningful_changes TEXT NOT NULL, reviewed_at TEXT NOT NULL,
+  PRIMARY KEY(exam_id,mode,revision)
+);
+CREATE TABLE IF NOT EXISTS mcp_exam_review_guard (
+  guard_key TEXT PRIMARY KEY, ok INTEGER NOT NULL CHECK(ok=1)
+);
