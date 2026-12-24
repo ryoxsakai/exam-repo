@@ -1,3 +1,4 @@
+import { PRIVATE_ORIGINAL_NAMES, PRIVATE_ORIGINAL_TOOLS, listOriginalFiles, grantOriginalPdf, decoratePrivateOriginalSources, assertPrivateOriginalMapping } from "./private-originals";
 import { EXAM_REVIEW_TOOLS, REVIEW_NAMES, runExamReview } from "./exam-reviews";
 import { EXAM_BATCH_TOOLS, BATCH_NAMES, runExamBatch, EXAM_RESTORE_TOOLS, RESTORE_NAMES, runExamRestore } from "./exam-batch";
 import { isReviewedTranslationChoiceExam, migrateTranslationChoices } from "./translation-choice-category";
@@ -14,6 +15,7 @@ import { ensureBrowserSessionSchema, rememberedLogin, rememberLogin, forgetLogin
 export interface McpEnv {
   DB: D1Database;
   IMAGES?: R2Bucket;
+  ORIGINALS?: R2Bucket;
   EXAM_API_KEY?: string;
   EXAM_SESSION_SECRET?: string;
 }
@@ -1476,11 +1478,25 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     if ("success" in result && result.success) return { ...result, index_updated: await safeRefreshUniversityIndexForExam(env, result.exam.exam_id) };
     return result;
   }
+  if (PRIVATE_ORIGINAL_NAMES.includes(name)) {
+    if (!hasScope(auth, MCP_WRITE_SCOPE)) throw new Error("exams:write scope is required for private originals");
+    return name === "list_original_files" ? listOriginalFiles(env,args) : grantOriginalPdf(env,args);
+  }
   if (name === "get_exam_source" || name === "register_exam_source") {
     // Source registry reads contain private file identifiers, so even reads
     // require the owner's write-authorized MCP connection.
     if (!hasScope(auth, MCP_WRITE_SCOPE)) throw new Error("exams:write scope is required for the private original source registry");
-    return name === "get_exam_source" ? getExamSource(env.DB, args) : registerExamSource(env.DB, args);
+    if (name === "get_exam_source") return decoratePrivateOriginalSources(env, await getExamSource(env.DB,args));
+    if (args.provider === "private_r2" && env.ORIGINALS) await assertPrivateOriginalMapping(env,args.locator);
+    const saved=await registerExamSource(env.DB,args);
+    if (args.provider==="private_r2"&&env.ORIGINALS) {
+      try {
+        const read=await decoratePrivateOriginalSources(env,await getExamSource(env.DB,{exam_id:args.exam_id}));
+        const source=read.sources.find(x=>x.source_id===saved.source_id);
+        return {...saved,source:source||saved.source};
+      } catch { return {...saved,readback_notice:"Registry saved; source status needs a fresh get_exam_source check."}; }
+    }
+    return saved;
   }
   if (name === "open_question_browser") {
     if (args.exam_id !== undefined || args.question_number !== undefined) {
@@ -2254,6 +2270,7 @@ const TOOLS = [
   ...EXAM_BATCH_TOOLS,
   ...EXAM_REVIEW_TOOLS,
   ...EXAM_RESTORE_TOOLS,
+  ...PRIVATE_ORIGINAL_TOOLS,
   { name: "list_universities", title: "大学一覧", description: "登録されている大学を検索・一覧取得します。", inputSchema: { type: "object", properties: { query: { type: "string", description: "大学名・よみ・略称の部分一致" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "list_exams", title: "試験一覧", description: "大学名・年度・方式で登録済み試験を絞り込みます。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year: { type: "integer" }, schedule: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "search_questions", title: "問題検索", description: "問題・解答・解説のキーワードと大学・年度・方式・カテゴリで大問を検索します。結果の本文が必要ならget_questionを続けて使います。", inputSchema: { type: "object", properties: { word: { type: "string" }, university_name: { type: "string" }, year: { type: "integer" }, schedule: { type: "string" }, category: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
@@ -2278,7 +2295,7 @@ const TOOLS = [
   { name: "get_question", title: "大問詳細", description: "exam_idと大問番号を指定し、問題・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },
 ];
 
-const MCP_WRITE_TOOL_NAMES = new Set([...BATCH_NAMES, ...RESTORE_NAMES, ...REVIEW_NAMES.filter(n=>n !== "list_exam_inventory"),"audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image", "register_exam_source"]);
+const MCP_WRITE_TOOL_NAMES = new Set([...BATCH_NAMES, ...PRIVATE_ORIGINAL_NAMES, ...RESTORE_NAMES, ...REVIEW_NAMES.filter(n=>n !== "list_exam_inventory"),"audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image", "register_exam_source"]);
 const MCP_OPEN_WORLD_TOOL_NAMES = new Set(["add_question_image"]);
 const PANEL_URI = "ui://exam/question-browser-v1";
 const PANEL_RESOURCE = { uri: PANEL_URI, name: "exam-question-browser", title: "入試問題ブラウザー", mimeType: "text/html;profile=mcp-app" };

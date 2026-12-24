@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 const temp=mkdtempSync(join(tmpdir(),'exam-batch-test-'));
 process.on('exit',()=>rmSync(temp,{recursive:true,force:true}));
 mkdirSync(join(temp,'worker')); mkdirSync(join(temp,'assets/js'),{recursive:true});
-for(const name of ['mcp','exam-batch','exam-sources','translation-choice-category','print-reader','print-duration','oauth-refresh','university-index','oauth-browser-session']){
+for(const name of ['mcp','private-originals','exam-reviews','exam-batch','exam-sources','translation-choice-category','print-reader','print-duration','oauth-refresh','university-index','oauth-browser-session']){
   const code=readFileSync(new URL('../worker/'+name+'.ts',import.meta.url),'utf8');
   writeFileSync(join(temp,'worker',name+'.ts'),code.replace(/from ["'](\.\/[^"'.]+)["']/g,'from "$1.ts"'));
 }
