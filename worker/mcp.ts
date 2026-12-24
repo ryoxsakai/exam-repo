@@ -1,4 +1,5 @@
 import { isReviewedTranslationChoiceExam, migrateTranslationChoices } from "./translation-choice-category";
+import { EXAM_SOURCE_TOOLS, getExamSource, registerExamSource } from "./exam-sources";
 import { authorizedPrintAssets } from "./print-reader";
 import { handlePrintDuration } from "./print-duration";
 import Markup from "../assets/js/markup.js";
@@ -1455,6 +1456,12 @@ function insertImageMarkup(text: string, markup: string, placement: ImagePlaceme
 }
 
 async function callTool(name: string, args: Record<string, unknown>, env: McpEnv, auth: McpAuth | null = null) {
+  if (name === "get_exam_source" || name === "register_exam_source") {
+    // Source registry reads contain private file identifiers, so even reads
+    // require the owner's write-authorized MCP connection.
+    if (!hasScope(auth, MCP_WRITE_SCOPE)) throw new Error("exams:write scope is required for the private original source registry");
+    return name === "get_exam_source" ? getExamSource(env.DB, args) : registerExamSource(env.DB, args);
+  }
   if (name === "open_question_browser") {
     if (args.exam_id !== undefined || args.question_number !== undefined) {
       if (!Number.isSafeInteger(args.exam_id) || Number(args.exam_id) < 1 || !Number.isSafeInteger(args.question_number) || Number(args.question_number) < 1) throw new Error("exam_id and question_number must both be positive integers");
@@ -2208,6 +2215,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
 }
 
 const TOOLS = [
+  ...EXAM_SOURCE_TOOLS,
   { name: "list_universities", title: "大学一覧", description: "登録されている大学を検索・一覧取得します。", inputSchema: { type: "object", properties: { query: { type: "string", description: "大学名・よみ・略称の部分一致" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "list_exams", title: "試験一覧", description: "大学名・年度・方式で登録済み試験を絞り込みます。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year: { type: "integer" }, schedule: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "search_questions", title: "問題検索", description: "問題・解答・解説のキーワードと大学・年度・方式・カテゴリで大問を検索します。結果の本文が必要ならget_questionを続けて使います。", inputSchema: { type: "object", properties: { word: { type: "string" }, university_name: { type: "string" }, year: { type: "integer" }, schedule: { type: "string" }, category: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
@@ -2231,7 +2239,7 @@ const TOOLS = [
   { name: "get_question", title: "大問詳細", description: "exam_idと大問番号を指定し、問題・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },
 ];
 
-const MCP_WRITE_TOOL_NAMES = new Set(["audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image"]);
+const MCP_WRITE_TOOL_NAMES = new Set(["audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image", "register_exam_source"]);
 const MCP_OPEN_WORLD_TOOL_NAMES = new Set(["add_question_image"]);
 const PANEL_URI = "ui://exam/question-browser-v1";
 const PANEL_RESOURCE = { uri: PANEL_URI, name: "exam-question-browser", title: "入試問題ブラウザー", mimeType: "text/html;profile=mcp-app" };
@@ -2277,6 +2285,7 @@ async function mcp(request: Request, env: McpEnv, url: URL) {
       "When the user requests database content, reproduce only the requested fields verbatim.",
       "Do not summarize, rewrite, correct, translate, or omit database text unless the user explicitly requests it.",
       "Preserve all custom markup exactly as stored.",
+      "The original PDF registry is separate from textual passage citations. Retrieve registered exact exam identities and mapped PDF pages; do not infer unknown pages or treat private locators as public URLs. Registration requires confirmed evidence, the current revision, and confirm=true; never upload or share PDF originals through these tools.",
       "Never call apply_audited_correction unless the user explicitly approves the exact prepared diff. A correction requires a fresh audit_id, matching proposal_hash, unchanged audited source, and confirm=true.",
       "Before adding an image, create a fresh audit for the exact target field, review the image and insertion position with the user, and call add_question_image only with confirm=true. The image tool consumes the audit and records the text change.",
     ].join(" "),
