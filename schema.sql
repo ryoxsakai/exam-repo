@@ -139,6 +139,25 @@ CREATE TABLE IF NOT EXISTS mcp_question_audits (
   FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
 );
 
+-- Verified original source registry (locators and physical page ranges only; no PDF bytes).
+CREATE TABLE IF NOT EXISTS exam_original_sources (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  source_id TEXT NOT NULL,
+  university_name TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  schedule TEXT NOT NULL,
+  provider TEXT NOT NULL CHECK (provider IN ('public_url','onedrive','google_drive','private_r2')),
+  locator TEXT NOT NULL,
+  document_role TEXT NOT NULL CHECK (document_role IN ('questions','answers','commentary','translation','combined','other')),
+  title TEXT NOT NULL,
+  page_count INTEGER CHECK (page_count IS NULL OR page_count BETWEEN 1 AND 2000),
+  page_ranges TEXT NOT NULL,
+  verification_note TEXT NOT NULL,
+  verified_at TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  PRIMARY KEY(exam_id, source_id)
+);
+
 -- Applied MCP corrections.  Full before/after snapshots are retained so every write is
 -- attributable and recoverable without altering the canonical question columns.
 CREATE TABLE IF NOT EXISTS mcp_question_changes (
