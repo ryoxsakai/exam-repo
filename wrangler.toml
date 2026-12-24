@@ -23,6 +23,11 @@ database_id = "1dff243d-4819-43cd-bf10-8538042d03ea"
 binding = "IMAGES"
 bucket_name = "medical-exam-images"
 
+# Dedicated private original archive; no r2.dev or custom domain.
+[[r2_buckets]]
+binding = "ORIGINALS"
+bucket_name = "exam-originals-private"
+
 [dev]
 port = 8787
 local_protocol = "http"
