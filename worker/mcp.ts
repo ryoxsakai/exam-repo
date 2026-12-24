@@ -988,27 +988,85 @@ function coverageMetric(presentCount: number, expectedCount: number) {
   };
 }
 
+type SemanticKind = "answer" | "commentary" | "translation";
+const SEMANTIC_STORAGE_FIELDS = {answer:"answer_text",commentary:"commentary_text",translation:"translation_text"} as const;
+function semanticSectionKind(label: unknown): SemanticKind | null {
+  const name = String(label ?? "").normalize("NFKC").replace(/\s+/gu,"");
+  if (["解答","正答","答"].includes(name)) return "answer";
+  if (["解説","詳解"].includes(name)) return "commentary";
+  if (["全訳","全文訳","全文和訳"].includes(name)) return "translation";
+  // 和訳 can be a particular writing task, and 解答例 can supplement a
+  // different official answer. They are not interchangeable with these fields.
+  return null;
+}
+function comparableStorageText(text: string) {
+  return normalizeChoiceMarkers(Markup.normalizeTags(text))
+    .replace(/\(\(([A-Za-zＡ-Ｚａ-ｚ])\)\)/g,(_,a)=>"(("+a.normalize("NFKC")+"))")
+    .replace(/[①-⑳⓪ⓐ-ⓩⒶ-Ⓩ]/gu,c=>{
+      const n=c.codePointAt(0)!;
+      const label=n===0x24ea?"0":n>=0x2460&&n<=0x2473?String(n-0x2460+1):n>=0x24d0&&n<=0x24e9?String.fromCharCode(n-0x24d0+97):String.fromCharCode(n-0x24b6+65);
+      return "(("+label+"))";
+    })
+    .replace(/\{\{(問?[A-Za-z0-9Ａ-Ｚａ-ｚ０-９]+)\}\}/g,(_,a)=>"{{"+a.normalize("NFKC")+"}}")
+    .replace(/\s+/gu," ").trim();
+}
+function semanticStorage(row: Record<string, unknown>) {
+  const kinds = ["answer","commentary","translation"] as const;
+  const result = Object.fromEntries(kinds.map(k=>[k,{variants:[] as {location:string;text:string}[],effective:"",conflict:false}])) as Record<SemanticKind,{variants:{location:string;text:string}[];effective:string;conflict:boolean}>;
+  const locations = ["problem_text","answer_text","commentary_text","translation_text"] as const;
+  for(const location of locations){
+    const raw=String(row[location]??"");if(!raw.trim())continue;
+    const sections=Markup.parseSections(Markup.normalizeTags(raw)) as {type:string;text:string}[];
+    const owner=kinds.find(k=>SEMANTIC_STORAGE_FIELDS[k]===location);
+    const hasSemantic=sections.some(s=>semanticSectionKind(s.type)!==null);
+    for(const k of kinds){
+      let text="";
+      if(owner===k&&!hasSemantic)text=raw;
+      else {
+        const parts=sections.filter(s=>semanticSectionKind(s.type)===k || (owner===k && s.type==="問題")).map(s=>s.text);
+        text=parts.join("\n\n");
+      }
+      if(text.trim())result[k].variants.push({location,text});
+    }
+  }
+  // A model answer alone satisfies an otherwise missing answer, but is not
+  // compared as a duplicate of a distinct official answer.
+  if(!result.answer.variants.length){
+    const examples=(Markup.parseSections(Markup.normalizeTags(row.problem_text)) as {type:string;text:string}[]).filter(s=>String(s.type).normalize("NFKC").replace(/\s+/gu,"")==="解答例").map(s=>s.text).join("\n\n");
+    if(examples.trim())result.answer.variants.push({location:"problem_text",text:examples});
+  }
+  for(const k of kinds){
+    const v=result[k].variants;
+    // Canonical viewer first uses embedded sections, then dedicated fields.
+    result[k].effective=(v.find(x=>x.location==="problem_text")||v.find(x=>x.location===SEMANTIC_STORAGE_FIELDS[k])||v[0])?.text||"";
+    result[k].conflict=new Set(v.map(x=>comparableStorageText(x.text))).size>1;
+  }
+  return result;
+}
+
 function buildCoverageMetrics(rows: Record<string, unknown>[]) {
   const passageRows = rows.filter((row) => String(row.category ?? "").includes("長文"));
   const present = (candidates: Record<string, unknown>[], predicate: (row: Record<string, unknown>) => boolean) =>
     candidates.filter(predicate).length;
 
+  const semantics = new Map(rows.map(row=>[row,semanticStorage(row)]));
   const problemCount = present(rows, (row) => Boolean(String(row.problem_text ?? "").trim()));
-  const answerCount = present(rows, (row) => Boolean(String(row.answer_text ?? "").trim()));
-  const commentaryCount = present(rows, (row) => Boolean(String(row.commentary_text ?? "").trim()));
+  const answerCount = present(rows, row => Boolean(semantics.get(row)!.answer.effective.trim()));
+  const commentaryCount = present(rows, row => Boolean(semantics.get(row)!.commentary.effective.trim()));
   const bodyCount = present(passageRows, (row) => Boolean(extractMarkedSection(row.problem_text, "本文")));
   const questionsCount = present(passageRows, (row) => Boolean(extractMarkedSection(row.problem_text, "設問")));
-  const translationCount = present(passageRows, (row) => Boolean(extractMarkedSection(row.problem_text, "全訳")));
+  const translationCount = present(passageRows, row => Boolean(semantics.get(row)!.translation.effective.trim()));
   const sourceCount = present(passageRows, (row) => extractDelimitedSections(row.problem_text, "!!!!").length > 0);
   const strictCompleteCount = present(rows, (row) => {
     const problemText = String(row.problem_text ?? "");
-    const baseComplete = Boolean(problemText.trim() && String(row.answer_text ?? "").trim() && String(row.commentary_text ?? "").trim());
+    const field=semantics.get(row)!;
+    const baseComplete = Boolean(problemText.trim() && field.answer.effective.trim() && field.commentary.effective.trim() && !Object.values(field).some(f=>f.conflict));
     if (!baseComplete) return false;
     if (!String(row.category ?? "").includes("長文")) return true;
     return Boolean(
       extractMarkedSection(problemText, "本文")
       && extractMarkedSection(problemText, "設問")
-      && extractMarkedSection(problemText, "全訳")
+      && field.translation.effective.trim()
       && extractDelimitedSections(problemText, "!!!!").length
     );
   });
@@ -1141,7 +1199,8 @@ function validateQuestionRecord(row: Record<string, unknown>) {
   const answerText: string = Markup.normalizeTags(row.answer_text, tagWarnings);
   const commentaryText: string = Markup.normalizeTags(row.commentary_text, tagWarnings);
   const problemSyntax = annotationSyntax(problemText).text;
-  const answerSyntax = annotationSyntax(answerText).text;
+  const semantic = semanticStorage({ ...row, problem_text: problemText, answer_text:answerText, commentary_text:commentaryText });
+  const answerSyntax = annotationSyntax(Markup.normalizeTags(semantic.answer.effective)).text;
   const category = String(row.category ?? "");
   const isPassage = category.includes("長文");
   const issues: ValidationIssue[] = [];
@@ -1151,15 +1210,19 @@ function validateQuestionRecord(row: Record<string, unknown>) {
 
   for (const w of tagWarnings) add("invalid_tag", "error", "[" + w.tag + "] の属性・位置・閉じタグを確認してください。");
   if (!problemText.trim()) add("missing_problem_text", "error", "問題本文が空です。");
-  if (!answerText.trim()) add("missing_answer", "error", "解答が登録されていません。");
-  if (!commentaryText.trim()) add("missing_commentary", "warning", "解説が登録されていません。");
+  if (!semantic.answer.effective.trim()) add("missing_answer", "error", "解答が登録されていません。");
+  if (!semantic.commentary.effective.trim()) add("missing_commentary", "warning", "解説が登録されていません。");
+  if (semantic.answer.conflict) add("conflicting_answer_storage","error","独立した解答欄と埋め込み解答の内容が一致しません。原本と照合してください。");
+  if (semantic.commentary.conflict) add("conflicting_commentary_storage","warning","独立した解説欄と埋め込み解説の内容が一致しません。");
+  if (semantic.translation.conflict) add("conflicting_translation_storage","warning","異なる保存欄の全訳の内容が一致しません。");
+
   issues.push(...annotationIssues(problemText, "問題"), ...annotationIssues(answerText, "解答"), ...annotationIssues(commentaryText, "解説"));
 
   if (isPassage) {
     if (!problemSyntax.includes("{{本文}}")) add("missing_body", "error", "長文問題ですが{{本文}}セクションがありません。");
     if (!problemSyntax.includes("{{設問}}")) add("missing_questions", "warning", "長文問題ですが{{設問}}セクションがありません。");
-    if (!extractMarkedSection(problemText, "全訳")) add("missing_translation", "warning", "全訳が登録されていません。");
-    if (!problemSyntax.includes("!!!!")) add("missing_source", "warning", "出典が登録されていません。");
+    if (!semantic.translation.effective.trim()) add("missing_translation", "warning", "全訳が登録されていません。");
+    if (!extractDelimitedSections(problemText, "!!!!").length) add("missing_source", "warning", "出典が登録されていません。");
   }
 
   if (markerCount(problemSyntax, "##") % 2 !== 0) add("unclosed_glossary", "error", "語注マーカー##が閉じていません。");
@@ -1167,7 +1230,7 @@ function validateQuestionRecord(row: Record<string, unknown>) {
   if (markerCount(problemSyntax, "[[") !== markerCount(problemSyntax, "]]")) add("unbalanced_blank", "error", "空所マーカー[[ ]]の左右が一致しません。");
   if (hasUnbalancedChoiceMarkers(problemSyntax)) add("unbalanced_choice", "error", "選択肢マーカー(( ))の左右が一致しません。");
 
-  const problemOnly = normalizeChoiceMarkers(problemSyntax).split(/\n\s*\{\{解答\}\}/)[0];
+  const problemOnly = normalizeChoiceMarkers(annotationSyntax((Markup.parseSections(problemText) as {type:string;text:string}[]).filter(s=>semanticSectionKind(s.type)===null).map(s=>s.text).join("\n")).text);
   // Only scan choice rows, not prose references such as ((1))〜((5)).
   // A row may start with a blank label and contain several horizontal choices.
   const choiceNumbers = problemOnly.split(/\r?\n/).flatMap((line) => {
@@ -1635,7 +1698,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
     const sort = String(args.sort || "year_desc");
     if (!["year_desc", "year_asc", "source_asc"].includes(sort)) throw new Error("sort is invalid");
 
-    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND q.problem_text LIKE ?`; const values: (string | number)[] = ["%!!!!%"];
+    let sql = `SELECT q.id AS question_id, q.question_number, q.label, q.category, q.problem_text, e.id AS exam_id, e.year, e.schedule, u.name AS university_name FROM questions q JOIN exams e ON q.exam_id = e.id JOIN universities u ON e.university_id = u.id WHERE u.hidden = 0 AND ${listedExamSql} AND (q.problem_text LIKE ? OR q.problem_text LIKE ? OR q.problem_text LIKE ? OR q.problem_text LIKE ?)`; const values: (string | number)[] = ["%!!!!%", "%[source]%", "%[source %", "%[source\t%"];
     if (args.university_name) { sql += " AND u.name LIKE ?"; values.push(`%${String(args.university_name)}%`); }
     if (yearFrom !== null) { sql += " AND e.year >= ?"; values.push(yearFrom); }
     if (yearTo !== null) { sql += " AND e.year <= ?"; values.push(yearTo); }
@@ -2276,7 +2339,7 @@ const TOOLS = [
   { name: "search_questions", title: "問題検索", description: "問題・解答・解説のキーワードと大学・年度・方式・カテゴリで大問を検索します。結果の本文が必要ならget_questionを続けて使います。", inputSchema: { type: "object", properties: { word: { type: "string" }, university_name: { type: "string" }, year: { type: "integer" }, schedule: { type: "string" }, category: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "search_passages", title: "長文語数検索", description: "長文問題を本文の英語語数で検索します。{{本文}}セクションのみを対象にし、設問・選択肢・解答・全訳・解説・語注の日本語部分・マークアップは語数から除外します。大学名・年度範囲・方式・本文キーワードでも絞り込めます。", inputSchema: { type: "object", properties: { min_word_count: { type: "integer", minimum: 0, description: "本文の最低語数" }, max_word_count: { type: "integer", minimum: 0, description: "本文の最大語数" }, university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, keyword: { type: "string", description: "英語本文内の部分一致キーワード" }, sort: { type: "string", enum: ["year_desc", "word_count_desc", "word_count_asc"], default: "year_desc" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "analyze_passage", title: "長文分析", description: "exam_idと大問番号を指定し、{{本文}}セクションの語数・文数・段落数・平均文長・Flesch Reading Ease・Flesch-Kincaid Gradeを算出します。可読性指標は英語の音節数を推定した参考値で、入試問題の難易度そのものではありません。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },
-  { name: "search_sources", title: "出典検索", description: "問題本文の!!!!...!!!!マーカー内に登録された出典を検索します。著者名・書名・媒体名などの部分一致に加え、大学名・年度範囲・方式・カテゴリで絞り込めます。出典文字列はデータベース内の表記のまま返します。", inputSchema: { type: "object", properties: { keyword: { type: "string", description: "出典文字列内の部分一致キーワード" }, university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, sort: { type: "string", enum: ["year_desc", "year_asc", "source_asc"], default: "year_desc" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: "search_sources", title: "出典検索", description: "問題本文の[source]...[/source]または従来の!!!!...!!!!マーカー内の有効な出典を検索します。著者名・書名・媒体名などの部分一致に加え、大学名・年度範囲・方式・カテゴリで絞り込めます。出典文字列はデータベース内の表記のまま返します。", inputSchema: { type: "object", properties: { keyword: { type: "string", description: "出典文字列内の部分一致キーワード" }, university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, sort: { type: "string", enum: ["year_desc", "year_asc", "source_asc"], default: "year_desc" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "get_random_questions", title: "条件付きランダム出題", description: "大学・年度範囲・方式・カテゴリ・長文語数などの条件に合う大問をランダムに抽出します。本文は返さず、選定結果のexam_idと大問番号などを返すため、必要な問題だけget_questionで取得できます。読み取り専用でデータは変更しません。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, passage_only: { type: "boolean", description: "{{本文}}セクションがある問題だけを対象にする" }, min_word_count: { type: "integer", minimum: 0, description: "長文本文の最低語数。指定すると長文のみが対象" }, max_word_count: { type: "integer", minimum: 0, description: "長文本文の最大語数。指定すると長文のみが対象" }, count: { type: "integer", minimum: 1, maximum: 20, default: 5, description: "抽出件数" } }, additionalProperties: false } },
   { name: "compare_exam_trends", title: "大学・期間別傾向比較", description: "2つの大学・期間・方式などを直接比較し、試験数・大問数・1試験当たり大問数・カテゴリ別件数・設問形式別件数・長文比率・平均語数と、その差分を返します。差分はrightからleftを引いた値です。読み取り専用でデータは変更しません。", inputSchema: { type: "object", properties: { left: { type: "object", properties: { label: { type: "string", description: "比較結果に表示する任意の名称" }, university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, passage_only: { type: "boolean", description: "{{本文}}セクションがある問題だけを対象にする" } }, additionalProperties: false }, right: { type: "object", properties: { label: { type: "string", description: "比較結果に表示する任意の名称" }, university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, passage_only: { type: "boolean", description: "{{本文}}セクションがある問題だけを対象にする" } }, additionalProperties: false } }, required: ["left", "right"], additionalProperties: false } },
   { name: "analyze_question_formats", title: "設問形式分析", description: "既存マークアップと設問文のキーワードから、長文読解・空所補充・選択式・和訳・英作文／英訳・語句整序・内容一致・要約・説明記述・題名選択を規則ベースで判定し、大学・年度・方式別に集計します。全訳は判定対象から除外します。読み取り専用でデータは変更しません。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, format_code: { type: "string", enum: ["long_passage", "blank_fill", "multiple_choice", "japanese_translation", "english_composition", "word_order", "content_matching", "summary", "explanation", "title_selection"], description: "この形式を含む問題だけを集計" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 100, description: "返却する大学・年度・方式グループ数" } }, additionalProperties: false } },
@@ -2289,7 +2352,7 @@ const TOOLS = [
   { name: "apply_audited_correction", title: "監査済み修正適用", description: "監査と差分確認が完了し、原文が監査時点から変わっていない場合だけ修正を一度適用します。audit_id、proposal_hash、明示的なconfirm=trueが必要で、変更履歴を保存します。", inputSchema: { type: "object", properties: { audit_id: { type: "string" }, proposal_hash: { type: "string" }, confirm: { type: "boolean", description: "準備された差分を確認して修正を実行する場合のみtrue" } }, required: ["audit_id", "proposal_hash", "confirm"], additionalProperties: false } },
   { name: "add_question_image", title: "問題画像を追加", description: "audit_question_for_correctionで対象フィールドを監査し、画像・挿入位置・対象問題についてユーザーの確認を得た後に使います。PNG・JPEG・GIF・WebP（10MB以下）をR2へ保存し、監査時点から問題が変わっていない場合だけMarkdown画像を挿入して変更履歴を残します。画像は公開HTTPS URLまたはbase64のどちらか一方で指定し、confirm=trueが必要です。", inputSchema: { type: "object", properties: { audit_id: { type: "string", description: "audit_question_for_correctionで発行された未使用の監査ID" }, image_url: { type: "string", format: "uri", maxLength: 2048, description: "取得可能な公開HTTPS画像URL。image_base64とは同時指定不可" }, image_base64: { type: "string", maxLength: 14100000, description: "画像のbase64またはdata URL。image_urlとは同時指定不可" }, media_type: { type: "string", enum: ["image/png", "image/jpeg", "image/gif", "image/webp"], description: "image_base64がdata URLでない場合に必須" }, alt_text: { type: "string", maxLength: 200, default: "図", description: "Markdown画像の代替テキスト" }, placement: { type: "string", enum: ["append", "prepend", "before_anchor", "after_anchor"], description: "監査対象フィールド内の挿入位置" }, anchor_text: { type: "string", maxLength: 2000, description: "before_anchor/after_anchorの場合に必須。監査対象内で一度だけ出現する完全一致文字列" }, confirm: { type: "boolean", description: "対象問題・画像・挿入位置を確認して追加する場合のみtrue" } }, required: ["audit_id", "placement", "confirm"], additionalProperties: false } },
   { name: "get_question_correction_history", title: "問題修正履歴", description: "指定した大問について、監査済み修正の変更ID・対象フィールド・理由・修正前後ハッシュ・実行日時を取得します。原文の過去版は返しません。", inputSchema: { type: "object", properties: { exam_id: { type: "integer", minimum: 1 }, question_number: { type: "integer", minimum: 1 }, limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } }, required: ["exam_id", "question_number"], additionalProperties: false } },
-  { name: "validate_questions", title: "問題データ検査", description: "登録済み問題を読み取り専用で検査し、問題・解答・全訳・解説・出典の欠落、マークアップの閉じ忘れ、選択肢番号や解答番号の不整合を一覧化します。データは変更しません。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, issue_code: { type: "string", enum: ["missing_problem_text", "missing_body", "missing_questions", "missing_answer", "missing_translation", "missing_commentary", "missing_source", "undefined_note_id", "duplicate_note_id", "unclosed_annotation", "unclosed_glossary", "unclosed_source", "unbalanced_blank", "unbalanced_choice", "non_contiguous_choices", "answer_out_of_range"] }, severity: { type: "string", enum: ["error", "warning"] }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: "validate_questions", title: "問題データ検査", description: "登録済み問題を読み取り専用で検査し、問題・解答・全訳・解説・出典の欠落、専用欄と埋め込み欄の内容の不一致、マークアップの閉じ忘れ、選択肢番号や解答番号の不整合を一覧化します。データは変更しません。", inputSchema: { type: "object", properties: { university_name: { type: "string" }, year_from: { type: "integer", minimum: 0 }, year_to: { type: "integer", minimum: 0 }, schedule: { type: "string" }, category: { type: "string" }, issue_code: { type: "string", enum: ["missing_problem_text", "missing_body", "missing_questions", "missing_answer", "missing_translation", "missing_commentary", "missing_source", "conflicting_answer_storage", "conflicting_commentary_storage", "conflicting_translation_storage", "undefined_note_id", "duplicate_note_id", "unclosed_annotation", "unclosed_glossary", "unclosed_source", "unbalanced_blank", "unbalanced_choice", "non_contiguous_choices", "answer_out_of_range"] }, severity: { type: "string", enum: ["error", "warning"] }, limit: { type: "integer", minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: "get_exam_print_bundle", title: "PDF印刷用データ", description: "指定試験の問題冊子（問題＋解答、全訳・解説なし）または指導用（解答・解説・全訳）向けの認証済みレンダリング用データを取得。PDFそのものではありません。共有レンダラーのクラウドCLIでPDFと配置検査を生成できます。画像URLは15分有効。読み取り専用で印刷機には送信しません。", inputSchema: {type:"object",properties:{exam_id:{type:"integer",minimum:1},mode:{type:"string",enum:["booklet","instructor"]},content_font:{type:"string",enum:["serif","kosugi"],default:"serif"}},required:["exam_id","mode"],additionalProperties:false} },
   { name: "get_exam", title: "試験詳細", description: "exam_idを指定し、試験内の全大問・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" } }, required: ["exam_id"], additionalProperties: false } },
   { name: "get_question", title: "大問詳細", description: "exam_idと大問番号を指定し、問題・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },

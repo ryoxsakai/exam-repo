@@ -75,7 +75,7 @@ const { buildSync } = require('../panel/node_modules/esbuild');
     await check('blank-prefixed out of range','[[ア]] '+choices.join('  '),'((6))',['answer_out_of_range']);
     await check('missing choice',[choices[0],...choices.slice(2)].join('  '),'((5))',['non_contiguous_choices']);
     await check('misordered choice',[choices[0],choices[2],choices[1]].join('\n'),'((3))',['non_contiguous_choices']);
-    await check('stored answer section excluded',choices.join('  ')+'\n{{解答}}\n((9))','((6))',['answer_out_of_range']);
+    await check('stored answer section excluded',choices.join('  ')+'\n{{解答}}\n((9))','((6))',['conflicting_answer_storage','answer_out_of_range']);
     for (const decoration of ['__underlined text__', '==double underline==', '~~wavy underline~~']) {
       await check('inline underline excluded '+decoration, '((1)) Refer to ((4))'+decoration+'.\n((2)) bravo\n((3)) charlie', '((3))');
       await check('underline cannot inflate maximum '+decoration, '((1)) Refer to  ((9)) '+decoration+'.  ((2)) bravo  ((3)) charlie', '((4))', ['answer_out_of_range']);
@@ -92,7 +92,7 @@ const { buildSync } = require('../panel/node_modules/esbuild');
     await check('fullwidth range excluded', '（（１））〜(（９）)から選ぶ\n'+fullwidthChoices.join('　'), '（（４））', ['answer_out_of_range']);
     await check('fullwidth inline underline excluded', '（（１）） Refer to  （（９）） __words__.　'+fullwidthChoices.slice(1).join('　'), '（（４））', ['answer_out_of_range']);
     await check('fullwidth blank prefix', '[[ア]] '+fullwidthChoices.join('　'), '（（３））');
-    await check('fullwidth answer section excluded', fullwidthChoices.join('　')+'\n{{解答}}\n（（９））', '（（４））', ['answer_out_of_range']);
+    await check('fullwidth answer section excluded', fullwidthChoices.join('　')+'\n{{解答}}\n（（９））', '（（４））', ['conflicting_answer_storage','answer_out_of_range']);
     await check('single parentheses are not choices', '（１） ordinary prose\n(2) ordinary prose', '（（９））');
     await check('fullwidth unbalanced open', '（（１） missing delimiter', '（（１））', ['unbalanced_choice']);
     await check('mixed unbalanced close', '１)） missing opener', '（（１））', ['unbalanced_choice']);
