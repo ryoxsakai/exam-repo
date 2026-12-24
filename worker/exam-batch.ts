@@ -41,6 +41,7 @@ function parseTargets(raw: unknown, replacements = false): (Target & {replacemen
 }
 const schema = [
   "CREATE TABLE IF NOT EXISTS mcp_exam_batch_audits (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, exam_id INTEGER NOT NULL, reason TEXT NOT NULL, snapshot TEXT NOT NULL, proposal TEXT, proposal_hash TEXT, status TEXT NOT NULL CHECK(status IN ('audited','prepared','applied')), expires_at INTEGER NOT NULL, used_at INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+  "CREATE TABLE IF NOT EXISTS mcp_exam_restore_plans (audit_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, selected_change_ids TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
   "CREATE TABLE IF NOT EXISTS mcp_exam_batch_guard (guard_key TEXT PRIMARY KEY, ok INTEGER NOT NULL CHECK(ok = 1))",
 ];
 async function init(db: D1Database) { await db.batch(schema.map(sql => db.prepare(sql))); }
@@ -97,7 +98,7 @@ export const EXAM_BATCH_TOOLS = [
   {name:BATCH_NAMES[2],title:"試験単位の監査済み修正適用",description:"全差分確認済みの一回限りの監査を原子的に適用。対象のどれかが変化したら全件中止。confirm=true必須。",inputSchema:{type:"object",properties:{audit_id:{type:"string"},proposal_hash:{type:"string"},confirm:{type:"boolean"}},required:["audit_id","proposal_hash","confirm"],additionalProperties:false}},
 ];
 
-export async function runExamBatch(name: string, args: Record<string,unknown>, db: D1Database, client: string, h: Helpers) {
+export async function runExamBatch(name: string, args: Record<string,unknown>, db: D1Database, client: string, h: Helpers, allowRestore = false) {
   if (!client) throw new Error("Reconnect the MCP connection");
   await init(db);
   if (name === BATCH_NAMES[0]) {
@@ -128,6 +129,9 @@ export async function runExamBatch(name: string, args: Record<string,unknown>, d
   if (typeof id !== "string" || !id) throw new Error("audit_id required");
   const audit=await db.prepare("SELECT * FROM mcp_exam_batch_audits WHERE id=? AND client_id=?").bind(id,client).first<Record<string,any>>();
   if (!audit) throw new Error("Audit not found for this connection");
+  const restorePlan=await db.prepare("SELECT audit_id FROM mcp_exam_restore_plans WHERE audit_id=? AND client_id=?").bind(id,client).first();
+  if (!!restorePlan!==allowRestore) throw new Error(restorePlan?"Use apply_exam_restore for a restoration proposal":"Not a restoration proposal");
+
   if (audit.status==="applied" || audit.used_at!==null) throw new Error("Audit already used");
   if (audit.expires_at<Date.now()) throw new Error("Audit expired; audit again");
   const snapshot=JSON.parse(audit.snapshot) as Snapshot;
@@ -204,4 +208,110 @@ export async function runExamBatch(name: string, args: Record<string,unknown>, d
     throw new Error("Batch not verified: transaction rejected or communication failed; audit again only after checking current data. "+(error instanceof Error?error.message:String(error)));
   }
   return {success:true,audit_id:id,exam:snapshot.exam,applied_at:new Date(now).toISOString(),audit_consumed:true,changes:written};
+}
+
+// Restore from actual retained history snapshots. This is deliberately a
+// separate preparation path, but uses the same atomic apply/CAS/history engine.
+type Historic = {id:string;audit_id:string;question_id:number;exam_id:number;question_number:number;target_field:Field;storage_field:Storage;before_text:string;after_text:string;before_hash:string;after_hash:string;created_at:string};
+export const RESTORE_NAMES=["prepare_exam_restore","apply_exam_restore"];
+export const EXAM_RESTORE_TOOLS=[
+ {name:RESTORE_NAMES[0],title:"過去版の復元差分準備",description:"試験の正確な識別情報と明示した変更履歴ID（最大24）から実際に保存されている修正前の値だけを取り出し、現在と照合して復元差分を準備する。現在値が履歴の変更後と一致しなければ拒否。本文と全訳の共有カラムは明示して整合させる。",inputSchema:{type:"object",properties:{exam_id:{type:"integer",minimum:1},university_name:{type:"string"},year:{type:"integer"},schedule:{type:"string"},change_ids:{type:"array",minItems:1,maxItems:maxFields,items:{type:"string"}},reason:{type:"string",minLength:5,maxLength:500},include_embedded_translation:{type:"boolean",description:"旧履歴の問題全文に含まれる全訳も同時復元することを明示する場合のみtrue"}},required:["exam_id","university_name","year","schedule","change_ids","reason"],additionalProperties:false}},
+ {name:RESTORE_NAMES[1],title:"監査済み過去版を復元",description:"復元差分全体の確認後、audit_id、proposal_hash、confirm=trueで一回だけ原子的に復元する。別フィールド・大問の値は変えず、現在の競合があれば全件中止し、新たな変更履歴を記録する。",inputSchema:{type:"object",properties:{audit_id:{type:"string"},proposal_hash:{type:"string"},confirm:{type:"boolean"}},required:["audit_id","proposal_hash","confirm"],additionalProperties:false}}
+];
+export async function runExamRestore(name:string,args:Record<string,unknown>,db:D1Database,client:string,h:Helpers){
+ if(!client)throw Error("Reconnect the MCP connection");
+ await init(db);
+ if(name===RESTORE_NAMES[1]) {
+   const plan=await db.prepare("SELECT selected_change_ids FROM mcp_exam_restore_plans WHERE audit_id=? AND client_id=?").bind(args.audit_id,client).first<{selected_change_ids:string}>();
+   if(!plan)throw Error("Restoration proposal not found for this connection");
+   const selected=JSON.parse(plan.selected_change_ids);
+   const result=await runExamBatch(BATCH_NAMES[2],args,db,client,h,true);
+   return {...result,restored_from_change_ids:selected};
+ }
+ if(name!==RESTORE_NAMES[0])throw Error("Unknown restore tool");
+ assertKeys(args,["exam_id","university_name","year","schedule","change_ids","reason","include_embedded_translation"]);
+ if(!positive(args.exam_id)||typeof args.reason!=="string"||args.reason.trim().length<5||args.reason.length>500)throw Error("Exact exam_id and reason required");
+ if(args.include_embedded_translation!==undefined&&typeof args.include_embedded_translation!=="boolean")throw Error("Invalid include_embedded_translation");
+ if(!Array.isArray(args.change_ids)||!args.change_ids.length||args.change_ids.length>maxFields||
+    args.change_ids.some(x=>typeof x!=="string"||!x.length||x.length>120)||new Set(args.change_ids).size!==args.change_ids.length)throw Error("Select 1–24 unique exact history change IDs");
+ const selected=args.change_ids as string[];
+ const history=await db.prepare("SELECT * FROM mcp_question_changes WHERE id IN ("+selected.map(()=>"?").join(",")+")").bind(...selected).all<Historic>();
+ if(history.results.length!==selected.length)throw Error("History snapshot unavailable for one or more change IDs; cannot reconstruct from a hash or guess");
+ const historic=history.results;
+ const keys=new Set<string>();
+ for(const r of historic){
+   if(r.exam_id!==args.exam_id||!FIELDS.includes(r.target_field)||r.storage_field!==fieldStorage(r.target_field)||!positive(r.question_id)||!positive(r.question_number))throw Error("History belongs to another exam or invalid storage target");
+   if(keys.has(targetKey(r)))throw Error("Multiple historical versions of the same logical field cannot be restored together");
+   keys.add(targetKey(r));
+   if(typeof r.before_text!=="string"||typeof r.after_text!=="string"||r.before_text===r.after_text||
+      await h.hash(r.before_text)!==r.before_hash||await h.hash(r.after_text)!==r.after_hash)throw Error("Historic full snapshot missing or hash mismatch; cannot restore");
+ }
+ const majors=[...new Set(historic.map(r=>r.question_number))].sort((a,b)=>a-b);
+ const result=await db.batch([db.prepare(examSql).bind(args.exam_id),...majors.map(n=>db.prepare(rowSql).bind(args.exam_id,n))]);
+ const exam=result[0].results?.[0] as unknown as Exam;
+ if(!exam||exam.university_name!==args.university_name||exam.year!==args.year||exam.schedule!==args.schedule)throw Error("Exact current exam identity mismatch");
+ const rows=result.slice(1).map(r=>r.results?.[0] as unknown as Row);
+ if(rows.some(r=>!r))throw Error("Historical major no longer exists");
+ const changes:Change[]=[];
+ const extraDiffs:{question_number:number;target_field:Field;diff:unknown;note:string}[]=[];
+ for(const r of historic.sort((a,b)=>a.question_number-b.question_number||a.target_field.localeCompare(b.target_field))){
+   const row=rows.find(x=>x.question_number===r.question_number)!;
+   if(row.question_id!==r.question_id)throw Error("Historical major ID no longer matches current major");
+   const field=r.target_field,storage_field=r.storage_field,current=row[storage_field];
+   let before=targetText(row,field,h),after=r.before_text,after_storage=r.before_text;
+   const sameStorage=historic.filter(x=>x.question_number===r.question_number&&x.storage_field===storage_field);
+   const pair=sameStorage.length===2&&sameStorage.some(x=>x.target_field==="problem_text")&&sameStorage.some(x=>x.target_field==="translation_text");
+   if(sameStorage.length>1&&(!pair||sameStorage.some(x=>x.before_text!==r.before_text||x.after_text!==r.after_text)))throw Error("Coupled restore history must have identical before/after snapshots");
+   if(field==="translation_text"){
+     const oldBefore=h.extract(r.before_text,"全訳"),oldAfter=h.extract(r.after_text,"全訳");
+     if(markerCount(r.before_text,"全訳")>1||markerCount(r.after_text,"全訳")>1||markerCount(current,"全訳")>1||oldBefore===oldAfter)throw Error("Historic translation snapshot is ambiguous or unchanged");
+     if(before!==oldAfter)throw Error("Current translation differs from the historical after-text; refusing to overwrite newer translation");
+     after=oldBefore;
+     if(pair){
+       if(current!==r.after_text)throw Error("Combined problem/translation restoration requires exact after-text for shared storage");
+     }else{
+       // Restore the shared storage verbatim only when the old operation
+       // changed translation alone and its complete after-text still matches.
+       const wasTranslationOnly=h.replace(r.before_text,"全訳",oldAfter)===r.after_text;
+       if(current===r.after_text&&wasTranslationOnly)after_storage=r.before_text;
+       else {
+         if(markerCount(r.before_text,"全訳")!==1)throw Error("Cannot safely remove the old absent translation marker while preserving newer problem changes; inspect shared problem text separately");
+         after_storage=storageText(row,"translation_text",after,h);
+       }
+     }
+   }else{
+     if(current!==r.after_text)throw Error("Current target differs from the historical after-text; refusing to overwrite newer edits");
+     if(field==="problem_text"){
+       for(const marker of ["解答","解説"]) {
+         if(markerCount(r.before_text,marker)>1||markerCount(r.before_text,marker)!==markerCount(r.after_text,marker)||h.extract(r.before_text,marker)!==h.extract(r.after_text,marker))throw Error("Historical problem restore would alter an embedded answer/commentary; resolve duplicated storage separately");
+       }
+       if(markerCount(r.before_text,"全訳")>1||markerCount(r.after_text,"全訳")>1)throw Error("Ambiguous historical translation section");
+       const embeddedChanged=markerCount(r.before_text,"全訳")!==markerCount(r.after_text,"全訳")||h.extract(r.before_text,"全訳")!==h.extract(r.after_text,"全訳");
+       if(embeddedChanged&&!pair){
+         if(args.include_embedded_translation!==true)throw Error("Historical problem includes a translation change; select matching translation history or explicitly include_embedded_translation=true");
+         extraDiffs.push({question_number:r.question_number,target_field:"translation_text",diff:h.diff(h.extract(r.after_text,"全訳"),h.extract(r.before_text,"全訳")),note:"Embedded translation restored with explicitly selected whole problem history"});
+       }
+     }else if(markerCount(row.problem_text,field==="answer_text"?"解答":"解説"))throw Error("Embedded and dedicated answer/commentary coexist; resolve separately");
+   }
+   if(current===after_storage)throw Error("Restore target is already at the selected prior state");
+   changes.push({question_number:r.question_number,target_field:field,question_id:r.question_id,storage_field,before,after,before_storage:current,after_storage,before_hash:await h.hash(current),after_hash:await h.hash(after_storage)});
+ }
+ const targets=changes.map(c=>({question_number:c.question_number,target_field:c.target_field}));
+ const snapshot:Snapshot={exam,rows,targets};
+ const encodedSnapshot=sizeCheck(JSON.stringify(snapshot)),encoded=sizeCheck(JSON.stringify(changes));
+ const auditId=crypto.randomUUID(),expires=Date.now()+ttl;
+ const proposalHash=await h.hash(JSON.stringify([auditId,encodedSnapshot,encoded]));
+ await db.batch([
+   db.prepare("DELETE FROM mcp_exam_batch_audits WHERE status != 'applied' AND expires_at < ?").bind(Date.now()-7*ttl),
+   db.prepare("DELETE FROM mcp_exam_restore_plans WHERE NOT EXISTS(SELECT 1 FROM mcp_exam_batch_audits a WHERE a.id=mcp_exam_restore_plans.audit_id)")
+ ]);
+ const reason="Restore "+selected.join(", ")+": "+args.reason.trim();
+ if(reason.length>4000)throw Error("Restore reason exceeds history size");
+ await db.batch([
+   db.prepare("INSERT INTO mcp_exam_batch_audits(id,client_id,exam_id,reason,snapshot,proposal,proposal_hash,status,expires_at) VALUES (?,?,?,?,?,?,?,'prepared',?)").bind(auditId,client,exam.exam_id,reason,encodedSnapshot,encoded,proposalHash,expires),
+   db.prepare("INSERT INTO mcp_exam_restore_plans(audit_id,client_id,selected_change_ids) VALUES (?,?,?)").bind(auditId,client,JSON.stringify(selected))
+ ]);
+ return {audit_id:auditId,exam,status:"prepared",proposal_hash:proposalHash,expires_at:new Date(expires).toISOString(),confirmation_required:true,
+  restored_from_change_ids:selected,diffs:[...changes.map(c=>({question_number:c.question_number,target_field:c.target_field,before_hash:c.before_hash,after_hash:c.after_hash,diff:h.diff(c.before,c.after),historic_validation_warnings:h.issues(c.after,c.target_field)})),...extraDiffs],
+  note:"No canonical question has changed. Review exact rollback diff—including any explicit embedded translation—before applying."};
 }
