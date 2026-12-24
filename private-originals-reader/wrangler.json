@@ -1,0 +1,5 @@
+{
+ "name":"exam-originals-reader","main":"reader.mjs","compatibility_date":"2026-06-01",
+ "workers_dev":false,"preview_urls":false,"observability":{"enabled":false},
+ "r2_buckets":[{"binding":"ORIGINALS","bucket_name":"exam-originals-private"}]
+}

@@ -1,7 +1,7 @@
 // Private originals are discoverable only through the verified current
 // manifest. No bucket listing, arbitrary key downloads or external fetching.
 import { getExamSource } from "./exam-sources";
-export type OriginalEnv={DB:D1Database;ORIGINALS?:R2Bucket;EXAM_SESSION_SECRET?:string;EXAM_API_KEY?:string};
+export type OriginalEnv={DB:D1Database;ORIGINALS?:R2Bucket;ORIGINAL_READER?:Fetcher;EXAM_SESSION_SECRET?:string;EXAM_API_KEY?:string};
 const SITE="https://exam.lrnr.jp",POINTER="manifests/current.json",TTL=300,MAX_PDF=50_000_000,MAX_MANIFEST=8_000_000;
 const SHA=/^[0-9a-f]{64}$/,KEY=/^originals\/([0-9a-f]{64})\.pdf$/,MANIFEST=/^manifests\/(?:bootstrap|graph)-([0-9a-f]{64})\.json$/;
 const now=()=>Math.floor(Date.now()/1000),enc=new TextEncoder(),dec=new TextDecoder("utf-8",{fatal:true});
@@ -14,22 +14,50 @@ type Unresolved={relative_path:string;size:number;status:string};
 type Manifest={sha256:string;entries:Entry[];unresolved:Unresolved[]};
 const int=(v:unknown)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const positive=(v:unknown)=>int(v)&&Number(v)>0;
+// In production, the account-private reader Worker owns the bucket binding.
+// This adapter mirrors only the three narrow, verified read operations; no
+// credentials or caller-supplied URL are sent. Direct R2 is used in fixtures.
+type ArchiveObject={size:number;etag:string;version:string;checksums?:{sha256?:ArrayBuffer};body?:ReadableStream;arrayBuffer?:()=>Promise<ArrayBuffer>};
+type Archive={head(key:string):Promise<ArchiveObject|null>;get(key:string,options?:{onlyIf?:{etagMatches?:string}}):Promise<ArchiveObject|null>};
+export function hasOriginalArchive(env:OriginalEnv){return !!(env.ORIGINALS||env.ORIGINAL_READER);}
+function serviceArchive(reader:Fetcher):Archive {
+ async function fetchObject(key:string,method:"GET"|"HEAD",etag?:string):Promise<ArchiveObject|null>{
+  const route=key===POINTER?"/v1/current":MANIFEST.test(key)?"/v1/"+key:KEY.test(key)?"/v1/"+key:null;
+  if(!route||method==="HEAD"&&!KEY.test(key)||KEY.test(key)&&method==="GET"&&!etag)throw Error("Invalid internal original reader request");
+  const headers=new Headers();if(etag)headers.set("x-expected-etag",etag);
+  const response=await reader.fetch(new Request("https://exam-originals-reader.internal"+route,{method,headers}));
+  if(response.status===404)return null;
+  if(!response.ok)throw Error("Private original reader unavailable or stale");
+  const size=Number(response.headers.get("Content-Length")),rawEtag=response.headers.get("x-r2-etag")||"",version=response.headers.get("x-r2-version")||"";
+  if(!positive(size))throw Error("Invalid internal reader metadata");
+  const sha=response.headers.get("x-r2-sha256");
+  if(sha!==null&&!SHA.test(sha))throw Error("Invalid internal reader checksum");
+  const metadata:ArchiveObject={size,etag:rawEtag,version,checksums:sha?{sha256:Uint8Array.from(sha.match(/../g)!,x=>parseInt(x,16)).buffer}:{}};
+  return method==="HEAD"?metadata:{...metadata,body:response.body||undefined,arrayBuffer:()=>response.arrayBuffer()};
+ }
+ return {head:key=>fetchObject(key,"HEAD"),get:(key,opts)=>fetchObject(key,"GET",opts?.onlyIf?.etagMatches)};
+}
+function archive(env:OriginalEnv):Archive|undefined {
+ if(env.ORIGINALS)return env.ORIGINALS;
+ return env.ORIGINAL_READER?serviceArchive(env.ORIGINAL_READER):undefined;
+}
+
 const exact=(a:Record<string,unknown>,keys:string[])=>{if(Object.keys(a).some(k=>!keys.includes(k)))throw Error("Unexpected argument")};
 function normPath(s:unknown,pdf=true){
  if(typeof s!=="string"||!s.length||s.length>1500||/[\x00-\x1f\x7f\\]/.test(s)||s.startsWith("/")||/^[A-Za-z]:\//.test(s))throw Error("Invalid private relative path");
  const n=s.normalize("NFC");if(n.split("/").some(p=>p===""||p==="."||p==="..")||pdf&&!/\.pdf$/i.test(n))throw Error("Invalid private relative path");return n;
 }
-async function bytes(bucket:R2Bucket,key:string,max:number){
+async function bytes(bucket:Archive,key:string,max:number){
  const obj=await bucket.get(key);if(!obj)return null;
- if(!("body" in obj)||!positive(obj.size)||obj.size>max)throw Error("Private manifest object has invalid size");
+ if(typeof obj.arrayBuffer!=="function"||!positive(obj.size)||obj.size>max)throw Error("Private manifest object has invalid size");
  const b=await obj.arrayBuffer();if(b.byteLength!==obj.size)throw Error("Private manifest truncated");return b;
 }
 export async function readVerifiedOriginalManifest(env:OriginalEnv):Promise<Manifest|null>{
- if(!env.ORIGINALS)return null;
- const p=await bytes(env.ORIGINALS,POINTER,4096);if(!p)return null;
+ const bucket=archive(env);if(!bucket)return null;
+ const p=await bytes(bucket,POINTER,4096);if(!p)return null;
  let pointer:any;try{pointer=JSON.parse(dec.decode(p))}catch{throw Error("Invalid current original manifest pointer")}
  if(!pointer||pointer.version!==1||typeof pointer.key!=="string"||typeof pointer.sha256!=="string"||MANIFEST.exec(pointer.key)?.[1]!==pointer.sha256||!SHA.test(pointer.sha256)||!int(pointer.pdfCount)||!int(pointer.unresolvedCount))throw Error("Invalid current original manifest pointer");
- const raw=await bytes(env.ORIGINALS,pointer.key,MAX_MANIFEST);
+ const raw=await bytes(bucket,pointer.key,MAX_MANIFEST);
  if(!raw||await hash(raw)!==pointer.sha256)throw Error("Current original manifest failed SHA-256 verification");
  let m:any;try{m=JSON.parse(dec.decode(raw))}catch{throw Error("Invalid original manifest")}
  if(!m||m.version!==1||m.scope!=="exam-originals-v1"||m.checkpoint===true||!Array.isArray(m.entries)||!Array.isArray(m.unresolved)||m.entries.length!==pointer.pdfCount||m.unresolved.length!==pointer.unresolvedCount||m.entries.length+m.unresolved.length>20000)throw Error("Original manifest incomplete or invalid");
@@ -47,11 +75,11 @@ export async function readVerifiedOriginalManifest(env:OriginalEnv):Promise<Mani
  }).sort(order);
  return {sha256:pointer.sha256,entries,unresolved};
 }
-const missing=(env:OriginalEnv)=>({status:env.ORIGINALS?"manifest_not_published":"provider_not_configured",note:"Verified CURRENT manifest not available. No unpublished checkpoint or guessed file is used."});
+const missing=(env:OriginalEnv)=>({status:hasOriginalArchive(env)?"manifest_not_published":"provider_not_configured",note:"Verified CURRENT manifest not available. No unpublished checkpoint or guessed file is used."});
 const keyEntry=(m:Manifest,key:string)=>m.entries.find(e=>e.key===key);
 const safeTag=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9._-]{1,200}$/.test(v);
 async function checkedHead(env:OriginalEnv,e:Entry){
- const obj=await env.ORIGINALS?.head(e.key);
+ const obj=await archive(env)?.head(e.key);
  if(!obj||obj.size!==e.size||!safeTag(obj.etag)||!safeTag(obj.version))throw Error("Original object missing or changed");
  if(obj.checksums?.sha256&&hex(obj.checksums.sha256)!==e.sha256)throw Error("Original object checksum mismatch");
  return obj;
@@ -105,7 +133,7 @@ export async function assertPrivateOriginalMapping(env:OriginalEnv,key:unknown){
  const e=keyEntry(m,key);if(!e)throw Error("Private R2 object not listed in current manifest");await checkedHead(env,e);
 }
 export async function decoratePrivateOriginalSources(env:OriginalEnv,result:Awaited<ReturnType<typeof getExamSource>>){
- if(!result.sources.some(s=>s.provider==="private_r2")||!env.ORIGINALS)return result;
+ if(!result.sources.some(s=>s.provider==="private_r2")||!hasOriginalArchive(env))return result;
  const m=await readVerifiedOriginalManifest(env);
  const sources=await Promise.all(result.sources.map(async s=>{
   if(s.provider!=="private_r2"||!("locator" in s.open)||typeof s.open.locator!=="string")return s;
@@ -128,8 +156,8 @@ export async function privateOriginalDownloadRoute(request:Request,env:OriginalE
   if(!await crypto.subtle.verify("HMAC",await signingKey(env),unb64(sig),payload(sha,m,size,etag,v,exp)))return error(401,"Private original grant required");
   const manifest=await readVerifiedOriginalManifest(env);if(!manifest||manifest.sha256!==m)return error(409,"Original manifest changed; request a new grant");
   const e=keyEntry(manifest,"originals/"+sha+".pdf");if(!e||e.size!==size)return error(404,"Original unavailable");
-  const obj=await env.ORIGINALS?.get(e.key,{onlyIf:{etagMatches:etag}});
-  if(!obj||!("body" in obj)||obj.size!==size||obj.etag!==etag||obj.version!==v)return error(409,"Original changed; request a new grant");
+  const obj=await archive(env)?.get(e.key,{onlyIf:{etagMatches:etag}});
+  if(!obj||typeof obj.arrayBuffer!=="function"||obj.size!==size||obj.etag!==etag||obj.version!==v)return error(409,"Original changed; request a new grant");
   const b=await obj.arrayBuffer();if(b.byteLength!==size||await hash(b)!==sha)return error(409,"Original failed integrity check");
   if(!new TextDecoder().decode(b.slice(0,1024)).includes("%PDF-"))return error(409,"Original file does not contain a PDF header");
   return new Response(b,{headers:{"Content-Type":"application/pdf","Content-Length":String(size),"Content-Disposition":'attachment; filename="original-'+sha.slice(0,12)+'.pdf"',"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","X-Original-SHA256":sha}});

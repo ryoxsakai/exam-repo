@@ -23,8 +23,11 @@ database_id = "1dff243d-4819-43cd-bf10-8538042d03ea"
 binding = "IMAGES"
 bucket_name = "medical-exam-images"
 
-# Private original resolver remains disabled until an authorized, deployable
-# account-private binding is available. Do not broaden CI credentials implicitly.
+# Account-internal read-only service. The private R2 binding and any sync
+# authentication are not attached to the public-facing Exam Worker.
+[[services]]
+binding = "ORIGINAL_READER"
+service = "exam-originals-reader"
 
 [dev]
 port = 8787
