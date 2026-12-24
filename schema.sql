@@ -297,3 +297,15 @@ CREATE TABLE IF NOT EXISTS print_set_placements (
   uid TEXT NOT NULL, set_id TEXT NOT NULL, folder_id INTEGER, sort_order INTEGER NOT NULL,
   PRIMARY KEY (uid, set_id)
 );
+
+-- Exam-level, one-use correction proposals and fail-closed transaction guards.
+CREATE TABLE IF NOT EXISTS mcp_exam_batch_audits (
+  id TEXT PRIMARY KEY, client_id TEXT NOT NULL, exam_id INTEGER NOT NULL,
+  reason TEXT NOT NULL, snapshot TEXT NOT NULL, proposal TEXT, proposal_hash TEXT,
+  status TEXT NOT NULL CHECK(status IN ('audited','prepared','applied')),
+  expires_at INTEGER NOT NULL, used_at INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS mcp_exam_batch_guard (
+  guard_key TEXT PRIMARY KEY, ok INTEGER NOT NULL CHECK(ok = 1)
+);
