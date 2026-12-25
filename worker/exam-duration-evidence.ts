@@ -97,7 +97,10 @@ async function listRows(db:D1Database) {
   return results;
 }
 function exportRow(r:Row) {
-  return { ...identity(r), expected_revision:r.revision??0, english:publicEntry(entry(r.english)), combined:publicEntry(entry(r.combined)), ...result(r) };
+  // The print summary's combined flag is a legacy display boolean. Admin
+  // rows must instead expose the combined evidence object (or null).
+  const { combined: _printCombined, ...summary } = result(r);
+  return { ...identity(r), expected_revision:r.revision??0, ...summary, english:publicEntry(entry(r.english)), combined:publicEntry(entry(r.combined)) };
 }
 export async function listDurationEvidence(db:D1Database, examId?:number) {
   const rows=await listRows(db);

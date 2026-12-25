@@ -19,7 +19,7 @@ const worker=(await import(pathToFileURL(join(temp,"worker/index.ts")).href)).de
 const {handlePrintDuration}=await import(pathToFileURL(join(temp,"worker/print-duration.ts")).href);
 const conn=new DatabaseSync(":memory:");
 conn.exec(readFileSync(new URL("../schema.sql",import.meta.url),"utf8"));
-conn.exec("INSERT INTO universities(id,name) VALUES(990,'Synthetic exam'); INSERT INTO exams(id,university_id,year,schedule) VALUES(9901,990,2024,'前期'),(9902,990,2024,'後期'),(9903,990,2023,'前期'); INSERT INTO questions(exam_id,question_number,problem_text) VALUES(9901,1,'Question')");
+conn.exec("INSERT INTO universities(id,name) VALUES(990,'Synthetic exam'); INSERT INTO exams(id,university_id,year,schedule) VALUES(9901,990,2024,'前期'),(9902,990,2024,'後期'),(9903,990,2023,'前期'); INSERT INTO questions(exam_id,question_number,problem_text) VALUES(9901,1,'Question'),(9903,1,'Question')");
 let beforeBatch=null;
 const DB={prepare(sql){let vals=[];return {sql,bind(...v){vals=v;return this},exec(){const st=conn.prepare(sql);if(st.columns().length)return {results:st.all(...vals),meta:{changes:0}};const r=st.run(...vals);return {results:[],meta:{changes:Number(r.changes)}}},async first(){return this.exec().results[0]??null},async all(){return this.exec()},async run(){return this.exec()}}},
 async batch(stmts){if(beforeBatch&&stmts.some(s=>s.sql.startsWith("INSERT INTO exam_duration_evidence ("))){const f=beforeBatch;beforeBatch=null;f();}conn.exec("BEGIN");try{const r=stmts.map(s=>s.exec());conn.exec("COMMIT");return r}catch(e){conn.exec("ROLLBACK");throw e}},async exec(sql){conn.exec(sql)}};
@@ -54,8 +54,15 @@ await no("apply_exam_duration_changes",{rows:[r1,r2],proposal_hash:p.proposal_ha
 await no("apply_exam_duration_changes",{rows:[{...r1,english:evidence(80)},r2],proposal_hash:p.proposal_hash,confirm:true});
 const applied=await yes("apply_exam_duration_changes",{rows:[r1,r2],proposal_hash:p.proposal_hash,confirm:true});
 assert.equal(applied.changed_count,2);
+// Admin evidence rows retain the stored public evidence, not the print boolean.
+assert.deepEqual(applied.rows.find(v=>v.exam_id===9902).combined,r2.combined);
+const listed=(await yes("list_exam_duration_evidence",{exam_id:9902})).rows[0];
+assert.deepEqual(listed.english,r2.english);
+assert.deepEqual(listed.combined,r2.combined);
+assert.equal((await yes("list_exam_duration_evidence",{exam_id:9903})).rows[0].combined,null);
 d=await get(9901);assert.equal(d.effective_minutes,75);assert.equal(d.source,"verified");assert.equal(d.university_minutes,60);assert.equal(d.display_text,"時間：75分");
 assert.equal((await get(9902)).display_text,"英語：70分／英数合計：120分");
+assert.equal((await get(9902)).combined,false);
 assert.equal((await get(9903)).effective_minutes,60);
 await put(9901,{exam_minutes:90});assert.equal((await get(9901)).effective_minutes,75);
 const bundle=await yes("get_exam_print_bundle",{exam_id:9901,mode:"booklet"},"exams:read");
@@ -64,6 +71,9 @@ assert(!JSON.stringify(bundle).includes("drive-fixture"));
 const csv=(await yes("export_exam_duration_csv")).csv;
 assert(csv.startsWith("\uFEFFexam_id,university_name,year,schedule"));
 assert(!csv.includes("drive-fixture"));
+const combinedCsvColumns='"120","英数合計","fixture","1","1","表紙の時間を画像で確認"';
+const bothCsvLine=csv.split("\r\n").find(line=>line.startsWith('"9902",'));
+assert(bothCsvLine.includes(combinedCsvColumns),bothCsvLine);
 const round=await yes("preview_exam_duration_changes",{csv});assert.equal(round.changed_count,0);
 await no("apply_exam_duration_changes",{rows:[{...r1,english:evidence(80)}],proposal_hash:p.proposal_hash,confirm:true});
 const rowUpdated={...row(a,1),english:{...evidence(80),note:'Original correction, "confirmed"'}};
@@ -79,9 +89,33 @@ const updatedCsv=(await yes("export_exam_duration_csv")).csv;
 assert(updatedCsv.includes('Original correction, ""confirmed""'));
 assert.equal((await yes("preview_exam_duration_changes",{csv:updatedCsv})).changed_count,0);
 assert.equal((await get(9901)).display_text,"時間：75分");
+// A combined-only observation must not derive English minutes. The same
+// object is fully round-trippable, while the print API still uses a boolean.
+const c=original(9903,"前期",2023);
+await yes("register_exam_source",c);
+const r3={...row(c),combined:{...evidence(120),label:"英数合計"}};
+const p3=await yes("preview_exam_duration_changes",{rows:[r3]});
+assert.equal(p3.changed_count,1);
+await yes("apply_exam_duration_changes",{rows:[r3],proposal_hash:p3.proposal_hash,confirm:true});
+const cRow=(await yes("list_exam_duration_evidence",{exam_id:9903})).rows[0];
+assert.deepEqual(cRow.combined,r3.combined);
+assert.equal(cRow.english,null);
+assert.equal(cRow.english_minutes,null);
+const cDuration=await get(9903);
+assert.equal(cDuration.combined,true);
+assert.equal(cDuration.english_minutes,null);
+assert.equal(cDuration.combined_minutes,120);
+assert.equal(cDuration.display_text,"英数合計：120分");
+const cBundle=await yes("get_exam_print_bundle",{exam_id:9903,mode:"booklet"},"exams:read");
+assert.equal(cBundle.print.duration.combined,true);
+assert.equal(cBundle.print.duration.display_text,"英数合計：120分");
+const combinedOnlyCsv=(await yes("export_exam_duration_csv")).csv;
+const combinedOnlyCsvLine=combinedOnlyCsv.split("\r\n").find(line=>line.startsWith('"9903",'));
+assert(combinedOnlyCsvLine.includes(combinedCsvColumns),combinedOnlyCsvLine);
+assert.equal((await yes("preview_exam_duration_changes",{csv:combinedOnlyCsv})).changed_count,0);
 conn.exec("UPDATE exams SET year=2022 WHERE id=9901");
 assert.equal((await get(9901)).verification,"stale");
-assert.equal(conn.prepare("SELECT count(*) n FROM exam_duration_evidence_history").get().n,3);
+assert.equal(conn.prepare("SELECT count(*) n FROM exam_duration_evidence_history").get().n,4);
 // The HTTP CSV admin route uses authenticated Google web roles, not legacy
 // bearer, MCP or native print credentials. Synthetic session rows only.
 conn.exec("CREATE TABLE exam_web_members(email TEXT PRIMARY KEY,role TEXT NOT NULL,updated_at INTEGER NOT NULL); CREATE TABLE exam_web_identities(sub TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,uid TEXT NOT NULL UNIQUE); CREATE TABLE exam_web_sessions(digest TEXT PRIMARY KEY,sub TEXT NOT NULL,display_name TEXT NOT NULL,photo TEXT NOT NULL,expires INTEGER NOT NULL)");
