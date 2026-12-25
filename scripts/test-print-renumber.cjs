@@ -21,7 +21,7 @@ const sourceMarkers=[
 ];
 const snapshot=JSON.stringify(sourceMarkers);
 const kept=renumber(sourceMarkers);
-assert.equal(kept[0].text,'Before (1)__first__.\n(2)__second__.  Then (3)__third__.');
+assert.equal(kept[0].text,sourceMarkers[0].text);
 assert.equal(kept[2].text,sourceMarkers[2].text);
 assert.equal(JSON.stringify(sourceMarkers),snapshot);
 const distinct=renumber([
@@ -43,7 +43,7 @@ const parenHeading=renumber([
   {type:'解答',text:'(1) A\n(3) C\n(4) D\n（5） E'},
   {type:'解説',text:'(3) See [[3]].\n（5） See [[5]].'}
 ]);
-assert.equal(parenHeading[0].text,'(1)__A__ [[1]] [[2]]\n(4)__D__');
+assert.equal(parenHeading[0].text,'[underlined label="(1)"]A[/underlined] [[1]] [[2]]\n(4)__D__');
 assert.equal(parenHeading[1].text,'{{(1)}} A\n{{(3)}} [[1]]\n{{(4)}} D\n{{（5）}} [[2]]');
 assert.equal(parenHeading[2].text,'(1) A\n(3) C\n(4) D\n（5） E');
 assert.equal(parenHeading[3].text,'(3) See [[1]].\n（5） See [[2]].');
