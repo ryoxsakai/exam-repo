@@ -138,6 +138,14 @@ const exams=[{id:11,university_id:1,university_name:'合成大学',year:2026,sch
       await page.locator("#btn-print-run").click();
       await page.waitForFunction(()=>document.querySelector("#print-area .pc-duration")?.textContent==="時間：75分");
       await page.pdf({path:`/tmp/exam-duration-verified-${width}.pdf`,format:"A4",preferCSSPageSize:true});
+      // A confirmed combined-only observation displays only the actual
+      // combined time, never a guessed English duration.
+      verified[13]={effective_minutes:120,source:"verified",verification:"verified",english_minutes:null,combined_minutes:120,combined:true,display_text:"英数合計：120分"};
+      await choose(13);
+      await page.waitForFunction(()=>document.querySelector("#print-preview .pc-duration")?.textContent==="英数合計：120分");
+      await page.locator("#btn-print-run").click();
+      await page.waitForFunction(()=>document.querySelector("#print-area .pc-duration")?.textContent==="英数合計：120分");
+
       await page.evaluate(()=>{const t=window.__durationTest;t.state.favFolders=[{id:55,name:'Favorite'}];t.state.printExam={kind:'favFolder',folderId:55,questions:[{exam_id:11,question_number:1,problem_text:'Favorite question'}],duration:{effective_minutes:90}};t.renderPrintDurationSettings();t.renderPrintPreview();});
       assert.equal(await page.locator('#pr-duration-settings').isHidden(),true);assert.equal(await page.locator('#pr-duration').isDisabled(),true);assert.equal(await page.locator('#print-preview .pc-duration').count(),0);
       assert.equal(await page.locator('#print-preview [data-print-title]').count(),3);
