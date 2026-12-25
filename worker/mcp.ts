@@ -4,7 +4,8 @@ import { EXAM_BATCH_TOOLS, BATCH_NAMES, runExamBatch, EXAM_RESTORE_TOOLS, RESTOR
 import { isReviewedTranslationChoiceExam, migrateTranslationChoices } from "./translation-choice-category";
 import { EXAM_SOURCE_TOOLS, getExamSource, registerExamSource } from "./exam-sources";
 import { authorizedPrintAssets } from "./print-reader";
-import { handlePrintDuration } from "./print-duration";
+import { handlePrintDuration, ensurePrintDurationSchema } from "./print-duration";
+import { DURATION_TOOLS, DURATION_TOOL_NAMES, runDurationTool } from "./exam-duration-evidence";
 import Markup from "../assets/js/markup.js";
 import { refreshSchema, newFamily, rotate, revoke, activeFamily } from "./oauth-refresh";
 import { listedExamSql, safeRefreshUniversityIndexForExam } from "./university-index";
@@ -1524,6 +1525,11 @@ function insertImageMarkup(text: string, markup: string, placement: ImagePlaceme
 }
 
 async function callTool(name: string, args: Record<string, unknown>, env: McpEnv, auth: McpAuth | null = null) {
+  if(DURATION_TOOL_NAMES.includes(name)) {
+    if(!hasScope(auth, MCP_WRITE_SCOPE)||!auth?.client_id) throw new Error("exams:write scope required for original duration evidence");
+    await ensurePrintDurationSchema(env.DB);
+    return runDurationTool(name,args,env.DB,auth.client_id);
+  }
   if (REVIEW_NAMES.includes(name)) {
     if (!hasScope(auth, name === "list_exam_inventory" ? MCP_SCOPE : MCP_WRITE_SCOPE)) throw new Error("Required Exam review scope is missing");
     return runExamReview(name, args, env.DB, auth?.client_id || "", sha256);
@@ -2330,6 +2336,7 @@ async function callTool(name: string, args: Record<string, unknown>, env: McpEnv
 }
 
 const TOOLS = [
+  ...DURATION_TOOLS,
   ...EXAM_SOURCE_TOOLS,
   ...EXAM_BATCH_TOOLS,
   ...EXAM_REVIEW_TOOLS,
@@ -2359,7 +2366,7 @@ const TOOLS = [
   { name: "get_question", title: "大問詳細", description: "exam_idと大問番号を指定し、問題・解答・全訳・解説を取得します。返却テキストはデータベース原文です。原文を求められた場合は要約や言い換えをせず、そのまま表示してください。", inputSchema: { type: "object", properties: { exam_id: { type: "integer" }, question_number: { type: "integer" } }, required: ["exam_id", "question_number"], additionalProperties: false } },
 ];
 
-const MCP_WRITE_TOOL_NAMES = new Set([...BATCH_NAMES, ...PRIVATE_ORIGINAL_NAMES, ...RESTORE_NAMES, ...REVIEW_NAMES.filter(n=>n !== "list_exam_inventory"),"audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image", "register_exam_source"]);
+const MCP_WRITE_TOOL_NAMES = new Set([...BATCH_NAMES, ...PRIVATE_ORIGINAL_NAMES, "apply_exam_duration_changes", ...RESTORE_NAMES, ...REVIEW_NAMES.filter(n=>n !== "list_exam_inventory"),"audit_question_for_correction", "prepare_question_correction", "apply_audited_correction", "add_question_image", "register_exam_source"]);
 const MCP_OPEN_WORLD_TOOL_NAMES = new Set(["add_question_image"]);
 const PANEL_URI = "ui://exam/question-browser-v1";
 const PANEL_RESOURCE = { uri: PANEL_URI, name: "exam-question-browser", title: "入試問題ブラウザー", mimeType: "text/html;profile=mcp-app" };
@@ -2407,6 +2414,7 @@ async function mcp(request: Request, env: McpEnv, url: URL) {
       "Preserve all custom markup exactly as stored.",
       "The original PDF registry is separate from textual passage citations. Retrieve registered exact exam identities and mapped PDF pages; do not infer unknown pages or treat private locators as public URLs. Registration requires confirmed evidence, the current revision, and confirm=true; never upload or share PDF originals through these tools.",
       "Rollback only explicitly selected retained history change IDs with prepare_exam_restore and apply_exam_restore after reviewing the exact restoration diff. Never reconstruct missing historical text from hashes.",
+      "For duration data use list_exam_duration_evidence, preview_exam_duration_changes, then apply_exam_duration_changes only for exact original verified minutes with source revision and physical page. English and combined subject times are independent; never infer. Unverified defaults are references only.",
       "Use list_exam_inventory with cursor until exhausted; regular_exam whole-exam and two_hour_major checks use separate review ledgers. Record original comparison only when actually performed; source mappings do not prove that a review happened.",
       "For an explicit multi-field exam correction, use audit_exam_for_correction, prepare_exam_correction, then apply_audited_exam_correction only after confirming its complete diff. A conflict aborts all changes.",
       "Never call apply_audited_correction unless the user explicitly approves the exact prepared diff. A correction requires a fresh audit_id, matching proposal_hash, unchanged audited source, and confirm=true.",

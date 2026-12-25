@@ -1,3 +1,4 @@
+import { resolveDurationEvidence, hasDurationEvidence, ensureDurationEvidenceSchema } from "./exam-duration-evidence";
 // Print metadata is separate from exam/question edits and favorite user settings.
 const schema = [
   `CREATE TABLE IF NOT EXISTS university_schedule_print_durations (
@@ -16,17 +17,8 @@ const schema = [
     minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440))`,
 ];
 
-const schemaTasks = new WeakMap<object, Promise<void>>();
 export function ensurePrintDurationSchema(db: any): Promise<void> {
-  let task = schemaTasks.get(db);
-  if (!task) {
-    task = Promise.resolve().then(() => db.batch(schema.map(sql => db.prepare(sql)))).then(() => {}).catch(err => {
-      schemaTasks.delete(db);
-      throw err;
-    });
-    schemaTasks.set(db, task);
-  }
-  return task;
+  return ensureDurationEvidenceSchema(db, schema);
 }
 
 export function planUniversitySchedulePrintDurationMerge(db: any, sourceId: number, targetId: number) {
@@ -73,6 +65,7 @@ async function readExamPrintDuration(db: any, id: number) {
 
 export async function planExamPrintDurationMerge(db: any, sourceId: number, targetId: number) {
   await ensurePrintDurationSchema(db);
+  if (await hasDurationEvidence(db, sourceId) || await hasDurationEvidence(db, targetId)) return null;
   const source = await readExamPrintDuration(db, sourceId);
   const target = await readExamPrintDuration(db, targetId);
   if (source?.minutes != null && target?.minutes != null && source.minutes !== target.minutes) return null;
@@ -139,12 +132,14 @@ export async function handlePrintDuration(request: Request, db: any, examId: num
   const university = await db.prepare("SELECT minutes FROM university_print_durations WHERE university_id = ?").bind(exam.university_id).first();
   const schedule = await db.prepare("SELECT minutes FROM university_schedule_print_durations WHERE university_id = ? AND schedule = ?").bind(exam.university_id, exam.schedule).first();
   const override = await db.prepare("SELECT minutes FROM exam_print_durations WHERE exam_id = ?").bind(exam.id).first();
+  const evidence = await resolveDurationEvidence(db, examId);
   return { status: 200, body: { exam_id: exam.id, university_id: exam.university_id,
     combined: await readCombined(db, exam.university_id),
     university_minutes: university?.minutes ?? null, exam_minutes: override?.minutes ?? null,
     schedule_minutes: schedule?.minutes ?? null,
     effective_minutes: override?.minutes ?? schedule?.minutes ?? university?.minutes ?? null,
-    source: override ? "exam" : schedule ? "schedule" : university ? "university" : "unset" } };
+    source: override ? "exam" : schedule ? "schedule" : university ? "university" : "unset",
+    ...(evidence ?? {}), ...(evidence?.verification === "verified" ? {source:"verified"} : {}) } };
 }
 
 export async function handleUniversityPrintDuration(request: Request, db: D1Database, universityId: number) {

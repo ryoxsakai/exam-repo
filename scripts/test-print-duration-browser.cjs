@@ -15,8 +15,8 @@ const exams=[{id:11,university_id:1,university_name:'合成大学',year:2026,sch
     for (const width of [1280,390]) {
       const context=await browser.newContext({viewport:{width,height:960},serviceWorkers:'block'});
       const page=await context.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-      const defaults={}, overrides={}; let holdSave=false, releaseSave, held, holdRead=false, releaseRead, readHeld=false, failRead=false;
-      const duration=id=>{const e=exams.find(e=>e.id===id); const u=defaults[e.university_id]??null,x=overrides[id]??null; return {exam_id:id,university_id:e.university_id,university_minutes:u,exam_minutes:x,effective_minutes:x??u,source:x!==null?'exam':u!==null?'university':'unset'};};
+      const defaults={}, overrides={}; const verified={}; let previewed=0, applied=0; let holdSave=false, releaseSave, held, holdRead=false, releaseRead, readHeld=false, failRead=false;
+      const duration=id=>{const e=exams.find(e=>e.id===id); const u=defaults[e.university_id]??null,x=overrides[id]??null; return {exam_id:id,university_id:e.university_id,university_minutes:u,exam_minutes:x,effective_minutes:x??u,source:x!==null?'exam':u!==null?'university':'unset',...verified[id]};};
       await context.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url());
         if(url.origin!==origin) return route.fulfill({status:200,contentType:req.resourceType()==='stylesheet'?'text/css':'application/javascript',body:''});
@@ -36,6 +36,13 @@ const exams=[{id:11,university_id:1,university_name:'合成大学',year:2026,sch
               if(req.method()==='GET' && failRead) {failRead=false;return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Synthetic duration re-read failure'})});}
               data=duration(id);
             } else data={exam:{...e,questions:[{exam_id:id,question_number:1,problem_text:'{{本文}}\nSynthetic test passage.\n{{設問}}\nChoose a word.',answer_text:'Answer'}]}};
+          } else if(url.pathname==='/api/print-duration-evidence/preview') {
+            previewed++;assert.equal(req.postDataJSON().csv,'example CSV');
+            data={changed_count:1,proposal_hash:"fixture-proposal",diffs:[{...exams[1],before:{english:null,combined:null},after:{english:{minutes:75,source_id:"original",source_revision:1,source_page:2,note:"source"},combined:null}}]};
+          } else if(url.pathname==='/api/print-duration-evidence/apply') {
+            applied++;assert.deepEqual(req.postDataJSON(),{csv:"example CSV",proposal_hash:"fixture-proposal",confirm:true});
+            verified[12]={effective_minutes:75,source:"verified",verification:"verified",display_text:"時間：75分"};
+            data={success:true,changed_count:1};
           } else if(url.pathname==='/api/exams') data={exams:exams.filter(e=>(!url.searchParams.get('year')||String(e.year)===url.searchParams.get('year'))&&(!url.searchParams.get('universityName')||e.university_name===url.searchParams.get('universityName'))&&(!url.searchParams.get('schedule')||e.schedule===url.searchParams.get('schedule')))};
           else data=({'/api/config':{},'/api/universities':{universities:[]},'/api/search':{results:[]},'/api/wordlists':{stop:[],level:[],vocab:[]}})[url.pathname];
           assert.ok(data,`Unhandled fixture API ${url.pathname}`);
@@ -113,6 +120,24 @@ const exams=[{id:11,university_id:1,university_name:'合成大学',year:2026,sch
       assert.equal(await page.locator('#print-area button').count(),0);
       await page.pdf({path:`/tmp/exam-duration-${width}.pdf`,format:'A4',preferCSSPageSize:true});
       await page.locator('#print-preview .print-cover').screenshot({path:`/tmp/exam-duration-${width}.png`});
+      await page.locator("#pr-settings-open").click();
+      await page.evaluate(()=>{Auth.getCurrentUser=()=>({role:"admin"});window.__durationTest.renderPrintDurationSettings();});
+      assert.equal(await page.locator("#pr-duration-evidence-admin").isVisible(),true);
+      assert.equal(await page.locator("#pr-duration-apply").isDisabled(),true);
+      await page.locator("#pr-duration-csv").setInputFiles({name:"fixture.csv",mimeType:"text/csv",buffer:Buffer.from("example CSV")});
+      await page.locator("#pr-duration-preview").click();
+      await page.waitForFunction(()=>!document.getElementById("pr-duration-apply").disabled);
+      assert.equal(previewed,1);assert.equal(applied,0);
+      assert.match(await page.locator("#pr-duration-diff").innerText(),/75分.*original rev1 p.2/);
+      await page.locator("#pr-duration-apply").click();
+      await page.waitForFunction(()=>document.querySelector("#print-preview .pc-duration")?.textContent==="時間：75分");
+      assert.equal(applied,1);
+      await page.waitForFunction(()=>!document.getElementById("btn-print-run").disabled);
+      assert.match(await page.locator("#pr-duration-source").innerText(),/原本確認済み/);
+      await page.locator("#pr-settings-modal [data-print-close]").first().click();
+      await page.locator("#btn-print-run").click();
+      await page.waitForFunction(()=>document.querySelector("#print-area .pc-duration")?.textContent==="時間：75分");
+      await page.pdf({path:`/tmp/exam-duration-verified-${width}.pdf`,format:"A4",preferCSSPageSize:true});
       await page.evaluate(()=>{const t=window.__durationTest;t.state.favFolders=[{id:55,name:'Favorite'}];t.state.printExam={kind:'favFolder',folderId:55,questions:[{exam_id:11,question_number:1,problem_text:'Favorite question'}],duration:{effective_minutes:90}};t.renderPrintDurationSettings();t.renderPrintPreview();});
       assert.equal(await page.locator('#pr-duration-settings').isHidden(),true);assert.equal(await page.locator('#pr-duration').isDisabled(),true);assert.equal(await page.locator('#print-preview .pc-duration').count(),0);
       assert.equal(await page.locator('#print-preview [data-print-title]').count(),3);

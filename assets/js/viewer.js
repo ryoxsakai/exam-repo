@@ -317,6 +317,7 @@
       el("pr-duration-save-university").addEventListener("click", function () { savePrintDuration("university_minutes"); });
       el("pr-duration-save-exam").addEventListener("click", function () { savePrintDuration("exam_minutes"); });
       el("pr-duration-reset").addEventListener("click", function () { savePrintDuration("exam_minutes", true); });
+      bindDurationCsv();
     }
     el("pr-cover").addEventListener("change", function () {
       if (el("pr-name-field")) el("pr-name-field").disabled = !el("pr-cover").checked;
@@ -2887,7 +2888,7 @@
             '<button type="button" class="btn ghost sm" data-print-title-add="' + esc(String(ex.folderId)) + '"><i class="fa-solid fa-plus"></i> 行を追加</button>' +
             (lines.length > 3 ? '<button type="button" class="btn ghost sm" data-print-title-remove="' + esc(String(ex.folderId)) + '"><i class="fa-solid fa-trash"></i> 追加行を削除</button>' : '') +
             '<button type="button" class="btn primary sm" data-print-title-save="' + esc(String(ex.folderId)) + '"' + (ex.folderId === "print-set" || (useDraftTitles && (draft || sizeDraft || colorDraft)) ? '' : ' hidden') + '><i class="fa-solid fa-floppy-disk"></i> 保存</button>' +
-          "</div>" : "") + (ex.kind === "exam" && opts.duration && ex.duration && ex.duration.effective_minutes != null ? '<div class="pc-duration">' + (ex.duration.combined ? '英数合計　' : '時間：') + esc(ex.duration.effective_minutes) + '分</div>' : "") + nameField +
+          "</div>" : "") + (ex.kind === "exam" && opts.duration && ex.duration && ex.duration.effective_minutes != null ? '<div class="pc-duration">' + esc(printDurationText(ex.duration)) + '</div>' : "") + nameField +
           "</div>";
       } else {
         html += '<div class="' + coverClass + '">' +
@@ -2895,7 +2896,7 @@
           '<div class="pc-uni">' + esc(ex.university_name) + "</div>" +
           '<div class="pc-sched">' + esc(displayExamSchedule(ex)) + "</div>" +
           (opts.duration && ex.kind === "exam" && ex.duration && ex.duration.effective_minutes != null
-            ? '<div class="pc-duration">' + (ex.duration.combined ? '英数合計　' : '時間：') + esc(ex.duration.effective_minutes) + '分</div>' : "") + nameField + "</div>";
+            ? '<div class="pc-duration">' + esc(printDurationText(ex.duration)) + '</div>' : "") + nameField + "</div>";
       }
     }
     var qs = printQuestions(ex);
@@ -4253,7 +4254,7 @@
         var body = buildPrintHtml(Object.assign({}, exam, {kind:'exam'}), Object.assign({},opts,{cover:false,side:answerSide ? 'answer' : 'question'}));
         var minutes = exam.duration && exam.duration.effective_minutes;
         var time = opts.duration && Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
-          ? '<span class="print-exam-time">' + (exam.duration.combined ? '英数合計　' : '') + esc(minutes) + '分</span>' : '';
+          ? '<span class="print-exam-time">' + esc(printDurationText(exam.duration)) + '</span>' : '';
         if (body) html += '<section class="print-exam-block print-exam-' + (answerSide ? 'a' : 'q') + '"><h2 class="print-exam-head"><span class="print-exam-label">' + esc(printExamLabel(exam)) + '</span>' + time + '</h2>' + body + '</section>';
       });
     });
@@ -4270,6 +4271,66 @@
     });
   }
 
+  function printDurationText(d) {
+    if (!d) return "";
+    return typeof d.display_text === "string" ? d.display_text :
+      (d.effective_minutes == null ? "" : (d.combined ? "英数合計　" : "時間：") + d.effective_minutes + "分");
+  }
+  var durationCsvDraft = null;
+  var durationCsvBusy = false;
+  function durationCsvState(message) {
+    if (message !== undefined) el("pr-duration-diff").textContent = message;
+    el("pr-duration-export").disabled = durationCsvBusy;
+    el("pr-duration-preview").disabled = durationCsvBusy;
+    el("pr-duration-csv").disabled = durationCsvBusy;
+    el("pr-duration-apply").disabled = durationCsvBusy || !durationCsvDraft;
+  }
+  function bindDurationCsv() {
+    if (!el("pr-duration-export")) return;
+    el("pr-duration-csv").addEventListener("change", function () { durationCsvDraft = null; durationCsvState(""); });
+    el("pr-duration-export").addEventListener("click", async function () {
+      if (durationCsvBusy) return;
+      durationCsvBusy = true; durationCsvState("CSVを取得中…");
+      try {
+        const data=await Api.exportDurationCsv();
+        const url=URL.createObjectURL(new Blob([data.csv],{type:"text/csv;charset=utf-8"}));
+        const a=document.createElement("a"); a.href=url; a.download="Exam試験時間.csv"; a.click();
+        setTimeout(function(){URL.revokeObjectURL(url)},1000); durationCsvState("CSVを取得しました。");
+      } catch(e) { durationCsvState(e.message); } finally { durationCsvBusy=false;durationCsvState(); }
+    });
+    el("pr-duration-preview").addEventListener("click", async function(){
+      if(durationCsvBusy)return;durationCsvDraft=null;
+      const file=el("pr-duration-csv").files[0];
+      if(!file||file.size>500000){durationCsvState("500KB以内のCSVを選択してください。");return;}
+      durationCsvBusy=true;durationCsvState("差分を確認中…");
+      try{
+        const csv=await file.text(), p=await Api.previewDurationCsv(csv);
+        durationCsvDraft=p.changed_count?{csv:csv,hash:p.proposal_hash}:null;
+        const show=function(e){return e?(e.label?e.label+" ":"")+e.minutes+"分 ["+e.source_id+" rev"+e.source_revision+" p."+e.source_page+"] "+e.note:"未登録";};
+        const details=p.diffs.map(function(x){return x.university_name+" "+x.year+" "+x.schedule+"\n英語 "+show(x.before.english)+" → "+show(x.after.english)+"\n合計 "+show(x.before.combined)+" → "+show(x.after.combined);});
+        durationCsvState(p.changed_count+"試験の変更\n"+details.join("\n\n"));
+      }catch(e){durationCsvState(e.message);}finally{durationCsvBusy=false;durationCsvState();}
+    });
+    el("pr-duration-apply").addEventListener("click", async function(){
+      if(durationCsvBusy||!durationCsvDraft||printDurationWrite)return;
+      const draft=durationCsvDraft;durationCsvDraft=null;durationCsvBusy=true;durationCsvState("反映・再取得中…");
+      const current=state.printExam;
+      if(current&&current.kind==="exam"){printDurationRevision+=1;current.durationUnverified=true;}
+      printDurationWrite=(async function(){try{
+        const result=await Api.applyDurationCsv(draft.csv,draft.hash);
+        if(current&&current.kind==="exam"&&state.printExam===current){
+          current.duration=await Api.getPrintDuration(current.id);current.durationUnverified=false;renderPrintDurationSettings();renderPrintPreview();
+        }
+        durationCsvState(result.changed_count+"試験の登録を確認しました。");
+      }catch(e){
+        durationCsvState(e.message+"。再取得してから差分を確認してください。");
+        if(current&&state.printExam===current&&current.kind==="exam")try{current.duration=await Api.getPrintDuration(current.id);current.durationUnverified=false;renderPrintDurationSettings();renderPrintPreview();}catch(_){}
+      }finally{printDurationWrite=null;durationCsvBusy=false;durationCsvState();if(state.printExam===current)renderPrintDurationSettings();updatePrintDurationAvailability();}})();
+      renderPrintDurationSettings(true);
+      updatePrintDurationAvailability();
+      await printDurationWrite;
+    });
+  }
   function renderPrintDurationSettings(preserveInputs) {
     var box = el("pr-duration-settings"), ex = state.printExam;
     updatePrintDurationAvailability();
@@ -4278,13 +4339,15 @@
     if (el("pr-duration")) el("pr-duration").disabled = !ex || (ex.kind !== "printSet" && (!el("pr-cover").checked || ex.kind !== "exam"));
     if (box.hidden) return;
     var d = ex.duration;
+    var durationAdmin=el("pr-duration-evidence-admin"), user=window.Auth&&Auth.getCurrentUser&&Auth.getCurrentUser();
+    if(durationAdmin) durationAdmin.hidden=!(user&&user.role==="admin");
     el("pr-duration-context").textContent = ex.university_name + " / " + ex.year + "年度 / " + displayExamSchedule(ex);
     if (!preserveInputs) {
       el("pr-duration-university").value = d.university_minutes == null ? "" : d.university_minutes;
       el("pr-duration-exam").value = d.exam_minutes == null ? "" : d.exam_minutes;
     }
     el("pr-duration-source").textContent = printDurationWrite ? "試験時間を保存・再取得中です（印刷は停止中です）。" : ex.durationUnverified ? "時間の保存・再取得を確認できません。年度・方式を選び直してください（印刷は停止中です）。" : d.source === "unset" ? "使用時間：未登録（表紙には表示しません）" :
-      (d.combined ? "使用時間：英数合計　" : "使用時間：") + d.effective_minutes + "分（" + (d.source === "exam" ? "この年度・方式の例外" : d.source === "schedule" ? "方式の設定" : "大学の初期値") + "）";
+      printDurationText(d) + "（" + (d.source === "verified" ? "原本確認済み" : d.source === "exam" ? "この年度・方式の例外・参考値" : d.source === "schedule" ? "方式の設定・参考値" : "大学の初期値・参考値") + "）";
     ["pr-duration-save-university", "pr-duration-save-exam", "pr-duration-reset", "pr-duration-university", "pr-duration-exam"].forEach(function (id) { el(id).disabled = !!printDurationWrite; });
   }
 
@@ -4320,7 +4383,7 @@
 
   function loadPrintPreview() {
     savePrintDraft();
-    if (multiPrint.enabled) { loadMultiPrint(); return; }
+    if (multiPrint.enabled) { if (printDurationWrite) { printDurationWrite.then(function(){if(multiPrint.enabled)loadMultiPrint();}); } else loadMultiPrint(); return; }
     if (!Store.getWorkerUrl()) { el("print-preview").innerHTML = noWorkerHtml(); return; }
     var sel = state.printSel || {};
     state.printExam = null;

@@ -312,7 +312,18 @@
               <button type="button" class="btn ghost sm" id="pr-duration-reset">例外を解除</button>
             </div>
             <p id="pr-duration-source" class="hint" role="status" aria-live="polite"></p>
-            <p class="hint">初期値はこの大学の全年度・方式で共有します。空欄で保存すると登録を解除します。未登録の時間は表示しません。</p>
+            <p class="hint">初期値・例外は未確認の参考値です。原本確認済みの時間が優先されます。未登録の時間は表示しません。</p>
+            <div id="pr-duration-evidence-admin" hidden>
+              <hr>
+              <p class="hint">原本確認済みの試験時間（全年度CSV）。英語時間・合計時間は別々に根拠を記録します。</p>
+              <div class="toolbar">
+                <button type="button" class="btn ghost sm" id="pr-duration-export">CSVダウンロード</button>
+                <label>CSVを読み込む <input type="file" id="pr-duration-csv" accept=".csv,text/csv"></label>
+                <button type="button" class="btn ghost sm" id="pr-duration-preview">差分確認</button>
+                <button type="button" class="btn primary sm" id="pr-duration-apply" disabled>確認済みの差分を反映</button>
+              </div>
+              <div id="pr-duration-diff" class="hint" role="status" aria-live="polite" style="white-space:pre-wrap;max-height:13rem;overflow:auto"></div>
+            </div>
           </div>
       </div>
       <div class="modal-foot"><button type="button" class="btn ghost" data-print-close>閉じる</button><button type="button" class="btn primary" id="btn-print-run-2"><i class="fa-solid fa-print"></i> 印刷</button></div>
@@ -546,7 +557,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="assets/js/store.js?v=20261214-google-pilot"></script>
   <script src="assets/js/auth.js?v=20261214-google-pilot"></script>
-  <script src="assets/js/api.js?v=20261214-google-pilot"></script>
+  <script src="assets/js/api.js?v=duration-evidence-20261225"></script>
   <script src="assets/js/ui.js?v=20260726a"></script>
   <script src="assets/js/markup-20261115asterisk.js?publication=paragraph-label-square-20261224"></script>
   <script src="assets/js/corpus.js?v=20260613j"></script>
@@ -557,7 +568,7 @@
   <script src="assets/js/exam-tag-toolbar.js?v=paragraph-reference-20261224"></script>
   <script src="assets/js/inline-question-edit.js?v=20261220-stable"></script>
   <script src="assets/js/exam-schedule-display.js?v=single-intake-labels-r2-20261220"></script>
-  <script src="assets/js/viewer.js?v=all-tagged-answers-20261222"></script>
+  <script src="assets/js/viewer.js?v=duration-evidence-20261225"></script>
   <script src="assets/js/webmcp.js?v=20260826a"></script>
 </body>
 </html>
