@@ -7,6 +7,7 @@ import { handlePrintProfile } from "./print-profiles";
 import { planUniversitySchedulePrintDurationMerge, planUniversityPrintLabelMerge, handlePrintDuration, handleUniversityPrintDuration, ensurePrintDurationSchema, planUniversityPrintDurationMerge, planExamPrintDurationMerge, planExamPrintDurationMove } from "./print-duration";
 import { printSetPlacementSchema, printSetSchema, handlePrintSets } from "./print-sets";
 import { handleMcpRoute, safeEqual, type McpEnv } from "./mcp";
+import { runDurationTool } from "./exam-duration-evidence";
 import { listedExamSql, listedIndex, invalidDokkyoSchedule, extractZenyakuTitle, readUniversityIndex, safeRefreshUniversityIndex, safeRefreshUniversityIndexForExam, invalidateAllUniversityIndexes } from "./university-index";
 
 export interface Env extends McpEnv, GoogleWebEnv {
@@ -2032,6 +2033,28 @@ async function legacyExamRequest(request: Request, env: Env, webUser: WebUser | 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      const durationAdmin = new URL(request.url).pathname.match(/^\/api\/print-duration-evidence(?:\/(csv|preview|apply))?$/);
+      if (durationAdmin) {
+        const user = await webIdentity(request, env);
+        const rejection = webPolicy(request, user);
+        if (rejection) return privateWebResponse(rejection);
+        if (user?.role !== "admin") return privateWebResponse(json({error:"管理者権限が必要です。"},403));
+        const action=durationAdmin[1]||"list";
+        if ((action==="list"||action==="csv") ? request.method!=="GET" : request.method!=="POST")
+          return privateWebResponse(json({error:"Method not allowed"},405));
+        await ensurePrintDurationSchema(env.DB);
+        try {
+          let args:Record<string,unknown>={};
+          if(request.method==="POST") {
+            const raw=await request.text();if(raw.length>525000)throw new Error("CSV size exceeds limit");
+            args=JSON.parse(raw);
+          } else if(action==="list") {
+            const v=new URL(request.url).searchParams.get("exam_id");if(v!==null)args.exam_id=Number(v);
+          }
+          const name={list:"list_exam_duration_evidence",csv:"export_exam_duration_csv",preview:"preview_exam_duration_changes",apply:"apply_exam_duration_changes"}[action]!;
+          return privateWebResponse(json(await runDurationTool(name,args,env.DB,user.uid),200));
+        } catch(e) { return privateWebResponse(json({error:String(e instanceof Error?e.message:e)},400)); }
+      }
       const inline = new URL(request.url).pathname.match(/^\/api\/exams\/(\d+)\/questions\/(\d+)\/inline-edit$/);
       if (inline) {
         const examId = Number(inline[1]);

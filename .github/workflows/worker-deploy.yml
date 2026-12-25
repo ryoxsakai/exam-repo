@@ -46,6 +46,7 @@ jobs:
           node scripts/test-google-web-auth.cjs
           node scripts/test-inline-question-edit.cjs
           node scripts/test-print-reader.cjs
+          node scripts/test-exam-duration-evidence.mjs
           node scripts/test-translation-choice-category.cjs
           node scripts/test-print-writing-space.cjs
           node scripts/test-question-validation.cjs

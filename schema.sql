@@ -282,6 +282,21 @@ CREATE TABLE IF NOT EXISTS exam_print_durations (
   exam_id INTEGER PRIMARY KEY REFERENCES exams(id) ON DELETE CASCADE,
   minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440)
 );
+CREATE TABLE IF NOT EXISTS exam_duration_evidence (
+  exam_id INTEGER PRIMARY KEY REFERENCES exams(id) ON DELETE CASCADE,
+  university_name TEXT NOT NULL, year INTEGER NOT NULL, schedule TEXT NOT NULL,
+  english TEXT CHECK (english IS NULL OR json_valid(english)),
+  combined TEXT CHECK (combined IS NULL OR json_valid(combined)),
+  revision INTEGER NOT NULL CHECK (revision >= 1), updated_at TEXT NOT NULL,
+  CHECK (english IS NOT NULL OR combined IS NOT NULL)
+);
+CREATE TABLE IF NOT EXISTS exam_duration_evidence_history (
+  exam_id INTEGER NOT NULL, revision INTEGER NOT NULL,
+  identity_json TEXT NOT NULL, prior_json TEXT, next_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL, actor TEXT NOT NULL,
+  PRIMARY KEY (exam_id, revision)
+);
+
 
 -- Print sets retain references to unavailable exams for explicit user repair.
 CREATE TABLE IF NOT EXISTS print_sets (

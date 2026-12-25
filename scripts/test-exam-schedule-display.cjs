@@ -9,7 +9,7 @@ function loadEntry(ctx, page) {
 }
 const viewer = makeCtx();
 loadEntry(viewer, "index.html");
-assert.match(read("index.html"), /exam-schedule-display\.js[^]*?viewer\.js\?v=exam-stage-labels-20261220/);
+assert.match(read("index.html"), /exam-schedule-display\.js[^]*?viewer\.js\?v=[^"]+/);
 const viewerSource = read("assets/js/viewer.js");
 function viewerFunction(name) {
   const fn = viewerSource.match(new RegExp("^  function " + name + "\\([^]*?^  }", "m"));

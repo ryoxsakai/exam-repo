@@ -11,7 +11,7 @@ const out = path.join(tmp, 'duration.cjs');
 buildSync({entryPoints: [path.join(root, 'worker/print-duration.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: out});
 const {handlePrintDuration,handleUniversityPrintDuration} = require(out);
 let sql = new DatabaseSync(path.join(tmp, 'test.sqlite'));
-sql.exec('PRAGMA foreign_keys=ON; CREATE TABLE universities(id INTEGER PRIMARY KEY); CREATE TABLE exams(id INTEGER PRIMARY KEY, university_id INTEGER REFERENCES universities(id), year INTEGER, schedule TEXT); INSERT INTO universities VALUES (1),(2); INSERT INTO exams VALUES (11,1,2026,\'前期\'),(12,1,2025,\'前期\'),(13,1,2026,\'後期\'),(21,2,2026,\'前期\');');
+sql.exec('PRAGMA foreign_keys=ON; CREATE TABLE universities(id INTEGER PRIMARY KEY, name TEXT, hidden INTEGER DEFAULT 0); CREATE TABLE exams(id INTEGER PRIMARY KEY, university_id INTEGER REFERENCES universities(id), year INTEGER, schedule TEXT); INSERT INTO universities(id,name) VALUES (1,\'Synthetic A\'),(2,\'Synthetic B\'); INSERT INTO exams VALUES (11,1,2026,\'前期\'),(12,1,2025,\'前期\'),(13,1,2026,\'後期\'),(21,2,2026,\'前期\');');
 function dbAdapter() {
   return {prepare(text) { let values=[]; return {bind(...v) {values=v; return this;}, async first() {return sql.prepare(text).get(...values) || null;}, async all() {return {results:sql.prepare(text).all(...values)};}, async run() {return sql.prepare(text).run(...values);}}; },
     async batch(stmts) {sql.exec('BEGIN'); try {const r=[]; for (const s of stmts) r.push(await s.run()); sql.exec('COMMIT'); return r;} catch(e) {sql.exec('ROLLBACK'); throw e;}}};
