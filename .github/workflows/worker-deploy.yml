@@ -34,6 +34,7 @@ jobs:
           npm ci --prefix panel
           npm run build --prefix panel
           npm test --prefix panel
+          node scripts/test-mark-parenthesis.cjs
           node scripts/test-question-hierarchy.cjs
           node scripts/test-paragraph-blanks.cjs
           node scripts/test-fullwidth-choices.cjs

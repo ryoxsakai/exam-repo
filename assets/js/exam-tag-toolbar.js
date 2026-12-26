@@ -35,6 +35,7 @@
     {"l": "マス", "t": "マス [answer-box max=\"100\" /]", "b": "\n[answer-box max=\"100\" /]\n", "a": ""},
     { l: "表",   t: "表（Markdown記法。| でセル区切り）", b: "\n| 見出し1 | 見出し2 |\n| --- | --- |\n| 　 | 　 |\n| 　 | 　 |\n", a: "" },
     {l:"マーク番号", b:'[mark label="1" /]', edit:'1'},
+    {l:"括弧付きマーク", b:'[mark label="1" mode="parenthesis" /]', edit:'1', attribute:'label'},
     {l:"マーク風子問", b:'[question level="2" badge="mark"]', a:'[/question]'},
     {l:"枠なし子問", b:'[question level="2" badge="plain"]', a:'[/question]'},
     {l:"ラベル", b:'[label value="A" /]', edit:'A'},

@@ -45,7 +45,7 @@
   var tagRules = {
     label: "value", ref: "type mode", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
-    blank: "size mode label", mark: "label", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode label", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", continue: "", annotation: "",
@@ -389,8 +389,12 @@
         }
         return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
       case "mark":
-        if (!/^[0-9０-９]{1,3}$/.test(a.label || "")) return null;
-        return plain ? " " : "[[\uE170" + a.label + "]]";
+        if (!/^[0-9０-９]{1,3}$/.test(a.label || "") ||
+            (a.mode !== undefined && !/^(boxed|parenthesis|parentheses)$/.test(a.mode))) return null;
+        var markBadge = "[[\uE170" + a.label + "]]";
+        // A parenthesized mark is still a mark, not a numbered blank. Reuse
+        // the existing indivisible parentheses wrapper for legacy references.
+        return plain ? " " : /^(parenthesis|parentheses)$/.test(a.mode || "") ? "(" + markBadge + ")" : markBadge;
       case "blank":
         if ("label" in a) {
           if (!single || !/^[\p{L}\p{N}()（）.．\-－]{1,24}$/u.test(a.label) || /^[=-]|-$/.test(a.label)) return null;
