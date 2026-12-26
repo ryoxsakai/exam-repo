@@ -849,6 +849,8 @@ body.sortlist-dragging-touch .sort-item * {
 /* 括弧と空所の間は左右同じ小さな間隔で固定し、両端揃えの影響を受けない。 */
 .blank-parentheses { display: inline-block; white-space: nowrap; text-indent: 0; }
 .exam-doc .blank-parentheses > .blank-badge { margin: 0 .12em; }
+/* The outside parentheses do not change the mark frame or its width. */
+.exam-doc .blank-parentheses > .mark-number { margin-inline: .15em; }
 
 /* [[-- --]] [[--A--]] … 通常空所の3倍幅の空欄。中身の空白を保持（pre） */
 .blank-badge-wide { width: 12em; white-space: pre; }
