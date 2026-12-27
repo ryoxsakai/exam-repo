@@ -45,6 +45,8 @@
     {l:"角括弧空所", b:'[blank mode="bracket"]', a:'[/blank]'},
     {l:"下線空所", b:'[blank mode="underline"]', a:'[/blank]'},
     {l:"下付き番号の下線空所", b:'[blank mode="underline" label-position="before-subscript"]', a:'[/blank]'},
+    {l:"下付き括弧番号の下線空所", b:'[blank mode="underline" label-position="before-subscript" label-shape="parenthesis"]', a:'[/blank]'},
+    {l:"下付き枠番号の下線空所", b:'[blank mode="underline" label-position="before-subscript" label-shape="boxed"]', a:'[/blank]'},
     {l:"脱文位置", b:'[insert-slot label="a" /]', edit:'a', attribute:'label'},
     {l:"整序空所", b:'[order-slots mode="parenthesis"]', a:'[/order-slots]', sample:'[][][]'},
     {l:"選択肢整列", b:'\n[aligned-choices /]\n'},

@@ -82,6 +82,30 @@ assert.doesNotMatch(prefixHtml,/\uE17E|\[blank /);
 assert.equal(M.strip(prefixed).trim(),'');
 assert.equal(M.render('[blank mode=“underline” label-position=“before-subscript”]1[/blank]').html,M.render('[blank mode="underline" label-position="before-subscript" label="1" /]').html);
 assert.match(M.render('[blank mode="underline" label-position="before-subscript" label="10" size="wide" /]').html,/blank-badge-wide blank-underline/);
+const shaped = [
+  '[blank mode="underline" label-position="before-subscript" label-shape="parenthesis" label="1" /]',
+  '[blank mode="underline" label-position="before-subscript" label="(12)" /]',
+  '[blank mode=“underline” label-position=“before-subscript” label-shape=“parenthesis” label=“a” /]',
+  '[blank mode="underline" label-position="before-subscript" label-shape="boxed" label="1" /]',
+  '[blank mode="underline" label-position="before-subscript" label-shape="boxed" label="36" /]'
+].join(' ');
+const shapedHtml = M.render(shaped).html;
+assert.deepEqual(labelValues(shapedHtml),['(１)','(12)','(ａ)']);
+assert.deepEqual(Array.from(shapedHtml.matchAll(/blank-prefix-label-boxed">([^<]+)<\/sub>/g),m=>m[1]),['１','36']);
+assert.equal((shapedHtml.match(/blank-badge blank-underline/g)||[]).length,5);
+assert.doesNotMatch(shapedHtml,/\uE17[EF]|\[blank /);
+assert.equal(M.strip(shaped).trim(),'');
+const shapedExam={questions:[{question_number:1,problem_text:'{{本文}}\nA '+shaped+' B.'}]};
+for(const renumber of [false,true]){
+ const h=ctx.qa.buildPrintHtml(shapedExam,{side:'question',renumber});
+ assert.deepEqual(labelValues(h),['(１)','(12)','(ａ)']);
+ assert.deepEqual(Array.from(h.matchAll(/blank-prefix-label-boxed">([^<]+)<\/sub>/g),m=>m[1]),['１','36']);
+}
+for(const invalid of ['[blank mode="underline" label-shape="boxed" label="1" /]','[blank mode="underline" label-position="before-subscript" label-shape="boxed" label="(1)" /]','[blank mode="underline" label-position="before-subscript" label-shape="circle" label="1" /]']){
+ assert.doesNotMatch(M.render(invalid).html,/blank-prefix-wrap/);
+ assert.ok(M.render(invalid).warnings.length);
+}
+
 for (const invalid of ['[blank mode="bracket" label-position="before-subscript" label="1" /]', '[blank mode="underline" label-position="bad" label="1" /]', '[blank mode="underline" label-position="before-subscript" /]', '[blank mode="underline" size="full" label-position="before-subscript" label="1" /]']) {
   assert.doesNotMatch(M.render(invalid).html,/blank-prefix-wrap/);
   assert.ok(M.render(invalid).warnings.length);
@@ -113,7 +137,7 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'<div id="prefixed-fixture">'+prefixHtml+'</div><div id="boxed-width-fixture"></div></div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'<div id="prefixed-fixture">'+prefixHtml+shapedHtml+'</div><div id="boxed-width-fixture"></div></div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
@@ -126,6 +150,13 @@ if(process.argv.includes('--browser')) (async()=>{
       assert.ok(prefixLayout.lineWidth>30);
       assert.equal(prefixLayout.wrapWhiteSpace,'nowrap');
       assert.ok(prefixLayout.labelSize<prefixLayout.lineSize && prefixLayout.font.includes('Kosugi'));
+      const box = await page.locator('#prefixed-fixture .blank-prefix-label-boxed').first().evaluate(sub=>{
+        const b=sub.getBoundingClientRect(),line=sub.nextElementSibling.getBoundingClientRect(),st=getComputedStyle(sub);
+        return {width:b.width,height:b.height,style:st.borderTopStyle,radius:st.borderTopLeftRadius,subBottom:b.bottom,lineBottom:line.bottom,labelRight:b.right,lineLeft:line.left};
+      });
+      assert.ok(box.width>0 && box.height>0 && box.style==='solid' && box.radius==='0px');
+      assert.ok(box.subBottom>box.lineBottom && box.labelRight<=box.lineLeft+1);
+
 
       for (const selector of ['.mark-number','.mark-blank-pair .blank-badge','.blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-underline)']) {
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));

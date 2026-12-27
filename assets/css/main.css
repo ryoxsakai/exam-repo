@@ -979,6 +979,13 @@ body.sortlist-dragging-touch .sort-item * {
   line-height: 0; vertical-align: sub; position: relative; top: .25em; margin-inline-end: .13em;
 }
 
+/* The original's tiny square prefix is not a full-size answer-sheet mark. */
+.blank-prefix-label-boxed {
+  display: inline-block; box-sizing: border-box; min-inline-size: 1.15em;
+  line-height: 1.05; text-align: center; padding-inline: .12em;
+  border: .5pt solid currentColor; border-radius: 0;
+}
+
 .blank-edge { flex: 0 0 .5em; text-align: center; }
 .blank-value { min-width: 1em; flex: 1; text-align: center; }
 @media print {
