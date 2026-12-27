@@ -191,8 +191,11 @@
 | 角括弧 | `[blank mode="bracket" label="1" /]` | `[　１　]` |
 | 丸括弧 | `[blank mode="parenthesis" label="10" /]` | `(　10　)`。別名 `parentheses` も可 |
 | 下線 | `[blank mode="underline" label="A" /]` | A の下に罫線 |
+| 下付き番号＋下線 | `[blank mode="underline" label="1" label-position="before-subscript" /]` | 下付きの１の直後に無記名の下線 |
 | 解説ラベル | `[blank mode="commentary" label="A" /]` | A（左列） |
 | 解答ラベル | `[blank mode="answer" label="A" /]` | A ― |
+
+下線空所の前に小さな下付き番号・英字がある場合は `label-position="before-subscript"` を使用します。下線自体は無記名、ラベルはKosugi太字・1桁数字と1文字英字は全角、2桁数字は半角です。通常・幅広い空所の英数字等1〜3文字を受け付け、ラベルと下線は分割せず表示します。段落全幅・別モードでは使用しません。囲み型 `[blank mode="underline" label-position="before-subscript"]1[/blank]` も有効です。
 
 解答では `[blank mode="answer" label="A" /] [circled label="1" /]` と入力すると「A ― ①」と表示します。`[blank mode="answer"]A[/blank]` も同じです。ラベルは枠なしの Kosugi 太字、本文の90%、最小幅2em。横棒は表示時に自動で付きます。解答モードはラベル必須、通常幅のみです。番号の振り直し時は対応する通常空所の番号に従います。詳細は [ANSWERS.md](ANSWERS.md) を参照してください。
 

@@ -970,6 +970,15 @@ body.sortlist-dragging-touch .sort-item * {
   min-height: 0; border: 0; overflow: visible;
 }
 .blank-badge.blank-underline { border-bottom: .6pt solid currentColor; }
+/* A subscript is outside the writing line and stays attached on wrapping. */
+.blank-prefix-wrap { display: inline-block; white-space: nowrap; text-indent: 0; vertical-align: baseline; }
+.blank-prefix-label {
+  font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Yu Gothic", sans-serif;
+  font-weight: 700; font-variant-numeric: tabular-nums; font-variant-east-asian: normal;
+  font-feature-settings: "palt" 0, "pkna" 0; letter-spacing: 0; font-size: .72em;
+  line-height: 0; vertical-align: sub; margin-inline-end: .13em;
+}
+
 .blank-edge { flex: 0 0 .5em; text-align: center; }
 .blank-value { min-width: 1em; flex: 1; text-align: center; }
 @media print {

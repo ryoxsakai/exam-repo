@@ -45,7 +45,7 @@
   var tagRules = {
     label: "value", ref: "type mode", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
-    blank: "size mode label", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode label label-position", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", continue: "", annotation: "",
@@ -405,10 +405,14 @@
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
         if (mode === "answer" && (!body.trim() || (a.size && a.size !== "normal"))) return null;
         if (mode === "commentary" && (!/^[\p{L}\p{N}]{1,3}$/u.test(body) || (a.size && a.size !== "normal"))) return null;
+        // A subscript before a numbered underline is independent of its writing line.
+        var prefixedUnderline = a["label-position"] === "before-subscript";
+        if ("label-position" in a && (!prefixedUnderline || mode !== "underline" ||
+            a.size === "full" || !/^[\p{L}\p{N}]{1,3}$/u.test(body))) return null;
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
         // Internal prefixes keep the existing wide/full and literal handling intact.
         var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173", answer: "\uE174", commentary: "\uE175" }[mode];
-        return "[[" + edge + prefix + (body || (edge ? " " : "　")) + edge + "]]";
+        return "[[" + edge + (prefixedUnderline ? "\uE17E" : prefix) + (body || (edge ? " " : "　")) + edge + "]]";
       case "note":
         if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
         return "##" + (a.id ? a.id + "@" : "") + body + (a.headword ? "|" + a.headword : "") + "::" + a.meaning + "##";
@@ -532,7 +536,7 @@
     var source = String(input == null ? "" : input);
     if (!/\[\/?[a-z]{3}/.test(source)) return source;
     var scan = maskedNotation(source);
-    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font|choice-columns)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font|value)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
+    var token = /\[(\/?)([a-z][a-z-]*)((?:[ \t]+(?:(?:[a-z]+|label-shape|label-font|label-position|choice-columns)="[^"\r\n]*"|type=“sec”|(?:label|size|mode|indent|label-shape|label-font|label-position|value)=“[^”\r\n]*”))*)[ \t]*(\/?)\]/g;
     var stack = [], out = "", last = 0, match;
     function warn(name, at) {
       if (warnings) warnings.push({ code: "invalid_tag", tag: name, offset: at });
@@ -576,9 +580,9 @@
       } else {
         var rest = raw.slice(name.length + 1, match[4] ? -2 : -1).trim();
         while (rest) {
-          var attr = rest.match(/^([a-z]+|label-shape|label-font|choice-columns)="([^"\r\n]*)"(?=\s|$)/);
+          var attr = rest.match(/^([a-z]+|label-shape|label-font|label-position|choice-columns)="([^"\r\n]*)"(?=\s|$)/);
           if (!attr && name === "underlined") attr = rest.match(/^(label|label-shape|label-font)=“([^”\r\n]*)”(?=\s|$)/);
-          if (!attr && (name === "blank" || name === "mark" || name === "order-slots" || name === "label")) attr = rest.match(/^([a-z]+)=“([^”\r\n]*)”(?=\s|$)/);
+          if (!attr && (name === "blank" || name === "mark" || name === "order-slots" || name === "label")) attr = rest.match(/^([a-z]+|label-position)=“([^”\r\n]*)”(?=\s|$)/);
           if (!attr && name === "paragraph") {
             var curvedType = rest.match(/^type=“sec”(?=\s|$)/);
             if (curvedType) attr = [curvedType[0], "type", "sec"];
@@ -879,6 +883,12 @@
     if (label[0] === "\uE174") {
       return '<span class="blank-answer"><span class="blank-answer-label">' +
         blankLabelHtml(label.slice(1), /^[A-Za-z]$/.test(label.slice(1))) + '</span><span class="blank-answer-separator">―</span></span>';
+    }
+    if (label[0] === "\uE17E") {
+      var prefixLabel = label.slice(1).normalize("NFKC");
+      return '<span class="blank-prefix-wrap"><sub class="blank-prefix-label">' +
+        blankLabelHtml(prefixLabel, /^[A-Za-z]$/.test(prefixLabel)) + '</sub>' +
+        blankHtml("\uE173　", suffix) + '</span>';
     }
     var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
