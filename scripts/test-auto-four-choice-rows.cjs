@@ -54,6 +54,19 @@ for (const file of ['markup.js','markup-20261115asterisk.js']) {
  assert.equal(count(M.render('空欄[[1]] ((A)) one ((B)) two ((C)) three ((D)) four\n空欄[[2]] ((a)) one ((b)) two ((c)) three ((d)) four').html,/class="exam-blank-choice-row"/g),2);
  assert.equal(count(M.render('[question]問1[/question] [aligned-choices /] ((ア)) one ((イ)) two ((ウ)) three ((エ)) four').html,/class="exam-blank-choice-row"/g),1);
  assert.equal(count(M.render('[mark label="1" /]① one ② two ③ three ④ four').html,/class="exam-blank-choice-row"/g),1);
+ // Error identification prose can begin directly after a question number.
+ // It contains four underlined parts, not a list of selectable items.
+ const errorProse='{{3}} ((a)) __Walk fast__ along the road ((b)) __makes__ a person ((c)) __feel better__ if they ((d)) __do it daily__.';
+ for(const prose of [errorProse,errorProse.replace('{{3}}','[question]問7[/question]'),errorProse.replace(/ \(\(([bcd])\)\)/g,'\n(($1))'),errorProse.replace(/__([^_]+)__/g,'[underlined]$1[/underlined]')]){
+   const rendered=M.render(prose,{section:'問題'}).html;
+   assert.equal(count(rendered,/class="exam-blank-choice-row"/g),0,prose);
+   assert.ok(count(rendered,/<u>/g)>=4,prose);
+   assert.deepEqual(Array.from(rendered.matchAll(/choice-label-text">([^<]+)<\/span>/g),m=>m[1]),["ⓐ","ⓑ","ⓒ","ⓓ"],prose);
+ }
+ // A real option that happens to contain an underlined word remains a choice.
+ assert.equal(count(M.render(row(mark(4),['__first__','second','third','fourth']),{section:'問題'}).html,/class="exam-blank-choice-row"/g),1);
+ assert.equal(count(M.render('[question]問1[/question] [aligned-choices /] ((a)) __first__ ((b)) __second__ ((c)) __third__ ((d)) __fourth__',{section:'問題'}).html,/class="exam-blank-choice-row"/g),1);
+
 }
 if(!process.argv.includes('--browser')){console.log('PASS structural auto-choice tests');process.exit(0);}
 const {chromium}=require('../panel/node_modules/playwright');
@@ -80,6 +93,12 @@ const {chromium}=require('../panel/node_modules/playwright');
     return {rows:groups.length,long:block.classList.contains('exam-choice-long'),cols:getComputedStyle(groups[0]).gridTemplateColumns.split(' ').length,
      starts:groups.map(g=>[...g.children].map(x=>Math.round(x.getBoundingClientRect().x*100)/100)),
      noClip:groups.every(g=>g.scrollWidth<=g.clientWidth+1&&[...g.children].every(x=>x.scrollWidth<=x.clientWidth+1)),
+     gaps:[...block.querySelectorAll('.exam-blank-choice-row')].map(r=>{
+       const badge=r.querySelector('.exam-blank-choice-ref'), choice=r.querySelector('.exam-blank-choice-options');
+       const range=document.createRange(); range.selectNodeContents(badge);
+       const right=Math.max(...[...range.getClientRects()].map(x=>x.right),badge.getBoundingClientRect().left);
+       return (choice.getBoundingClientRect().left-right)/parseFloat(getComputedStyle(r).fontSize);
+     }),
      markClear:[...block.querySelectorAll('.exam-blank-choice-row')].every(r=>{
        const badge=r.querySelector('.exam-blank-choice-ref'), choice=r.querySelector('.exam-blank-choice-options');
        return Math.max(...[...badge.children].map(x=>x.getBoundingClientRect().right),badge.getBoundingClientRect().left)<=choice.getBoundingClientRect().left+1;
@@ -90,6 +109,7 @@ const {chromium}=require('../panel/node_modules/playwright');
  for(let i=0;i<3;i++)for(const group of measurements[i]){
   assert.equal(group.cols,(group.long?[2,1,1]:[4,2,1])[i],JSON.stringify(group));
   assert(group.noClip && group.markClear,JSON.stringify(group));
+  assert(group.gaps.every(g=>g>=.85 && g<=1.20),JSON.stringify(group));
   assert(group.starts.every(s=>JSON.stringify(s)===JSON.stringify(group.starts[0])),JSON.stringify(group));
  }
  await page.locator('#screen').evaluate(e=>e.style.width='390px');
