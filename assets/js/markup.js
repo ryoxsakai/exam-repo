@@ -1644,6 +1644,42 @@
     prefix.choices = choices;
     return prefix;
   }
+  // A complete four-choice row may be stored with hard line breaks between
+  // choices. Join only consecutive explicit choice lines, never prose or a
+  // fifth option. No source text is rewritten or re-numbered.
+  function blankChoiceRowAt(lines, start) {
+    var text = lines[start].trim(), row = blankChoiceRow(text), end = start + 1;
+    var leading = /^(?:[（(]{2}[^()（）\[\]\r\n]{1,8}[）)]{2}|[①-⑳Ⓐ-Ⓩⓐ-ⓩ㋐-㋾])[ \t\u3000]+/u;
+    function nextNonempty(i) {
+      while (i < lines.length && !lines[i].trim()) i++;
+      return i;
+    }
+    function continuation(i) {
+      if (i >= lines.length) return false;
+      var line = lines[i].trim(), first = leading.exec(line);
+      return !!first && !leading.test(line.slice(first[0].length)) && !blankChoiceRow(line);
+    }
+    if (row) return continuation(nextNonempty(end)) ? null : {row:row,end:end};
+    var first = /(^|(?<=[ \t\u3000\]})）]))(?:[（(]{2}[^()（）\[\]\r\n]{1,8}[）)]{2}|[①-⑳Ⓐ-Ⓩⓐ-ⓩ㋐-㋾])[ \t\u3000]+/u.exec(text);
+    // The first line must be the row's semantic label, optionally followed by
+    // one or more options. Ordinary question stems and wrapped prose stay put.
+    var candidate = first ? text.slice(0,first.index).trim() : text;
+    if (first && first.index === 0 && leading.test(text.slice(first[0].length))) candidate = first[0].trim();
+    if (!fourChoicePrefix(candidate)) return null;
+    for (var count=0; count<4; count++) {
+      var next = nextNonempty(end);
+      if (!continuation(next)) return null;
+      text += " " + lines[next].trim();
+      end = next + 1;
+      row = blankChoiceRow(text);
+      if (row) {
+        if (continuation(nextNonempty(end))) return null;
+        row.multiline = true;
+        return {row:row,end:end};
+      }
+    }
+    return null;
+  }
   function choiceLabelWidth(row) {
     if (row.legacy) return 5.4;
     var ref = row.ref, heading = row.heading;
@@ -2388,19 +2424,21 @@
 
       var allowAutoChoices = !opts || (!opts.commentary && !opts.zenyaku &&
         (!opts.section || !/解答|正答|答案|解説|講評|全訳|和訳|訳文|注釈|語注|出典/.test(opts.section)));
-      var blankRow = allowAutoChoices ? blankChoiceRow(trimmed) : null;
-      if (blankRow) {
-        var blankRows = [blankRow], blankRowNext = i + 1;
+      var firstChoiceRow = allowAutoChoices ? blankChoiceRowAt(lines,i) : null;
+      if (firstChoiceRow) {
+        var blankRow = firstChoiceRow.row;
+        var blankRows = [blankRow], blankRowNext = firstChoiceRow.end;
         // Adjacent complete rows remain one grid even with ordinary empty lines.
         // A text/section boundary or a new hierarchy level always ends the group.
         while (blankRowNext < lines.length) {
           var rowAt = blankRowNext;
           while (rowAt < lines.length && !lines[rowAt].trim()) rowAt++;
-          var nextBlankRow = rowAt < lines.length && blankChoiceRow(lines[rowAt]);
+          var nextResult = rowAt < lines.length && blankChoiceRowAt(lines,rowAt);
+          var nextBlankRow = nextResult && nextResult.row;
           if (!nextBlankRow || nextBlankRow.level !== blankRow.level ||
               (questionGroups.length && !!nextBlankRow.heading !== !!blankRow.heading) || nextBlankRow.legacy !== blankRow.legacy) break;
           blankRows.push(nextBlankRow);
-          blankRowNext = rowAt + 1;
+          blankRowNext = nextResult.end;
         }
         if (blankRows.length >= 2 || blankRow.heading || !blankRow.legacy || blankRow.explicit) {
           if (blankRows.some(function(row){return !!row.heading;})) closeQuestionGroups(blankRow.level);
@@ -2410,7 +2448,7 @@
             });
           });
           var longChoices = blankRows.some(function(row){
-            return row.choices.some(function(choice){return choice.length > 55 || choice.split(/\s+/).length > 7;});
+            return row.choices.some(function(choice){return choice.length > 55 || choice.split(/\s+/).length > 7 || (row.multiline && choice.length > 20);});
           });
           var gutter = Math.max.apply(null, blankRows.map(choiceLabelWidth));
           var hierarchy = blankRow.heading && blankRow.level > 1 ? ' question-subgroup question-subgroup-level-' + blankRow.level : '';
