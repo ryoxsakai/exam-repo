@@ -13,8 +13,8 @@ for (const file of ['markup.js','markup-20261115asterisk.js']) {
   assert.match(legacy.html,/exam-blank-choice-row/);
   const implicit = render('空欄[[1]] ((A)) first　((B)) second　((C)) third　((D)) fourth\n空欄[[2]] ((A)) one　((B)) two　((C)) three　((D)) four');
   assert.equal((implicit.html.match(/class="exam-blank-choice-row"/g)||[]).length,2);
+  assert.match(render(group.replaceAll("[aligned-choices /] ", "")).html,/exam-blank-choice-row/);
   for(const invalid of [
-    group.split('\n')[0].replace('[aligned-choices /] ',''),
     group.split('\n')[0].replace('label="3"','label="2"'),
     group.split('\n')[0].replace('(A):','A):')
   ]) assert.doesNotMatch(render(invalid).html,/exam-blank-choice-row/);

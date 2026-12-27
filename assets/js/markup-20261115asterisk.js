@@ -1575,33 +1575,91 @@
     cells.push(buf.trim());
     return cells;
   }
-  // Repeated four-option blanks are one visually aligned block. Require
-  // an explicit heading or blank reference and an exact four-option sequence to avoid prose.
+  // Detect complete, compact four-option rows from their structure, not the
+  // particular university or numbering convention. The first choice must
+  // directly follow a label (not a sentence or an ordinary in-text reference).
+  function fourChoicePrefix(prefix) {
+    var heading = questionTag(prefix);
+    var rest = heading ? prefix.slice(heading.raw.length).trim() : prefix;
+    var explicit = /\[aligned-choices \/\]$/.test(rest);
+    if (explicit) rest = rest.replace(/\s*\[aligned-choices \/\]$/, "").trim();
+    var padded = rest.replace(/^@@\s*/, "");
+    var boxed = /^(?:空[欄所]\s*)?(?:\[\[(?:[\uE170-\uE173])?[\p{L}\p{N}]{1,3}\]\]|[（(]\s*\[\[\uE170[0-9０-９]{1,3}\]\]\s*[）)])$/u;
+    var marked = boxed.test(padded);
+    // Explicit semantic question tags can carry arbitrary labels. Reject only
+    // malformed bracket pairs, and avoid interpreting a question stem as a label.
+    if (heading) {
+      var h = heading.label.trim(), openBrackets = "（(［[【〔〈《", closeBrackets = "）)］]】〕〉》", stack = [];
+      for (var ch of h) {
+        var opening = openBrackets.indexOf(ch), closing = closeBrackets.indexOf(ch);
+        if (opening >= 0) stack.push(opening);
+        if (closing >= 0 && stack.pop() !== closing) return null;
+      }
+      if (stack.length) return null;
+      if (padded && !marked) return null;
+      return { ref: padded, heading: heading, level: heading.level, explicit: explicit, legacy: false };
+    }
+    if (marked) return { ref: padded, heading: null, level: 1, explicit: explicit,
+      legacy: /^空[欄所]/.test(padded) };
+    // Other explicitly tagged labels and compact untagged numbering forms.
+    // Preserve their original typography; they do not acquire a new badge.
+    var tagLabel = /^(?:[（(]{2}[^()（）\[\]\r\n]{1,3}[）)]{2}|[①-⑳Ⓐ-Ⓩⓐ-ⓩ㋐-㋾]|\[label [^\]\r\n]+\/\]|\[ref(?: [^\]\r\n]+)?\][^\[\]\r\n]{1,24}\[\/ref\]|\[circled\][^\[\]\r\n]{1,3}\[\/circled\])$/u;
+    var numberPrefix = /^(?:設問|小問|問|空欄|空所|番号|Question|Part|Section|Item|Q\.?|No\.)\s*/i;
+    var plain = padded.normalize("NFKC").trim().replace(numberPrefix, "");
+    var delimiters = plain.match(/^([([{【〔〈《])(.+)([)\]}】〕〉》])(?:[:.])?$/u);
+    if (delimiters && "([{【〔〈《".indexOf(delimiters[1]) === ")]}】〕〉》".indexOf(delimiters[3])) plain = delimiters[2].replace(numberPrefix, "");
+    else plain = plain.replace(/[.):：．]$/, "");
+    var label = /^(?:(?:[0-9]+|[A-Za-z]|[IVXLCDMivxlcdm]{1,6}|[ぁ-ゖァ-ヺ一二三四五六七八九十])(?:[-.][0-9A-Za-z]+|[A-Za-z][0-9]+|[0-9]+[A-Za-z])?|[A-Za-z][0-9]{1,3}|[0-9]{1,3}[A-Za-z]|[①-⑳㉑-㉟㊱-㊿Ⓐ-Ⓩⓐ-ⓩ㋐-㋾])$/u;
+    if (!tagLabel.test(padded) && !(padded.length <= 24 && label.test(plain)) && !(explicit && padded && padded.length <= 24)) return null;
+    return {ref: padded, heading: null, level: 1, explicit: explicit, legacy: false };
+  }
   function blankChoiceRow(line) {
-    var ref = line.trim().match(/^(空欄[ \t\u3000]*\[\[[^\[\]\r\n]{1,12}\]\])[ \t\u3000]+/);
-    var heading = null, start = ref ? ref[0].length : 0;
-    if (!ref) {
-      heading = questionTag(line.trim());
-      if (!heading || !/^(?:(?:問[ \t]?)?[0-9０-９]{1,3}|(?:[A-Za-zＡ-Ｚａ-ｚ]|\([A-Za-zＡ-Ｚａ-ｚ]\))[:.]?)$/.test(heading.label.trim())) return null;
-      var prefix = line.trim().slice(heading.raw.length).match(/^[ \t\u3000]*\[aligned-choices \/\][ \t\u3000]+/);
-      if (!prefix) return null;
-      start = heading.raw.length + prefix[0].length;
+    var text = line.trim(), marker = /(^|(?<=[ \t\u3000\]})）]))(?:[（(]{2}([^()（）\[\]\r\n]{1,8})[）)]{2}|([①②③④ⒶⒷⒸⒹⓐⓑⓒⓓ㋐㋑㋒㋓]))[ \t\u3000]+/gu;
+    var matches = [], m;
+    while ((m = marker.exec(text))) matches.push({index: m.index, end: marker.lastIndex, label: m[2] || m[3].normalize("NFKC")});
+    if (matches.length !== 4 && matches.length !== 5) return null;
+    var labels = [], choices = [], prev = null, prefix = null;
+    if (matches[0].index === 0 && matches.length === 5) {
+      // A circled number can itself be the row label. The following complete
+      // sequence makes this unambiguous without changing the numbered marker.
+      prefix = fourChoicePrefix(text.slice(0, matches[0].end).trim());
+      matches.shift();
+    } else {
+      prefix = fourChoicePrefix(text.slice(0, matches[0].index).trim());
     }
-    var options = line.trim().slice(start);
-    var marker = heading ? /(^|[ \t\u3000]+)\(\(([A-Za-z1-4])\)\)[ \t\u3000]+/g :
-      /(^|[ \t\u3000]+)\(\(([A-Za-z])\)\)[ \t\u3000]+/g;
-    var choices = [], labels = [], prev = null, m;
-    while ((m = marker.exec(options))) {
-      if (!prev && m.index !== 0) return null;
-      if (prev) choices.push(options.slice(prev, m.index).trim());
-      labels.push(m[2]);
-      prev = marker.lastIndex;
+    if (!prefix || matches.length !== 4) return null;
+    matches.forEach(function(match) {
+      if (prev !== null) choices.push(text.slice(prev, match.index).trim());
+      labels.push(match.label);
+      prev = match.end;
+    });
+    if (!prefix || labels.length !== 4) return null;
+    var sequence = labels.map(function (v) { return v.normalize("NFKC").toUpperCase(); }).join("");
+    var romanSequence = labels.map(function(v){return v.normalize("NFKC").toUpperCase();}).join(",") === "I,II,III,IV";
+    if (!/^(1234|ABCD|アイウエ|あいうえ)$/.test(sequence) && !romanSequence) return null;
+    choices.push(text.slice(prev).trim());
+    if (choices.some(function (choice) { return !choice ||
+      /\(\([^()]+\)\)|[①②③④ⒶⒷⒸⒹⓐⓑⓒⓓ㋐㋑㋒㋓]/u.test(choice); })) return null;
+    prefix.labels = labels;
+    prefix.choices = choices;
+    return prefix;
+  }
+  function choiceLabelWidth(row) {
+    if (row.legacy) return 5.4;
+    var ref = row.ref, heading = row.heading;
+    var width = heading ? Array.from(questionLabel(heading.label)).reduce(function(total, c){
+      return total + (/\s/.test(c) ? .35 : /[\x21-\x7e]/.test(c) ? .58 : 1);
+    }, heading.outline ? .6 : 0) : 0;
+    if (heading && heading.markLook) width = 3.1;
+    if (ref) {
+      var badge = /^\[\[\uE170/.test(ref) || /^[（(]\s*\[\[\uE170/.test(ref);
+      var refWidth = badge ? (/^[（(]/.test(ref) ? 4.2 : 3.1) :
+        /^\[\[/.test(ref) ? 3.4 : Array.from(questionLabel(ref.replace(/\[label value="([^"]+)"\/\]/g, "$1").replace(/\[[^\]]+\]/g, "") || "AAA")).reduce(function(total,c){
+          return total + (/\s/.test(c) ? .35 : /[\x21-\x7e]/.test(c) ? .58 : 1);
+        },.5);
+      width += refWidth + (heading ? .4 : 0);
     }
-    var sequence = labels.join("").toUpperCase();
-    if (sequence !== "ABCD" && !(heading && sequence === "1234")) return null;
-    choices.push(options.slice(prev).trim());
-    if (choices.some(function (choice) { return !choice || (heading ? /\(\([A-Za-z1-4]\)\)/ : /\(\([A-Za-z]\)\)/).test(choice); })) return null;
-    return { ref: ref ? ref[1] : "", heading: heading, labels: labels, choices: choices };
+    return Math.max(3, Math.ceil((width + .15)*10)/10);
   }
 
   // セル全体が ((1)) から順に続く選択肢一覧のときだけ、個別に組版する。
@@ -2328,17 +2386,42 @@
         }
       }
 
-      var blankRow = blankChoiceRow(trimmed);
+      var allowAutoChoices = !opts || (!opts.commentary && !opts.zenyaku &&
+        (!opts.section || !/解答|正答|答案|解説|講評|全訳|和訳|訳文|注釈|語注|出典/.test(opts.section)));
+      var blankRow = allowAutoChoices ? blankChoiceRow(trimmed) : null;
       if (blankRow) {
-        var blankRows = [blankRow], blankRowNext = i + 1, nextBlankRow;
-        while (blankRowNext < lines.length && (nextBlankRow = blankChoiceRow(lines[blankRowNext])) && !!nextBlankRow.heading === !!blankRow.heading) {
+        var blankRows = [blankRow], blankRowNext = i + 1;
+        // Adjacent complete rows remain one grid even with ordinary empty lines.
+        // A text/section boundary or a new hierarchy level always ends the group.
+        while (blankRowNext < lines.length) {
+          var rowAt = blankRowNext;
+          while (rowAt < lines.length && !lines[rowAt].trim()) rowAt++;
+          var nextBlankRow = rowAt < lines.length && blankChoiceRow(lines[rowAt]);
+          if (!nextBlankRow || nextBlankRow.level !== blankRow.level ||
+              (questionGroups.length && !!nextBlankRow.heading !== !!blankRow.heading) || nextBlankRow.legacy !== blankRow.legacy) break;
           blankRows.push(nextBlankRow);
-          blankRowNext++;
+          blankRowNext = rowAt + 1;
         }
-        if (blankRows.length >= 2 || blankRow.heading) {
-          html += '<div class="exam-blank-choice-block' + (blankRow.heading ? ' exam-numbered-choice-block' : '') + '" role="list">' + blankRows.map(function (row) {
+        if (blankRows.length >= 2 || blankRow.heading || !blankRow.legacy || blankRow.explicit) {
+          if (blankRows.some(function(row){return !!row.heading;})) closeQuestionGroups(blankRow.level);
+          var wide = blankRows.some(function(row){
+            return row.choices.some(function(choice) {
+              return choice.split(/\s+/).some(function(word){return word.length > 10;});
+            });
+          });
+          var longChoices = blankRows.some(function(row){
+            return row.choices.some(function(choice){return choice.length > 55 || choice.split(/\s+/).length > 7;});
+          });
+          var gutter = Math.max.apply(null, blankRows.map(choiceLabelWidth));
+          var hierarchy = blankRow.heading && blankRow.level > 1 ? ' question-subgroup question-subgroup-level-' + blankRow.level : '';
+          html += '<div class="exam-blank-choice-block' + (blankRow.legacy ? '' : ' exam-numbered-choice-block exam-auto-choice-block') +
+            (wide && !blankRow.legacy ? ' exam-choice-wide' : '') +
+            (longChoices && !blankRow.legacy ? ' exam-choice-long' : '') +
+            (gutter > 8.5 && !blankRow.legacy ? ' exam-choice-stacked-label' : '') + hierarchy +
+            '" style="--choice-label-width:' + gutter + 'em" role="list">' + blankRows.map(function (row) {
+            var badge = (row.heading ? questionBadge(row.heading) : "") + (row.ref ? inline(row.ref, footnotes) : "");
             return '<div class="exam-blank-choice-row" role="listitem"><span class="exam-blank-choice-ref">' +
-              (row.heading ? questionBadge(row.heading) : inline(row.ref, footnotes)) + '</span><div class="exam-blank-choice-options">' +
+              badge + '</span><div class="exam-blank-choice-options">' +
               row.choices.map(function (choice, n) {
                 return '<span class="exam-blank-choice-option">' + inline("((" + row.labels[n] + "))", footnotes) +
                   '<span class="exam-blank-choice-text">' + inline(choice, footnotes) + '</span></span>';
