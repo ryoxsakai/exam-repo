@@ -19,6 +19,13 @@ const children=[
   row('[question level="3"]（ⅰ）[/question]'),
   row('[question level="3"]（ⅱ）[/question]')
 ];
+const multiline=[
+ row(mark(20),['one','two','three','four']),
+ mark(21)+' ((1)) a longer option with several words\n((2)) the second option\n((3)) the third option\n((4)) the fourth option',
+ '[question]問22[/question]\n((1)) first\n\n((2)) second\n((3)) third\n((4)) fourth',
+ '① ((1)) first\n((2)) second\n((3)) third\n((4)) fourth',
+ row(paren(23),['one','two','three','four'])
+].join('\n');
 const separated=examples.join('\n\n')+'\nAn ordinary passage.\n\n'+children.join('\n');
 for (const file of ['markup.js','markup-20261115asterisk.js']) {
  const M=require(path.join(root,'assets/js',file));
@@ -41,6 +48,9 @@ for (const file of ['markup.js','markup-20261115asterisk.js']) {
  ]) assert.equal(count(M.render(s,{section:'問題'}).html,/class="exam-blank-choice-row"/g),0,s);
  for (const section of ['解答','解答例','正答','解説','全訳','和訳','注釈','出典']) assert.equal(count(M.render(examples.join('\n'),{section,commentary:section==='解説',zenyaku:section==='全訳'}).html,/class="exam-blank-choice-row"/g),0);
  assert.equal(count(M.render(examples.join('\n'),{section:'選択肢'}).html,/class="exam-blank-choice-row"/g),examples.length);
+ assert.equal(count(M.render(multiline,{section:"問題"}).html,/class="exam-blank-choice-row"/g),5);
+ assert.equal(count(M.render(multiline,{section:"問題"}).html,/class="exam-blank-choice-block/g),1);
+ for(const s of [mark(1)+" ((1)) one\n((2)) two\n((3)) three\n((4)) four\n((5)) five", mark(1)+" ((1)) one\n((2)) two\nordinary prose\n((3)) three\n((4)) four", row(mark(1))+"\n((5)) five", "[question]問1[/question] a sentence stem\n((1)) one\n((2)) two\n((3)) three\n((4)) four"]) assert.equal(count(M.render(s,{section:"問題"}).html,/class="exam-blank-choice-row"/g),0,s);
  assert.equal(count(M.render('空欄[[1]] ((A)) one ((B)) two ((C)) three ((D)) four\n空欄[[2]] ((a)) one ((b)) two ((c)) three ((d)) four').html,/class="exam-blank-choice-row"/g),2);
  assert.equal(count(M.render('[question]問1[/question] [aligned-choices /] ((ア)) one ((イ)) two ((ウ)) three ((エ)) four').html,/class="exam-blank-choice-row"/g),1);
  assert.equal(count(M.render('[mark label="1" /]① one ② two ③ three ④ four').html,/class="exam-blank-choice-row"/g),1);
@@ -58,7 +68,7 @@ const {chromium}=require('../panel/node_modules/playwright');
   const f=path.resolve(root,rel);return fs.existsSync(f)?route.fulfill({contentType:rel.endsWith('.css')?'text/css':'application/javascript',body:fs.readFileSync(f)}):route.fulfill({status:404,body:''});
  });
  await page.goto(origin);
- const actual=process.env.EXAM_AUTO_CHOICE_FIXTURE ? JSON.parse(fs.readFileSync(process.env.EXAM_AUTO_CHOICE_FIXTURE,'utf8')) : examples.slice(0,5).join('\n');
+ const actual=process.env.EXAM_AUTO_CHOICE_FIXTURE ? JSON.parse(fs.readFileSync(process.env.EXAM_AUTO_CHOICE_FIXTURE,'utf8')) : multiline;
  const measurements=await page.evaluate(({examples,children,actual})=>{
   const screen=document.querySelector('#screen');
   screen.innerHTML=[examples.join('\n\n'),children.join('\n'),actual].map(t=>'<section>'+Markup.render(t,{section:'問題'}).html+'</section>').join('');
@@ -67,7 +77,7 @@ const {chromium}=require('../panel/node_modules/playwright');
    screen.style.width=width+'px';
    return [...screen.querySelectorAll('.exam-blank-choice-block')].map(block=>{
     const groups=[...block.querySelectorAll('.exam-blank-choice-options')];
-    return {rows:groups.length,cols:getComputedStyle(groups[0]).gridTemplateColumns.split(' ').length,
+    return {rows:groups.length,long:block.classList.contains('exam-choice-long'),cols:getComputedStyle(groups[0]).gridTemplateColumns.split(' ').length,
      starts:groups.map(g=>[...g.children].map(x=>Math.round(x.getBoundingClientRect().x*100)/100)),
      noClip:groups.every(g=>g.scrollWidth<=g.clientWidth+1&&[...g.children].every(x=>x.scrollWidth<=x.clientWidth+1)),
      markClear:[...block.querySelectorAll('.exam-blank-choice-row')].every(r=>{
@@ -78,7 +88,7 @@ const {chromium}=require('../panel/node_modules/playwright');
   });
  },{examples,children,actual});
  for(let i=0;i<3;i++)for(const group of measurements[i]){
-  assert.equal(group.cols,[4,2,1][i],JSON.stringify(group));
+  assert.equal(group.cols,(group.long?[2,1,1]:[4,2,1])[i],JSON.stringify(group));
   assert(group.noClip && group.markClear,JSON.stringify(group));
   assert(group.starts.every(s=>JSON.stringify(s)===JSON.stringify(group.starts[0])),JSON.stringify(group));
  }
@@ -86,7 +96,8 @@ const {chromium}=require('../panel/node_modules/playwright');
  if(process.env.EXAM_AUTO_CHOICE_SCREENSHOT) await page.locator('#screen > section').last().screenshot({path:process.env.EXAM_AUTO_CHOICE_SCREENSHOT});
  await page.emulateMedia({media:'print'});
  const ordinary=await page.pdf({format:'A4',printBackground:true});assert(ordinary.subarray(0,4).toString()==='%PDF');
- assert.equal(await page.locator('#print-area .exam-blank-choice-options').count(),actual.split('\n').length);
+ const expectedRows=process.env.EXAM_AUTO_CHOICE_ROWS ? Number(process.env.EXAM_AUTO_CHOICE_ROWS) : 5;
+ assert.equal(await page.locator('#print-area .exam-blank-choice-options').count(),expectedRows);
  await page.emulateMedia({media:'screen'});
  const booklet=await page.evaluate(async()=>{
   const frame=await PrintBooklet.prepare(document.querySelector('#print-area'),{answerLeft:false,pageNumbers:true});
@@ -94,7 +105,7 @@ const {chromium}=require('../panel/node_modules/playwright');
   return rows.map(g=>({count:g.children.length,cols:frame.contentWindow.getComputedStyle(g).gridTemplateColumns.split(' ').length,
    starts:[...g.children].map(x=>Math.round((x.getBoundingClientRect().x-g.getBoundingClientRect().x)*100)/100),clip:g.scrollWidth>g.clientWidth+1}));
  });
- assert.equal(booklet.length,actual.split('\n').length);assert(booklet.every(g=>g.count===4&&g.cols>=2&&!g.clip&&JSON.stringify(g.starts)===JSON.stringify(booklet[0].starts)),JSON.stringify(booklet));
+ assert.equal(booklet.length,expectedRows);assert(booklet.every(g=>g.count===4&&g.cols>=2&&!g.clip&&JSON.stringify(g.starts)===JSON.stringify(booklet[0].starts)),JSON.stringify(booklet));
  console.log('PASS auto choice rows: actual width 4/2/1 columns, shared positions, no clipping, screen/ordinary/PagedJS');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
