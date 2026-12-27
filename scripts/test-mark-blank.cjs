@@ -20,7 +20,7 @@ const newAnswers = '[blank mode="answer" label="A" /] [circled label="1" /]\n[bl
 const answerHtml = ctx.qa.renderOptimizedAnswers(newAnswers,{});
 for (const rendered of [answerHtml, M.render(newAnswers).html, ctx.qa.renderOptimizedAnswers('{{問1}} '+newAnswers,{})]) {
   assert.equal((rendered.match(/blank-answer-separator">―/g)||[]).length,2);
-  assert.match(rendered,/A<\/span>.*①.*ア<\/span>.*however/s);
+  assert.match(rendered,/Ａ<\/span>.*①.*ア<\/span>.*however/s);
   assert.doesNotMatch(rendered,/[\uE170-\uE174]|\[blank/);
 }
 assert.equal((answerHtml.match(/class="print-answer-item"/g)||[]).length,2);
@@ -65,13 +65,32 @@ const boxedPrintExam = {questions:[{question_number:1,problem_text:'{{本文}}\n
 const boxedPrintHtml = ctx.qa.buildPrintHtml(boxedPrintExam,{side:'question',renumber:false});
 assert.deepEqual(boxedWidthValues(boxedPrintHtml), boxedWidthExpected);
 assert.equal(boxedPrintExam.questions[0].problem_text,'{{本文}}\n'+boxedWidthInput);
-assert.match(M.render('[[=A=]]').html,/blank-badge-line">A</);
-assert.match(M.render('[blank mode="underline" label="A" /]').html,/blank-value">A</);
+assert.match(M.render('[[=A=]]').html,/blank-badge-line">Ａ</);
+assert.match(M.render('[blank mode="underline" label="A" /]').html,/blank-value">Ａ</);
 const bracketWidthInput = '[blank mode="bracket" label="7" /] [blank mode="bracket" label="１２" /] [blank mode="bracket" label="12" /] [blank mode="bracket" label="A" /] [blank mode="bracket" label="a" /] [blank mode="bracket" label="((a))" /]';
 const bracketWidthHtml = M.render(bracketWidthInput).html;
 assert.deepEqual(Array.from(bracketWidthHtml.matchAll(/blank-value">([^<]+)<\/span>/g), match => match[1]), ['７','12','12','Ａ','ａ']);
 assert.match(bracketWidthHtml,/choice-inline.*ⓐ/);
-assert.match(M.render('[blank mode="parenthesis" label="12" /] [blank mode="parenthesis" label="A" /]').html,/blank-value">12<.*blank-value">A</s);
+assert.match(M.render('[blank mode="parenthesis" label="12" /] [blank mode="parenthesis" label="A" /]').html,/blank-value">12<.*blank-value">Ａ</s);
+const prefixed = ['1','10','３','１２','A','b','AB','ア'].map(label => '[blank mode="underline" label-position="before-subscript" label="'+label+'" /]').join(' ');
+const prefixHtml = M.render(prefixed).html;
+const labelValues = h => Array.from(h.matchAll(/blank-prefix-label">([^<]+)<\/sub>/g), m => m[1]);
+assert.deepEqual(labelValues(prefixHtml), ['１','10','３','12','Ａ','ｂ','AB','ア']);
+assert.equal((prefixHtml.match(/blank-badge blank-underline/g)||[]).length,8);
+assert.match(prefixHtml,/blank-prefix-wrap"><sub class="blank-prefix-label">１<\/sub><span class="blank-badge blank-underline">/);
+assert.doesNotMatch(prefixHtml,/\uE17E|\[blank /);
+assert.equal(M.strip(prefixed).trim(),'');
+assert.equal(M.render('[blank mode=“underline” label-position=“before-subscript”]1[/blank]').html,M.render('[blank mode="underline" label-position="before-subscript" label="1" /]').html);
+assert.match(M.render('[blank mode="underline" label-position="before-subscript" label="10" size="wide" /]').html,/blank-badge-wide blank-underline/);
+for (const invalid of ['[blank mode="bracket" label-position="before-subscript" label="1" /]', '[blank mode="underline" label-position="bad" label="1" /]', '[blank mode="underline" label-position="before-subscript" /]', '[blank mode="underline" size="full" label-position="before-subscript" label="1" /]']) {
+  assert.doesNotMatch(M.render(invalid).html,/blank-prefix-wrap/);
+  assert.ok(M.render(invalid).warnings.length);
+}
+const prefixedExam={questions:[{question_number:1,problem_text:'{{本文}}\nA '+prefixed+' B.'}]};
+for (const renumber of [false,true]) {
+  const h=ctx.qa.buildPrintHtml(prefixedExam,{side:'question',renumber});
+  assert.deepEqual(labelValues(h),['１','10','３','12','Ａ','ｂ','AB','ア']);
+}
 assert.equal(read('assets/js/markup.js'),read('assets/js/markup-20261115asterisk.js'));
 
 assert.match(M.render('[blank mode="bracket" size="wide" /]').html,/blank-badge-wide blank-bracket/);
@@ -94,11 +113,21 @@ if(process.argv.includes('--browser')) (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||undefined});
   try {
     const page=await browser.newPage();
-    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'<div id="boxed-width-fixture"></div></div></div></div>');
+    await page.setContent('<div id="print-area" style="display:block!important"><div class="print-doc"><div class="exam-doc">'+M.render('{{問1}} Test').html+html+answerHtml+bracketWidthHtml+'<div id="prefixed-fixture">'+prefixHtml+'</div><div id="boxed-width-fixture"></div></div></div></div>');
     await page.addStyleTag({content:read('assets/css/main.css')});
     for (const media of ['screen','print']) {
       await page.emulateMedia({media});
-      for (const selector of ['.mark-number','.mark-blank-pair .blank-badge','.blank-badge:not(.blank-bracket,.blank-parenthesis)']) {
+      const prefixLayout = await page.locator('#prefixed-fixture .blank-prefix-wrap').first().evaluate(el => {
+        const sub=el.querySelector('sub'), line=el.querySelector('.blank-underline'), a=sub.getBoundingClientRect(), b=line.getBoundingClientRect();
+        return { labelRight:a.right,lineLeft:b.left,labelBottom:a.bottom,lineBottom:b.bottom,lineWidth:b.width,wrapWhiteSpace:getComputedStyle(el).whiteSpace,labelSize:parseFloat(getComputedStyle(sub).fontSize),lineSize:parseFloat(getComputedStyle(line).fontSize),font:getComputedStyle(sub).fontFamily };
+      });
+      assert.ok(prefixLayout.labelRight<=prefixLayout.lineLeft+1);
+      assert.ok(prefixLayout.labelBottom>prefixLayout.lineBottom);
+      assert.ok(prefixLayout.lineWidth>30);
+      assert.equal(prefixLayout.wrapWhiteSpace,'nowrap');
+      assert.ok(prefixLayout.labelSize<prefixLayout.lineSize && prefixLayout.font.includes('Kosugi'));
+
+      for (const selector of ['.mark-number','.mark-blank-pair .blank-badge','.blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-underline)']) {
         const widths=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
         assert.ok(widths.length>=2 && widths[0]>0 && widths.every(w=>w===widths[0]), selector+': '+widths);
       }
