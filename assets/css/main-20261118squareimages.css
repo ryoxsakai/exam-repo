@@ -1180,7 +1180,7 @@ exam-word-bank.word-bank-boxed,
 }
 .exam-blank-choice-row {
   display: grid;
-  grid-template-columns: 5.4em minmax(0, 1fr);
+  grid-template-columns: var(--choice-label-width, 5.4em) minmax(0, 1fr);
   align-items: baseline;
   column-gap: .45em;
   margin: 0 0 .4em;
@@ -1188,9 +1188,11 @@ exam-word-bank.word-bank-boxed,
   page-break-inside: avoid;
   text-indent: 0;
 }
-.exam-numbered-choice-block .exam-blank-choice-row { grid-template-columns: 3em minmax(0, 1fr); }
+.exam-numbered-choice-block .exam-blank-choice-row { grid-template-columns: var(--choice-label-width, 3em) minmax(0, 1fr); }
 .exam-numbered-choice-block .exam-blank-choice-ref > .question-badge { margin-inline: 0; }
-.exam-blank-choice-ref { white-space: nowrap; }
+.exam-blank-choice-ref { white-space: nowrap; display: flex; align-items: baseline; gap: .3em; min-width: 0; }
+.exam-blank-choice-ref :is(.mark-number,.question-badge,.blank-parentheses) { margin-inline: 0; }
+.exam-blank-choice-ref .blank-parentheses > .mark-number { margin-inline: .15em; }
 .exam-blank-choice-options {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1211,6 +1213,26 @@ exam-word-bank.word-bank-boxed,
 @container (max-width: 16em) {
   .exam-blank-choice-options { grid-template-columns: minmax(0, 1fr); }
 }
+/* Long words need more space than four short options. All rows in the block
+   use the same tracks; switch as a group, never one row at a time. */
+@container (max-width: 42em) {
+  .exam-choice-wide .exam-blank-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 22em) {
+  .exam-choice-wide .exam-blank-choice-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Full-sentence choices use at most two tracks (one on a narrow page).
+   An unusually long explicit question label is stacked, not clipped. */
+.exam-choice-long .exam-blank-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 36em) {
+  .exam-choice-long .exam-blank-choice-options { grid-template-columns: minmax(0, 1fr); }
+}
+.exam-choice-stacked-label .exam-blank-choice-row {
+  grid-template-columns: minmax(0,1fr);
+  row-gap: .15em;
+}
+.exam-choice-stacked-label .exam-blank-choice-ref { white-space: normal; flex-wrap: wrap; }
 
 /* exam-shared:markup:end */
 
