@@ -1251,6 +1251,26 @@ exam-word-bank.word-bank-boxed,
 .exam-choice-stacked-label .exam-blank-choice-ref { white-space: normal; flex-wrap: wrap; }
 .exam-choice-stacked-label .exam-blank-choice-ref .question-badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 
+/* Keep one full-em between a row's visible label and its first option.
+   A shared intrinsic-width track keeps numbered, marked and mixed labels
+   aligned without reserving an arbitrary empty gutter. Long labels retain
+   their stacked layout; the older-browser fallback keeps the existing
+   measured track but right-aligns each label against the same 1em gap. */
+.exam-blank-choice-block:not(.exam-choice-stacked-label) > .exam-blank-choice-row { column-gap: 1em; }
+.exam-blank-choice-block:not(.exam-choice-stacked-label) .exam-blank-choice-ref { justify-content: flex-end; }
+@supports (grid-template-columns: subgrid) {
+  .exam-blank-choice-block:not(.exam-choice-stacked-label) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 1em;
+  }
+  .exam-blank-choice-block:not(.exam-choice-stacked-label) > .exam-blank-choice-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: 1em;
+  }
+}
+
 /* exam-shared:markup:end */
 
 .exam-section-title {

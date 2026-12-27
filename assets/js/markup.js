@@ -1662,6 +1662,13 @@
     var romanSequence = labels.map(function(v){return v.normalize("NFKC").toUpperCase();}).join(",") === "I,II,III,IV";
     if (!/^(1234|ABCD|アイウエ|あいうえ)$/.test(sequence) && !romanSequence) return null;
     choices.push(text.slice(prev).trim());
+    // Error-identification prose has four inline labels attached to underlined
+    // spans, not four separate options. A heading followed by the first label
+    // can otherwise look exactly like a compact four-choice row. Keep its
+    // sentence flow; explicit aligned-choices still permits intentional lists.
+    if (!prefix.explicit && choices.every(function (choice) {
+      return /^(?:\uE17D)?(?:__[^_]+__|==[^=]+==|~~[^~]+~~|\[underlined(?:\s|\]))/.test(choice);
+    })) return null;
     if (choices.some(function (choice) { return !choice ||
       /\(\([^()]+\)\)|[①②③④ⒶⒷⒸⒹⓐⓑⓒⓓ㋐㋑㋒㋓]/u.test(choice); })) return null;
     prefix.labels = labels;
