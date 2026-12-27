@@ -8,7 +8,7 @@ const examples=[
   row(mark(1)),row(paren(2),['simple','second','found','ignored']),
   row('[question]問3[/question]',['at','off','out','up']),row('[question badge="outline"]ア[/question]'),
   row('[blank label="B" mode="bracket" /]'),row('（C）:'),row('No. 12'),
-  row('[label value="D" /]'),row('[ref](ア)[/ref]'),row('[circled label="a" /]'),
+  row('[label value="ABCD" /]'),row('[ref](ア)[/ref]'),row('[circled label="a" /]'),
   row('((2))'),row('①'),row('[question]問10[/question] '+paren(17)),row('【12-B】')
 ];
 const children=[
@@ -39,7 +39,8 @@ for (const file of ['markup.js','markup-20261115asterisk.js']) {
   '`'+row(mark(3))+'`',
   '[question](A):[/question] prose followed by ((1)) first ((2)) second ((3)) third ((4)) fourth'
  ]) assert.equal(count(M.render(s,{section:'問題'}).html,/class="exam-blank-choice-row"/g),0,s);
- for (const section of ['解答','解説','全訳','和訳']) assert.equal(count(M.render(examples.join('\n'),{section,commentary:section==='解説',zenyaku:section==='全訳'}).html,/class="exam-blank-choice-row"/g),0);
+ for (const section of ['解答','解答例','正答','解説','全訳','和訳','注釈','出典']) assert.equal(count(M.render(examples.join('\n'),{section,commentary:section==='解説',zenyaku:section==='全訳'}).html,/class="exam-blank-choice-row"/g),0);
+ assert.equal(count(M.render(examples.join('\n'),{section:'選択肢'}).html,/class="exam-blank-choice-row"/g),examples.length);
  assert.equal(count(M.render('空欄[[1]] ((A)) one ((B)) two ((C)) three ((D)) four\n空欄[[2]] ((a)) one ((b)) two ((c)) three ((d)) four').html,/class="exam-blank-choice-row"/g),2);
  assert.equal(count(M.render('[question]問1[/question] [aligned-choices /] ((ア)) one ((イ)) two ((ウ)) three ((エ)) four').html,/class="exam-blank-choice-row"/g),1);
  assert.equal(count(M.render('[mark label="1" /]① one ② two ③ three ④ four').html,/class="exam-blank-choice-row"/g),1);

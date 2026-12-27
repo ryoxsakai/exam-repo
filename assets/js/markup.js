@@ -1654,7 +1654,7 @@
     if (ref) {
       var badge = /^\[\[\uE170/.test(ref) || /^[（(]\s*\[\[\uE170/.test(ref);
       var refWidth = badge ? (/^[（(]/.test(ref) ? 4.2 : 3.1) :
-        /^\[\[/.test(ref) ? 3.4 : Array.from(ref.replace(/\[[^\]]+\]/g, "") || "AAA").reduce(function(total,c){
+        /^\[\[/.test(ref) ? 3.4 : Array.from(questionLabel(ref.replace(/\[label value="([^"]+)"\/\]/g, "$1").replace(/\[[^\]]+\]/g, "") || "AAA")).reduce(function(total,c){
           return total + (/\s/.test(c) ? .35 : /[\x21-\x7e]/.test(c) ? .58 : 1);
         },.5);
       width += refWidth + (heading ? .4 : 0);
@@ -2387,7 +2387,7 @@
       }
 
       var allowAutoChoices = !opts || (!opts.commentary && !opts.zenyaku &&
-        (!opts.section || /^(?:本文|問題|設問)$/.test(opts.section)));
+        (!opts.section || !/解答|正答|答案|解説|講評|全訳|和訳|訳文|注釈|語注|出典/.test(opts.section)));
       var blankRow = allowAutoChoices ? blankChoiceRow(trimmed) : null;
       if (blankRow) {
         var blankRows = [blankRow], blankRowNext = i + 1;

@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { build } = require('../panel/node_modules/esbuild');
 const root = path.resolve(__dirname, '..');
 const row = { exam_id:42, question_number:5, university_name:'獨協医科大学', year:2015, schedule:'前期', category:'長文', label:'文挿入' };
-const question = { ...row, problem_text:'{{リード文}}\nRead the article.\n\n{{本文}}\n[1] A **doctor** studied __memory__ and ##sleep::睡眠##.  [[1]]\n\n| Term | Meaning |\n| --- | --- |\n| a<br>b | c |\nHe studied ##capillaries|capillary::毛細血管## today.\n:::注釈\n** Original table note.\n:::\n\n[2] People need rest. __(1)__ ==(a)== ~~（ア）~~ and <1> reference.\n\n{{設問}}\n{{問1}} Choose ##q@diet::食事##.\n##->q##\n((1)) The first choice.\n((2)) The second choice.\n\n空欄[[Ⅰ]]　((A)) alpha　((B)) beta　((C)) gamma　((D)) delta\n空欄[[Ⅱ]]　((A)) one　((B)) two　((C)) three　((D)) four\n\n{{全訳}}\n人は休息を必要とする。', answer_text:'問1：②', commentary_text:'本文の第二段落を参照。', translation_text:'人は休息を必要とする。' };
+const question = { ...row, problem_text:'{{リード文}}\nRead the article.\n\n{{本文}}\n[1] A **doctor** studied __memory__ and ##sleep::睡眠##.  [[1]]\n\n| Term | Meaning |\n| --- | --- |\n| a<br>b | c |\nHe studied ##capillaries|capillary::毛細血管## today.\n:::注釈\n** Original table note.\n:::\n\n[2] People need rest. __(1)__ ==(a)== ~~（ア）~~ and <1> reference.\n\n{{設問}}\n{{問1}} Choose ##q@diet::食事##.\n##->q##\n((1)) The first choice.\n((2)) The second choice.\n\n空欄[[Ⅰ]]　((A)) alpha　((B)) beta　((C)) gamma　((D)) delta\n空欄[[Ⅱ]]　((A)) one　((B)) two　((C)) three　((D)) four\n\n{{全訳}}\n人は休息を必要とする。', answer_text:'問1：②\n[mark label="1" /] ((1)) one ((2)) two ((3)) three ((4)) four', commentary_text:'本文の第二段落を参照。', translation_text:'人は休息を必要とする。' };
 async function main() {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'exam-panel-test-'));
   await build({ entryPoints:[path.join(root,'worker/mcp.ts')], bundle:true, platform:'node', format:'esm', outfile:path.join(tmp,'mcp.mjs') });
@@ -111,6 +111,7 @@ async function browserTest(html, initial) {
     assert.match(await frame.locator('#status').innerText(),/添付しました/);
     await frame.locator('#clear-share').click(); await page.waitForFunction(()=>window.contexts.length===2); assert.deepEqual((await page.evaluate(()=>window.contexts))[1].content,[]);
     assert.deepEqual(await frame.getByRole('tab').allTextContents(), ['問題','解答','解説','全訳']);
+    await frame.getByRole('tab',{name:'解答',exact:true}).click(); assert.equal(await frame.locator('.exam-blank-choice-options').count(),0);
     await frame.getByRole('tab',{name:'全訳',exact:true}).click(); assert.match(await frame.locator('#document').innerText(),/人は休息/);
     await frame.getByRole('tab',{name:'問題',exact:true}).click();
     await page.screenshot({path:process.env.PANEL_SCREENSHOT || path.join(os.tmpdir(),'exam-panel.png'),fullPage:true});

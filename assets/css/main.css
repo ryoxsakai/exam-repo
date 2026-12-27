@@ -1233,6 +1233,7 @@ exam-word-bank.word-bank-boxed,
   row-gap: .15em;
 }
 .exam-choice-stacked-label .exam-blank-choice-ref { white-space: normal; flex-wrap: wrap; }
+.exam-choice-stacked-label .exam-blank-choice-ref .question-badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 
 /* exam-shared:markup:end */
 
