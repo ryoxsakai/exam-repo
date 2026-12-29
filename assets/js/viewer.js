@@ -2264,7 +2264,7 @@
       var parts = line.trim().split(/[ \t]*　+[ \t]*(?=\{\{\{[(（])/);
       if (parts.length < 2) return null;
       var cells = parts.map(function (part) {
-        return part.match(/^\{\{\{((?:\([0-9０-９]{1,3}\)|（[0-9０-９]{1,3}）))\}\}\}[ \t]+\[\[(\uE170[0-9０-９]{1,3})\]\][ \t]+(\(\([^()\s]{1,16}\)\)|\[circled\][^\[\]\s]{1,16}\[\/circled\])$/);
+        return part.match(/^\{\{\{((?:\([0-9０-９]{1,3}\)|（[0-9０-９]{1,3}）))\}\}\}[ \t]+\[\[([\uE170\uE180][0-9０-９]{1,3})\]\][ \t]+(\(\([^()\s]{1,16}\)\)|\[circled\][^\[\]\s]{1,16}\[\/circled\])$/);
       });
       if (cells.some(function (cell, i) {
         return !cell || (i > 0 && +cell[1].normalize("NFKC").slice(1, -1) !==
@@ -2464,7 +2464,7 @@
     // Keep the hierarchy, order and label styling. Larger or ambiguous blocks
     // (continuations, grandchildren, tables, notes) stay in the normal renderer.
     if (!/##|:::|\|/.test(text) && lines.some(function (line) {
-      return /^\s*(?:\{\{\{(?!\{)|\[question-mark\]|\[\[[\uE174\uE170])/.test(line);
+      return /^\s*(?:\{\{\{(?!\{)|\[question-mark\]|\[\[[\uE174\uE170\uE180])/.test(line);
     })) {
       var chunks = [], start = 0;
       for (var i = 0; i < lines.length; i++) {
@@ -2478,7 +2478,7 @@
           var child = row.match(/^\s*\{\{\{([^{}\[\]<>\r\n]{1,24})\}\}\}[ \t　]+(.+?)\s*$/);
           var styledChild = !child && row.match(/^\s*\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t　]+(.+?)\s*$/);
           child = child || styledChild;
-          var mark = row.match(/^\s*\[\[(\uE170[0-9０-９]{1,3})\]\][ \t　]+(.+?)\s*$/);
+          var mark = row.match(/^\s*\[\[([\uE170\uE180][0-9０-９]{1,3})\]\][ \t　]+(.+?)\s*$/);
           var part = child || mark || row.match(/^\s*\[\[(\uE174[^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
           var type = child ? "question" : mark ? "mark" : "blank";
           if (!part || (kind && kind !== type) || part[2].length > 32 ||
@@ -2506,7 +2506,7 @@
     var blankAnswers = !lines.some(function (line) { return groupMarker(line); }) &&
       lines.some(function (line) { return /^\s*\[\[/.test(line); });
     if (blankAnswers) {
-      labelPattern = "(\\uE174[^\\]\\r\\n]+|\\uE170?(?:" + labelBody + "))";
+      labelPattern = "(\\uE174[^\\]\\r\\n]+|[\\uE170\\uE180]?(?:" + labelBody + "))";
       marker = new RegExp("^\\s*\\[\\[" + labelPattern + "\\]\\][ \\t　]*(.*)$");
       inlineBoundary = new RegExp("(\\S)[ \\t　]*(?=\\[\\[" + labelPattern + "\\]\\])", "g");
     }
@@ -2528,8 +2528,8 @@
         if (!match || !match[2].trim()) return false;
         if (!i) return true;
         var previous = matchAnswerMarker(parts[i - 1]);
-        var number = Number(match[1].replace(/^[問\uE170]/, ""));
-        var prevNumber = Number(previous[1].replace(/^[問\uE170]/, ""));
+        var number = Number(match[1].replace(/^[問\uE170\uE180]/, ""));
+        var prevNumber = Number(previous[1].replace(/^[問\uE170\uE180]/, ""));
         return number === prevNumber + 1;
       });
       return result.concat(compactList || mixedList ? parts : line);

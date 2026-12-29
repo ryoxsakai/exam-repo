@@ -945,6 +945,12 @@ body.sortlist-dragging-touch .sort-item * {
   box-sizing: border-box; width: 500%; height: 500%; border: 6px solid currentColor;
   transform: translate(-50%, -50%) scale(.2);
 }
+/* A square-bracket mark retains the mark identity and standard cell width,
+   but draws only its source delimiters, not an extra rectangular frame. */
+.mark-number.mark-number-bracket { padding-inline: 0; overflow: visible; }
+.mark-number.mark-number-bracket::before { content: none; }
+.mark-number.mark-number-bracket > .blank-edge { flex: 0 0 .5em; }
+.mark-number.mark-number-bracket > .blank-value { min-inline-size: 1em; flex: 1; text-align: center; }
 /* Ordering blanks remain inline with the sentence. Breaks only between cells. */
 .order-slot {
   display: inline-block; position: relative;
@@ -1017,7 +1023,9 @@ body.sortlist-dragging-touch .sort-item * {
   --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;
   min-height: 0; border: 0; overflow: visible;
 }
-.blank-badge.blank-underline { border-bottom: .6pt solid currentColor; }
+.blank-badge.blank-underline, .blank-badge.blank-bracket-underlined { border-bottom: .6pt solid currentColor; }
+/* Bracketed insertion positions share the existing bracket typography. */
+.blank-badge.insert-slot-bracket { width: 4em; }
 /* A subscript is outside the writing line and stays attached on wrapping. */
 .blank-prefix-wrap { display: inline-block; white-space: nowrap; text-indent: 0; vertical-align: baseline; }
 .blank-prefix-label {
@@ -1640,6 +1648,7 @@ exam-word-bank.word-bank-boxed,
   width: 100%;
   border: 0;
 }
+.print-writing-space-after-ref[data-print-answer-box] { margin-top: .5mm; }
 [data-print-answer-box="placeholder"] { display: none; }
 #print-area [data-print-answer-box="placeholder"] { display: block; }
 .print-answer-box-row {
