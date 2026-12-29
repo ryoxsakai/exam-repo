@@ -29,6 +29,7 @@
     });
   }
   async function prepare(area, opts) {
+    if (window.ExamStaticPrintFonts) window.ExamStaticPrintFonts.beforePrepare();
     if (activeFrame) activeFrame.remove();
     var frame = document.createElement("iframe");
     frame.title = "冊子印刷用ドキュメント";
@@ -40,6 +41,9 @@
       doc.open(); doc.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"></head><body><div id="booklet-pages"></div></body></html>'); doc.close();
       if (document.documentElement.getAttribute("data-exam-font") === "kosugi") {
         doc.documentElement.setAttribute("data-exam-font", "kosugi");
+      }
+      if (document.documentElement.getAttribute("data-exam-static-print-fonts") === "ready") {
+        doc.documentElement.setAttribute("data-exam-static-print-fonts", "ready");
       }
       var base = doc.createElement("base"); base.href = document.baseURI; doc.head.appendChild(base);
       var styles = await Promise.all(Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async function (link) {

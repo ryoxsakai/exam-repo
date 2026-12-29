@@ -1,0 +1,152 @@
+[
+  {
+    "name": "japanese-sans-400.woff2",
+    "bytes": 497680,
+    "sha256": "c6f87fb3759fff3f6935c2d140532c313cb8ead53a2591a38a261947baa9c956",
+    "source_family": "Noto Sans JP",
+    "source_url": "https://fonts.gstatic.com/s/notosansjp/v57/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFBEj75s.ttf",
+    "source_sha256": "f037d714109f22d57ce75fd9a6b9d23439c903061fb11106c070b2dcc03f2021",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-sans-500.woff2",
+    "bytes": 502744,
+    "sha256": "29bc0f1355bffc89345510971b6aa0c49d9d32e5a8f536c234e3fbc3c354233a",
+    "source_family": "Noto Sans JP",
+    "source_url": "https://fonts.gstatic.com/s/notosansjp/v57/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFCMj75s.ttf",
+    "source_sha256": "204d7384924216356f64dd3a9d17368fffe36d29553120b4d65af0655ba8e148",
+    "weight": 500,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-sans-600.woff2",
+    "bytes": 504024,
+    "sha256": "df3d0d3d18b173fabcf06a88f56634d8acd2c30ad26aebf4c5c7fbcfd678d80a",
+    "source_family": "Noto Sans JP",
+    "source_url": "https://fonts.gstatic.com/s/notosansjp/v57/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFM8k75s.ttf",
+    "source_sha256": "0ec3191e72b5e4c72467b6ad0c03ad2e5c767a36a2c0aef3204806a0a0a2f19a",
+    "weight": 600,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-sans-700.woff2",
+    "bytes": 507056,
+    "sha256": "fa92f3a227fcabf5c26f932886278790383e3066ca5d4b21ed75e6f76cbe0836",
+    "source_family": "Noto Sans JP",
+    "source_url": "https://fonts.gstatic.com/s/notosansjp/v57/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFPYk75s.ttf",
+    "source_sha256": "59bb5d2915bba3a256950116e7a48a810bd8cde63793d5111b9e5726eec1e799",
+    "weight": 700,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-sans-800.woff2",
+    "bytes": 507356,
+    "sha256": "de193f8733e4f2152a0d1af85c9557def639d1294149fae5748ce2791dbd5fef",
+    "source_family": "Noto Sans JP",
+    "source_url": "https://fonts.gstatic.com/s/notosansjp/v57/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFJEk75s.ttf",
+    "source_sha256": "eacd503eeed9fdc0a721bcdb0b3be5cd56594198bd50645a27934248d4c865e2",
+    "weight": 800,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-serif-400.woff2",
+    "bytes": 659004,
+    "sha256": "f59b7c2b42b43b9e85c3591cbab4f2dc420442f25b248f774cac20f41608ff27",
+    "source_family": "Noto Serif JP",
+    "source_url": "https://fonts.gstatic.com/s/notoserifjp/v34/xn71YHs72GKoTvER4Gn3b5eMRtWGkp6o7MjQ2bwxOubA.ttf",
+    "source_sha256": "11bb8d2b5e3589d9d4ca0de2c3c4d98cf5ef16cc2b7ee4f257d489e7b214eaf6",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "name": "japanese-serif-700.woff2",
+    "bytes": 678788,
+    "sha256": "0f4783137f6720bc17725931c5a26f90927eb471467349d1a0b450a69928b2dc",
+    "source_family": "Noto Serif JP",
+    "source_url": "https://fonts.gstatic.com/s/notoserifjp/v34/xn71YHs72GKoTvER4Gn3b5eMRtWGkp6o7MjQ2bzWPebA.ttf",
+    "source_sha256": "7259dd476d2f56504d5a55e9eab4a87cdf21b5aa708c17648c9224abd3f0aed1",
+    "weight": 700,
+    "style": "normal"
+  },
+  {
+    "name": "latin-serif-400-italic.woff2",
+    "bytes": 24536,
+    "sha256": "1f2b45756d71617de13a3675bda8c4072058cb2670ee1b04367adcd30a54d661",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI8MX1D_JOuMw_hLdO6T2wV9KnW-MoFkqg.ttf",
+    "source_sha256": "26243fda8cd938cc2734f46d20d7464822d89378c7f375e187e39f9ed3f20907",
+    "weight": 400,
+    "style": "italic"
+  },
+  {
+    "name": "latin-serif-400.woff2",
+    "bytes": 22884,
+    "sha256": "0888e9993e5b2bedad6d89f2888b6a4fdf11d29d50267ce8a3cdc7aa9213642c",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787weuyJG.ttf",
+    "source_sha256": "1d37d1e34c77be80f0119754ad78df9aad30d5b1c78132a4cbdac0fe567f5d4f",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "name": "latin-serif-500-italic.woff2",
+    "bytes": 25564,
+    "sha256": "472cfef378fc5f0b1ef617e362d051b375394a4eaf65380cc39e40fa7ba462e2",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI8MX1D_JOuMw_hLdO6T2wV9KnW-PgFkqg.ttf",
+    "source_sha256": "648252b8a79d5f6974baed600eb8bad4646466a0733446706288ca528a4313cb",
+    "weight": 500,
+    "style": "italic"
+  },
+  {
+    "name": "latin-serif-500.woff2",
+    "bytes": 23908,
+    "sha256": "021ee043693d1578eca3c0722ef9c0a6700aba7243c67cc3aabe66378f4c4603",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787wsuyJG.ttf",
+    "source_sha256": "9bfe70fd1d70600c523d7ef66c8a024187270f115570d82baf97df7f05e6c2aa",
+    "weight": 500,
+    "style": "normal"
+  },
+  {
+    "name": "latin-serif-600-italic.woff2",
+    "bytes": 25380,
+    "sha256": "7c14d678d046f92be65a63312553f9013f9478c21fe7f1ee1618da8ee4e22abb",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI8MX1D_JOuMw_hLdO6T2wV9KnW-BQCkqg.ttf",
+    "source_sha256": "cd5b4501440e73a403012b14e38b48628ef7a4b9545c79d3cfbd6a7ecd44833e",
+    "weight": 600,
+    "style": "italic"
+  },
+  {
+    "name": "latin-serif-600.woff2",
+    "bytes": 23844,
+    "sha256": "72cc6c714fe9818e4854ca72eb77d6fc743546c6b30b21f0603ba950550bb565",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787zAvCJG.ttf",
+    "source_sha256": "36120862013ba0d8059ee03b3f6155d6420cabbf0743ccf5542f22ef918c20a2",
+    "weight": 600,
+    "style": "normal"
+  },
+  {
+    "name": "latin-serif-700-italic.woff2",
+    "bytes": 24292,
+    "sha256": "be96185c1d749fcd6bb8a035c0b98522ce9711c17f953c9be5157af0335e1806",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI8MX1D_JOuMw_hLdO6T2wV9KnW-C0Ckqg.ttf",
+    "source_sha256": "467b540c3c722fc6b1eb483cbf18db45bcb54ab3cdafe07ceb90a55dfb03f779",
+    "weight": 700,
+    "style": "italic"
+  },
+  {
+    "name": "latin-serif-700.woff2",
+    "bytes": 23056,
+    "sha256": "e6c6e3c3d0f5ba5f76397f874f67df4aecc01c7288039c2825a5a8ab871c33d0",
+    "source_family": "Lora",
+    "source_url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787z5vCJG.ttf",
+    "source_sha256": "ac3145cd8846b6ab3522ac0579a4f5378271f6a93896cb800d27f301fa9f7758",
+    "weight": 700,
+    "style": "normal"
+  }
+]

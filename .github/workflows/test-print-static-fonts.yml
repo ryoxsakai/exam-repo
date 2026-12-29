@@ -1,0 +1,32 @@
+name: Test cached print fonts
+on:
+  pull_request:
+    paths:
+      - 'assets/fonts/exam-static-v1/**'
+      - 'assets/css/print-static-fonts.css'
+      - 'assets/js/print-fonts.js'
+      - 'assets/js/print-booklet.js'
+      - 'assets/js/viewer.js'
+      - 'scripts/test-print-font-warm.cjs'
+      - '.github/workflows/test-print-static-fonts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/fonts/exam-static-v1/**'
+      - 'assets/css/print-static-fonts.css'
+      - 'assets/js/print-fonts.js'
+      - 'assets/js/print-booklet.js'
+      - 'assets/js/viewer.js'
+      - 'scripts/test-print-font-warm.cjs'
+      - '.github/workflows/test-print-static-fonts.yml'
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-print-font-warm.cjs
