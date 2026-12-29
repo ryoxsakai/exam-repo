@@ -45,7 +45,7 @@
   var tagRules = {
     label: "value", ref: "type mode", underlined: "label style label-shape label-font", gothic: "", bold: "", italic: "", superscript: "", subscript: "",
     highlight: "color", question: "level style badge", choice: "label", circled: "label", paragraph: "type label indent mode inline",
-    blank: "size mode label label-position label-shape", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
+    blank: "size mode label label-position label-shape underline", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout columns", heading: "align marker", dialogue: "", chat: "", message: "speaker time side", continue: "", annotation: "",
@@ -209,7 +209,7 @@
   // Display-only slot run. Numbered blanks use the same [[N]] representation
   // that the print renumbering pass already follows; marks remain independent.
   var ORDER_MODES = { boxed: "b", underline: "u", bracket: "s", parenthesis: "p" };
-  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3})|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?|([0-9]{0,3})=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))\](?!\])/gu;
+  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3}(?::bracket)?)|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?|([0-9]{0,3})=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))\](?!\])/gu;
   function compileOrderSlots(a, body, plain) {
     var mode = a.mode === undefined ? "boxed" : a.mode, columns = a.columns || "";
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
@@ -229,7 +229,7 @@
         rendered += m[1] === "[" ? "\uE178" : "\uE179";
       } else {
         count++;
-        var value = m[2] ? "\uE170" + m[2].slice(1) : (m[3] || m[5] || "　");
+        var value = m[2] ? (m[2].endsWith(":bracket") ? "\uE180" + m[2].slice(1, -8) : "\uE170" + m[2].slice(1)) : (m[3] || m[5] || "　");
         var override = m[4] ? "\uE17B" + ORDER_MODES[m[4]] + "\uE17C" : "";
         // Grid ordinals identify positions, not renumberable answer blanks.
         rendered += plain ? (m[6] ? " " + m[6] + " " : " ") :
@@ -319,6 +319,10 @@
         return plain ? labelValue : '[label value="' + labelValue + '"/]';
       }
       case "ref":
+        if (a.type === "blank") {
+          if (!/^(parenthesis|bracket|boxed)$/.test(a.mode || "") || !/^[\p{L}\p{N}]{1,3}$/u.test(body)) return null;
+          return plain ? (a.mode === "parenthesis" ? "(" + body + ")" : a.mode === "bracket" ? "[" + body + "]" : body) : '[ref type="blank" mode="' + a.mode + '"]' + body + '[/ref]';
+        }
         if ("type" in a || "mode" in a) {
           if (a.type !== "paragraph" || !/^(boxed|bracket|pcolon|colon|sec)$/.test(a.mode || "")) return null;
           if (!(a.mode === "pcolon" || a.mode === "sec" ? /^[1-9]\d{0,2}$/ : /^(?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ])$/).test(body)) return null;
@@ -334,11 +338,12 @@
       case "subscript": return plain ? body : "[subscript]" + body + "[/subscript]";
       case "source": return pair("!!!!");
       case "insert-slot":
-        if (!/^[A-Za-z0-9Ⅰ-ⅿ]$/.test(a.label || "")) return null;
-        if ("mode" in a && a.mode !== "parenthesis") return null;
-        if ("circled" in a && (!a.mode || a.circled !== "true" || !/^[1-9]$/.test(a.label))) return null;
+        if (!/^[A-Za-z0-9Ⅰ-ⅿ]$/.test(a.label || "") &&
+            !(a.mode === "bracket" && /^[ぁ-ゖァ-ヺ]$/.test(a.label || ""))) return null;
+        if ("mode" in a && !/^(parenthesis|bracket)$/.test(a.mode)) return null;
+        if ("circled" in a && (a.mode !== "parenthesis" || a.circled !== "true" || !/^[1-9]$/.test(a.label))) return null;
         return plain ? " " : '[insert-slot label="' + a.label + '"' +
-          (a.mode ? ' mode="parenthesis"' : '') + (a.circled ? ' circled="true"' : '') + '/]';
+          (a.mode ? ' mode="' + a.mode + '"' : '') + (a.circled ? ' circled="true"' : '') + '/]';
       case "underlined":
         if (a.style && !/^(single|double|wavy)$/.test(a.style)) return null;
         if (a.label && !/^[^\[\]<>"]{1,32}$/.test(a.label)) return null;
@@ -421,8 +426,8 @@
         return /^[^\[\]]{1,2}$/.test(body) ? "[" + body + "]" : null;
       case "mark":
         if (!/^[0-9０-９]{1,3}$/.test(a.label || "") ||
-            (a.mode !== undefined && !/^(boxed|parenthesis|parentheses)$/.test(a.mode))) return null;
-        var markBadge = "[[\uE170" + a.label + "]]";
+            (a.mode !== undefined && !/^(boxed|parenthesis|parentheses|bracket)$/.test(a.mode))) return null;
+        var markBadge = "[[" + (a.mode === "bracket" ? "\uE180" : "\uE170") + a.label + "]]";
         // A parenthesized mark is still a mark, not a numbered blank. Reuse
         // the existing indivisible parentheses wrapper for legacy references.
         return plain ? " " : /^(parenthesis|parentheses)$/.test(a.mode || "") ? "(" + markBadge + ")" : markBadge;
@@ -434,6 +439,7 @@
         var mode = a.mode === "parentheses" ? "parenthesis" : a.mode || "boxed";
         if (!/^(boxed|bracket|parenthesis|underline|answer|commentary)$/.test(mode)) return null;
         if (/[[\]]/.test(body) || (a.size && !/^(full|wide|normal)$/.test(a.size))) return null;
+        if ("underline" in a && (a.underline !== "true" || mode !== "bracket" || a.size === "full")) return null;
         if (mode === "answer" && (!body.trim() || (a.size && a.size !== "normal"))) return null;
         if (mode === "commentary" && (!/^[\p{L}\p{N}]{1,3}$/u.test(body) || (a.size && a.size !== "normal"))) return null;
         // A subscript before a numbered underline is independent of its writing line.
@@ -471,7 +477,7 @@
         var edge = a.size === "wide" ? "--" : a.size === "full" ? "=" : "";
         // Internal prefixes keep the existing wide/full and literal handling intact.
         var prefix = { boxed: "", bracket: "\uE171", parenthesis: "\uE172", underline: "\uE173", answer: "\uE174", commentary: "\uE175" }[mode];
-        return "[[" + edge + (prefixedUnderline ? (prefixShape === "boxed" ? "\uE17F" : "\uE17E") : prefix) + (body || (edge ? " " : "　")) + edge + "]]";
+        return "[[" + edge + (prefixedUnderline ? (prefixShape === "boxed" ? "\uE17F" : "\uE17E") : a.underline ? "\uE189" : prefix) + (body || (edge ? " " : "　")) + edge + "]]";
       case "note":
         if (!a.meaning || /#/.test(a.meaning) || /[:#|^]/.test(body + (a.headword || "")) || (a.id && !id.test(a.id))) return null;
         return "##" + (a.id ? a.id + "@" : "") + body + (a.headword ? "|" + a.headword : "") + "::" + a.meaning + "##";
@@ -953,6 +959,10 @@
   }
 
   function blankHtml(label, suffix) {
+    if (/^\uE180[0-9０-９]{1,3}$/.test(label)) {
+      return '<span class="mark-number mark-number-bracket"><span class="blank-edge">[</span><span class="blank-value">' +
+        blankLabelHtml(label.slice(1)) + '</span><span class="blank-edge">]</span></span>';
+    }
     if (/^\uE170[0-9０-９]{1,3}$/.test(label)) {
       return '<span class="mark-number">' + blankLabelHtml(label.slice(1)) + '</span>';
     }
@@ -973,7 +983,8 @@
         (prefixParen ? '(' + prefixContent + ')' : prefixContent) + '</sub>' +
         blankHtml("\uE173　", suffix) + '</span>';
     }
-    var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline" }[label[0]];
+    var underlinedBracket = label[0] === "\uE189";
+    var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline", "\uE189": "bracket" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
     if (!mode) {
       // All blank sizes use the single-character label policy. Literal phrases stay literal.
@@ -983,7 +994,7 @@
     var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
     var value = label.slice(1);
     var roman = pair && romanGlyph(value, true);
-    return '<span class="' + cls + ' blank-' + mode + '">' +
+    return '<span class="' + cls + ' blank-' + mode + (underlinedBracket ? ' blank-bracket-underlined' : '') + '">' +
       (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
       '<span class="blank-value">' + (roman || blankLabelHtml(value, mode === "bracket" || /^[A-Za-z]$/.test(value))) + '</span>' +
       (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
@@ -1174,7 +1185,7 @@
   }
 
   function orderSlotsHtml(mode, size, columns, body, after, footnotes, leadLine) {
-    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[~?(\uE170[0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)(?:=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))?\]\]/gu;
+    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[~?([\uE170\uE180][0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)(?:=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))?\]\]/gu;
     var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172" };
     var out = "", last = 0, m, consumed = 0, previous = false;
     while ((m = tokens.exec(body))) {
@@ -1191,7 +1202,7 @@
         if (previous && /^[ \t\u3000]*$/.test(gap)) out += "<wbr>";
         else out += inline(gap, footnotes, leadLine);
       }
-      var mark = m[2][0] === "\uE170";
+      var mark = /^[\uE170\uE180]/.test(m[2]);
       // In parenthesis mode, draw an explicitly wrapped mark using the same
       // delimiter spans as an empty slot. The mark badge itself is unchanged.
       var shell = "";
@@ -1308,6 +1319,11 @@
         out += '<span class="gothic-text exam-inline-label">' + esc(displayLabel) + '</span>';
         rem = rem.slice(m[0].length); continue;
       }
+      if ((m = rem.match(/^\[ref type="blank" mode="(parenthesis|bracket|boxed)"\]([\p{L}\p{N}]{1,3})\[\/ref\]/u))) {
+        var refPrefix = m[1] === "parenthesis" ? "\uE172" : m[1] === "bracket" ? "\uE171" : "";
+        out += blankHtml(refPrefix + m[2], " blank-reference");
+        rem = rem.slice(m[0].length); continue;
+      }
       if ((m = rem.match(/^\[ref type="paragraph" mode="(boxed|bracket|pcolon|colon|sec)"\]((?:[A-Za-z0-9]{1,3}|[Ⅰ-Ⅿⅰ-ⅿ]))\[\/ref\]/))) {
         out += paragraphLabelContentHtml(m[2], m[1], true);
         rem = rem.slice(m[0].length); continue;
@@ -1328,9 +1344,9 @@
       }
       // Keep position labels independent of blank renumbering, but use the
       // same unsplittable parenthesis layout for passages and references.
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿ])"( mode="parenthesis"( circled="true")?)?\/\]/))) {
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿぁ-ゖァ-ヺ])"(?: mode="(parenthesis|bracket)"( circled="true")?)?\/\]/))) {
         var slotHtml = m[2]
-          ? blankHtml("\uE172" + (m[3] ? "((" + m[1] + "))" : m[1]), " insert-slot-parenthesis")
+          ? blankHtml((m[2] === "bracket" ? "\uE171" : "\uE172") + (m[3] ? "((" + m[1] + "))" : m[1]), " insert-slot-" + m[2])
           : '<span class="insert-slot' + (/^[Ⅰ-ⅿ]$/.test(m[1]) ? ' insert-slot-roman' : '') + '">' + esc(m[1]) + "</span>";
         var afterSlot = rem.slice(m[0].length);
         var nextSentence = sentenceAfterInsertion(out, afterSlot, leadLine);
@@ -1370,8 +1386,8 @@
         if (sentenceBlank) out = out.replace(/(?:&nbsp;|[ \t\u3000])+$/, "") + "&nbsp;&nbsp;";
         else if (!leadLine && out && !/(?:[\s(\[{「『（【]|&nbsp;)$/.test(out)) out += " ";
         var badge;
-        var pairMatch = /^\uE170[0-9０-９]+$/.test(m[1]) && rem.slice(m[0].length).match(/^[ \t　]*\[\[([^\]]*)\]\]/);
-        if (pairMatch && !/^[\uE170=-]/.test(pairMatch[1])) {
+        var pairMatch = /^[\uE170\uE180][0-9０-９]+$/.test(m[1]) && rem.slice(m[0].length).match(/^[ \t　]*\[\[([^\]]*)\]\]/);
+        if (pairMatch && !/^[\uE170\uE180=-]/.test(pairMatch[1])) {
           badge = '<span class="mark-blank-pair">' + blankHtml(m[1]) + blankHtml(pairMatch[1]) + '</span>';
           rem = rem.slice(pairMatch[0].length);
         } else {
@@ -1677,7 +1693,7 @@
     var explicit = /\[aligned-choices \/\]$/.test(rest);
     if (explicit) rest = rest.replace(/\s*\[aligned-choices \/\]$/, "").trim();
     var padded = rest.replace(/^@@\s*/, "");
-    var boxed = /^(?:空[欄所]\s*)?(?:\[\[(?:[\uE170-\uE173])?[\p{L}\p{N}]{1,3}\]\]|[（(]\s*\[\[\uE170[0-9０-９]{1,3}\]\]\s*[）)])$/u;
+    var boxed = /^(?:空[欄所]\s*)?(?:\[\[(?:[\uE170-\uE173\uE180\uE189])?[\p{L}\p{N}]{1,3}\]\]|[（(]\s*\[\[[\uE170\uE180][0-9０-９]{1,3}\]\]\s*[）)])$/u;
     var marked = boxed.test(padded);
     // Explicit semantic question tags can carry arbitrary labels. Reject only
     // malformed bracket pairs, and avoid interpreting a question stem as a label.
@@ -1829,7 +1845,7 @@
     }, heading.outline ? .6 : 0) : 0;
     if (heading && heading.markLook) width = 3.1;
     if (ref) {
-      var badge = /^\[\[\uE170/.test(ref) || /^[（(]\s*\[\[\uE170/.test(ref);
+      var badge = /^\[\[[\uE170\uE180]/.test(ref) || /^[（(]\s*\[\[[\uE170\uE180]/.test(ref);
       var refWidth = badge ? (/^[（(]/.test(ref) ? 4.2 : 3.1) :
         /^\[\[/.test(ref) ? 3.4 : Array.from(questionLabel(ref.replace(/\[label value="([^"]+)"\/\]/g, "$1").replace(/\[[^\]]+\]/g, "") || "AAA")).reduce(function(total,c){
           return total + (/\s/.test(c) ? .35 : /[\x21-\x7e]/.test(c) ? .58 : 1);
@@ -2019,9 +2035,9 @@
       (counted ? '・総語数欄' : '') + '">' + line.repeat(rows - tail) + end + '</div>';
   }
 
-  function answerBoxHtml(minimum, maximum, mode) {
+  function answerBoxHtml(minimum, maximum, mode, adjacentRef) {
     var description = minimum === maximum ? maximum + "字" : minimum + "〜" + maximum + "字";
-    var h = '<div class="print-writing-space print-writing-space-tagged" data-print-answer-box="' + mode +
+    var h = '<div class="print-writing-space print-writing-space-tagged' + (adjacentRef ? ' print-writing-space-after-ref' : '') + '" data-print-answer-box="' + mode +
       '" role="img" aria-label="解答欄（' + description + '）">';
     var lastLen = maximum % 20;
     var lastStart = maximum - (lastLen || 20);
@@ -2165,7 +2181,7 @@
     while ((link = linkStart.exec(input))) {
       // A validated self-closing label before ordinary parentheses is not a Markdown link.
       if (link[0] === "[ref](" && /^[^\[\]\r\n]{1,22}\)\[\/ref\]/.test(input.slice(linkStart.lastIndex))) continue;
-      if (link[0] === "[/ref](" && /\[ref(?: type="paragraph" mode="(?:boxed|bracket|pcolon|colon|sec)")?\][^\[\]\r\n]{1,24}$/.test(input.slice(0, link.index))) continue;
+      if (link[0] === "[/ref](" && /\[ref(?: type="(?:paragraph|blank)" mode="(?:boxed|bracket|parenthesis|pcolon|colon|sec)")?\][^\[\]\r\n]{1,24}$/.test(input.slice(0, link.index))) continue;
       if (/^\[label value="(?:[A-Za-z]{1,4}|[0-9]{1,3})"\/\]\($/.test(link[0])) continue;
       if (/^\[\/question-(?:outline|inverse)\]\($/.test(link[0])) continue;
       if (/^\[underlined-(?:gothic-)?label\]\($/.test(link[0]) &&
@@ -2238,7 +2254,7 @@
       closeQuestionGroups(1);
       // Keep a question and its single mark in the label gutter. Only a
       // complete pair on its own line qualifies, never inline references.
-      var pair = allowPair && rest.match(/^\[\[(\uE170[0-9０-９]{1,3})\]\]$/);
+      var pair = allowPair && rest.match(/^\[\[([\uE170\uE180][0-9０-９]{1,3})\]\]$/);
       if (pair) {
         badge += blankHtml(pair[1]);
         rest = "";
@@ -2522,7 +2538,8 @@
         var minimum = Number(answerBox[1]), maximum = Number(answerBox[2] || answerBox[1]);
         if (minimum <= maximum && maximum <= 400) {
           if (opts && (opts.answerLines === "print" || opts.answerLines === "placeholder")) {
-            html += answerBoxHtml(minimum, maximum, opts.answerLines);
+            var adjacentRef = i > 0 && /^\[ref type="blank" mode="(?:parenthesis|bracket|boxed)"\][\p{L}\p{N}]{1,3}\[\/ref\]$/u.test(lines[i - 1].trim());
+            html += answerBoxHtml(minimum, maximum, opts.answerLines, adjacentRef);
           }
           continue;
         }
@@ -2539,8 +2556,8 @@
           continue;
         }
         // A mark immediately followed by a passage blank is a paired reference.
-        var ref = trimmed.match(/^\[\[(\uE170[0-9０-９]{1,3}|\uE175(?:[\p{L}\p{N}]{1,3}|[Ⓐ-Ⓩⓐ-ⓩ㋐-㋾]))\]\](?:\s+(.*))?$/u);
-        if (ref && !(ref[1][0] === "\uE170" && /^\[\[/.test(ref[2] || ""))) {
+        var ref = trimmed.match(/^\[\[([\uE170\uE180][0-9０-９]{1,3}|\uE175(?:[\p{L}\p{N}]{1,3}|[Ⓐ-Ⓩⓐ-ⓩ㋐-㋾]))\]\](?:\s+(.*))?$/u);
+        if (ref && !(/^[\uE170\uE180]/.test(ref[1]) && /^\[\[/.test(ref[2] || ""))) {
           startCommentaryEntry(blankHtml(ref[1]), 1, ref[2] || "");
           continue;
         }
@@ -2754,7 +2771,7 @@
       // Mark-number-led prose in a question uses a fixed hanging label column.
       // Whitespace from the source must not stretch with justified English.
       var leadingMark = opts && opts.alignLeadingMarks &&
-        /^(?:@@\s*)?\[\[(\uE170[0-9０-９]{1,3})\]\][ \t\u3000]*(\S.*)$/.exec(trimmed);
+        /^(?:@@\s*)?\[\[([\uE170\uE180][0-9０-９]{1,3})\]\][ \t\u3000]*(\S.*)$/.exec(trimmed);
       if (leadingMark && !/^(?:\[\[|\[circled\]|[（(]{2})/.test(leadingMark[2])) {
         html += '<span class="blk mark-led-paragraph"><span class="mark-led-column">' +
           blankHtml(leadingMark[1]) + ' </span>' + inline(leadingMark[2], footnotes) + '</span>';
