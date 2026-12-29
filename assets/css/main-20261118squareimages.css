@@ -738,6 +738,37 @@ body.sortlist-dragging-touch .sort-item * {
 .exam-doc .exam-dialogue-name > span { display: inline-block; width: max-content; max-width: min(26vw, 16em); overflow-wrap: anywhere; }
 .exam-doc .exam-dialogue-speech { overflow-wrap: anywhere; }
 
+/* Material chat: explicit bubble side; sender and time follow below. Keep
+   each message together on print, but allow a long chat to span pages. */
+.exam-doc .exam-chat { margin: .35em 0 .6em; text-indent: 0; }
+.exam-doc .exam-chat-message {
+  width: fit-content; max-width: 74%; min-width: 0;
+  margin: 0 .4em .45em; break-inside: avoid; page-break-inside: avoid;
+}
+.exam-doc .exam-chat-message--right { margin-inline-start: auto; }
+.exam-doc .exam-chat-bubble {
+  position: relative; box-sizing: border-box; padding: .2em .5em; line-height: 1.4;
+  border: .075em solid currentColor; border-radius: .32em;
+  overflow-wrap: anywhere; white-space: normal; text-align: start; text-indent: 0;
+}
+.exam-doc .exam-chat-bubble::before {
+  content: ""; position: absolute; top: .55em; width: .43em; height: .43em;
+  background: inherit; transform: rotate(45deg);
+  border: .075em solid currentColor; box-sizing: border-box;
+}
+.exam-doc .exam-chat-message--left .exam-chat-bubble::before {
+  left: -.27em; border-top: 0; border-right: 0; background-color: inherit;
+}
+.exam-doc .exam-chat-message--right .exam-chat-bubble::before {
+  right: -.27em; border-bottom: 0; border-left: 0; background-color: inherit;
+}
+.exam-doc .exam-chat-meta { font-size: .82em; line-height: 1.35; margin: .16em .22em 0; overflow-wrap: anywhere; }
+.exam-doc .exam-chat-message--right .exam-chat-meta { text-align: right; }
+.exam-doc .exam-chat-time { white-space: nowrap; }
+@media (max-width: 480px) { .exam-doc .exam-chat-message { max-width: 88%; } }
+@media print { .exam-doc .exam-chat-message { max-width: 74%; } }
+
+
 .exam-doc .blk.dialogue-line { text-indent: 0; }
 /* 1行目インデントは本文セクションのみ。それ以外（設問・解答・解説・全訳・問題）は無効 */
 .exam-doc.no-indent .blk.indent { text-indent: 0; }
@@ -1288,6 +1319,23 @@ exam-word-bank.word-bank-boxed,
   }
 }
 
+/* Four standalone options following a question stem use the same grid
+   as label-led rows, but without a redundant empty label column. */
+.exam-standalone-choice-block {
+  container-type: inline-size;
+  margin: .3em 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.exam-standalone-choice-block > .exam-blank-choice-options > .answer-choice {
+  min-width: 0;
+  margin: 0;
+  padding-left: 0;
+  text-align: start;
+}
+/* Like preceding compact rows, related options keep their column starts
+   rather than leaving an unmatched fourth option on a final line. */
+.exam-standalone-choice-block > .exam-blank-choice-options { column-gap: 1em; }
 /* exam-shared:markup:end */
 
 .exam-section-title {
@@ -2176,3 +2224,4 @@ exam-word-bank.word-bank-boxed,
   #print-area .exam-table-borders-rows :is(th, td) { border-width: 0 0 1px !important; }
   #print-area .exam-table-borders-none :is(th, td) { border: 0 !important; }
 }
+

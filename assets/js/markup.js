@@ -48,7 +48,7 @@
     blank: "size mode label label-position label-shape", mark: "label mode", "insert-slot": "label mode circled", note: "id headword meaning", notes: "ref", source: "",
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
-    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout", heading: "align marker", dialogue: "", continue: "", annotation: "",
+    "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout columns", heading: "align marker", dialogue: "", chat: "", message: "speaker time side", continue: "", annotation: "",
     "order-slots": "mode size columns",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders width widths choice-columns padding", columns: "count widths", column: ""
@@ -269,6 +269,37 @@
     return turns.length ? turns : null;
   }
 
+  // A chat is a sequence of explicitly sided messages, independent of
+  // conversational [dialogue] turn layout. Metadata remains text, never HTML.
+  function chatAttribute(value, max) {
+    return typeof value === "string" && value.length <= max &&
+      value === value.trim() && /^[^\[\]<>\x00-\x1f\uE000-\uE001"]+$/u.test(value);
+  }
+  function chatAttributeEscape(value) {
+    return value.replace(/&/g, "&amp;");
+  }
+  function chatMessages(body) {
+    var source = body.trim(), messages = [];
+    var pattern = /^\[message speaker="([^"\r\n]+)"(?: time="([^"\r\n]+)")? side="(left|right)"\]([\s\S]*?)\[\/message\](?=\s*$|\r?\n)/;
+    while (source) {
+      var m = pattern.exec(source);
+      if (!m || !m[4].trim() || /\[\/?(?:chat|message|dialogue|boxed|word-bank|table|column|columns|annotation)\b|^\s*\{\{[^{}]+\}\}\s*$/m.test(m[4])) return null;
+      var speaker = m[1].replace(/&amp;/g, "&");
+      var time = m[2] && m[2].replace(/&amp;/g, "&");
+      if (!chatAttribute(speaker, 80) || (time !== undefined && !chatAttribute(time, 80))) return null;
+      messages.push({speaker: speaker, time: time, side: m[3], speech: m[4].trim()});
+      source = source.slice(m[0].length).trim();
+    }
+    return messages.length ? messages : null;
+  }
+
+  function boxedChoiceOption(line, labels) {
+    var option = line.trim().match(/^\(\(([^()（）]+)\)\)[ \t\u3000]+(.+)$/);
+    if (!option || /[（(]{2}[^()（）]+[）)]{2}/.test(option[2]) || labels.indexOf(option[1]) >= 0) return null;
+    labels.push(option[1]);
+    return option;
+  }
+
   function compileTag(name, a, body, single, parent, plain, rendering) {
     var id = /^[A-Za-z0-9_-]{1,64}$/;
     var alone = /^(notes|no-indent|plain-line|aligned-choices|break|divider|image|answer-grid|answer-lines|answer-box|mark|insert-slot|label|page-ref|continue)$/.test(name) ||
@@ -276,7 +307,7 @@
       (name === "paragraph" && (single || "indent" in a));
     if (name !== "blank" && single !== alone) return null;
     if (!single && !body && name !== "blank") return null;
-    if (!/^(boxed|dialogue|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
+    if (!/^(boxed|dialogue|chat|message|word-bank|pronunciation|table|columns|column)$/.test(name) && /[\r\n]/.test(body)) return null;
     if (name === "boxed" && (!body.trim() || /^\s*\{\{[^0-9A-Za-z{}\n]+\}\}\s*$/m.test(body))) return null;
     var pair = function (s) { return s + body + s; };
     switch (name) {
@@ -408,7 +439,25 @@
         // A subscript before a numbered underline is independent of its writing line.
         var prefixedUnderline = a["label-position"] === "before-subscript";
         var prefixShape = a["label-shape"] || "";
-        if ("label-shape" in a && (!prefixedUnderline || !/^(parenthesis|boxed)$/.test(prefixShape))) return null;
+        if ("label-shape" in a) {
+          if (prefixedUnderline) {
+            if (!/^(parenthesis|boxed)$/.test(prefixShape)) return null;
+          } else if (prefixShape === "circle") {
+            // Shape the label independently of the surrounding blank. Only a
+            // supported single circled label is allowed; never infer a mark.
+            var circleInput = body.replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (ch) {
+              return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+            });
+            body = /^[0-9]{1,2}$/.test(circleInput) || circleInput.length === 1
+              ? (circleInput === "0" ? "⓪" : circledChoiceLabel(circleInput)) : "";
+            if (!body) return null;
+          } else if (prefixShape === "parenthesis" && mode === "boxed") {
+            // e.g. an insertion box whose label itself is (B).
+            var parenInput = body.normalize("NFKC");
+            if (!/^[\p{L}\p{N}]{1,3}$/u.test(parenInput)) return null;
+            body = "(" + singleLabelFullwidth(parenInput) + ")";
+          } else return null;
+        }
         if ("label-position" in a) {
           if (!prefixedUnderline || mode !== "underline" || a.size === "full") return null;
           var prefixValue = body.normalize("NFKC"), literalParen = /^\(([\p{L}\p{N}]{1,3})\)$/u.exec(prefixValue);
@@ -529,6 +578,20 @@
       case "dialogue":
         return (!parent || parent === "column") && dialogueTurns(body)
           ? (plain ? body.replace(/^([ \t　]*)@@[ \t　]*/gm, "$1").replace(/^[ \t　]*\[continue\s*\/\][ \t　]+/gm, "") : "[dialogue]" + body + "[/dialogue]") : null;
+      case "message":
+        if (parent !== "chat" || !chatAttribute(a.speaker, 80) ||
+            (a.time !== undefined && !chatAttribute(a.time, 80)) ||
+            !/^(left|right)$/.test(a.side || "") || !body.trim() ||
+            /\[\/?(?:chat|message|dialogue|boxed|word-bank|table|column|columns|annotation)\b|^\s*\{\{[^{}]+\}\}\s*$/m.test(body)) return null;
+        return '[message speaker="' + chatAttributeEscape(a.speaker) + '"' +
+          (a.time !== undefined ? ' time="' + chatAttributeEscape(a.time) + '"' : "") +
+          ' side="' + a.side + '"]' + body + '[/message]';
+      case "chat":
+        var messages = (!parent || parent === "column") && chatMessages(body);
+        if (!messages) return null;
+        return plain ? "\n" + messages.map(function (m) {
+          return m.speaker + (m.time ? " [" + m.time + "]" : "") + ": " + m.speech;
+        }).join("\n") + "\n" : "[chat]" + body + "[/chat]";
       case "heading":
         if (!body.trim() || (a.align !== undefined && a.align !== "center") ||
             (a.marker !== undefined && !/^(arrow|triangle)$/.test(a.marker)) ||
@@ -537,7 +600,13 @@
           (a.marker ? ' marker="' + a.marker + '"' : "") + "]" + body + "[/heading]";
       case "boxed":
         if (a.layout !== undefined && a.layout !== "document") return null;
-        return plain && a.layout ? body : "[boxed" + (a.layout ? ' layout="document"' : "") + "]" + body + "[/boxed]";
+        if (a.columns !== undefined) {
+          if (a.layout !== undefined || !/^[1-8]$/.test(a.columns)) return null;
+          var boxedLabels = [], boxedRows = body.trim().split(/\r?\n/);
+          if (boxedRows.length < 2 || !boxedRows.every(function (line) { return boxedChoiceOption(line, boxedLabels); })) return null;
+        }
+        return plain && (a.layout || a.columns) ? body : "[boxed" +
+          (a.layout ? ' layout="document"' : "") + (a.columns ? ' columns="' + a.columns + '"' : "") + "]" + body + "[/boxed]";
       default: return null;
     }
   }
@@ -566,7 +635,7 @@
         last = token.lastIndex = close.lastIndex;
         continue;
       }
-      var block = /^(word-bank|boxed|dialogue|divider|notes|answer-grid|answer-lines|answer-box|table|columns|column)$/.test(name);
+      var block = /^(word-bank|boxed|dialogue|chat|divider|notes|answer-grid|answer-lines|answer-box|table|columns|column)$/.test(name);
       var lineEnd = block ? scan.indexOf("\n", end) : -1;
       if (block) {
         var before = scan.slice(scan.lastIndexOf("\n", start) + 1, start);
@@ -1711,6 +1780,47 @@
     }
     return null;
   }
+  // A question stem and its four options may be separate paragraphs/lines.
+  // Only a complete sequence in a semantic question context qualifies. Keep
+  // the original stem, hierarchy and ordinary choice-label rendering unchanged.
+  function standaloneFourChoiceAt(lines, start) {
+    var leading = /^(?:[（(]{2}[^()（）\[\]\r\n]{1,8}[）)]{2}|[①-⑳Ⓐ-Ⓩⓐ-ⓩ㋐-㋾])[ \t\u3000]+/u;
+    if (!leading.test(lines[start].trim())) return null;
+    var stemFound = false, preceding = 0;
+    for (var at = start - 1; at >= 0 && preceding < 12; at--) {
+      var previous = lines[at].trim();
+      if (!previous) continue;
+      if (questionTag(previous)) { stemFound = true; break; }
+      // Do not attach a later list to a question across another choice run,
+      // a layout/section boundary, a rule, a table or a named note.
+      if (leading.test(previous) || /^\{\{|^\[\/?(?:boxed|dialogue|chat|message|table|columns?|word-bank|heading|break|divider|notes)\b|^\|+|^----|^##->/.test(previous)) break;
+      preceding++;
+    }
+    if (!stemFound) return null;
+    var text = "", end = start;
+    while (end < lines.length) {
+      var next = end;
+      while (next < lines.length && !lines[next].trim()) next++;
+      if (next >= lines.length || !leading.test(lines[next].trim())) break;
+      text += (text ? " " : "") + lines[next].trim();
+      end = next + 1;
+      var parsed = blankChoiceRow("{{問1}} " + text);
+      if (!parsed) {
+        if (end - start > 24) return null;
+        continue;
+      }
+      // A fifth choice (even on its own later paragraph) is not a four-choice
+      // item. Nor is an unmarked continuation of choice four.
+      var following = end;
+      while (following < lines.length && !lines[following].trim()) following++;
+      if (following < lines.length && leading.test(lines[following].trim())) return null;
+      if (following === end && following < lines.length &&
+          !questionTag(lines[following].trim()) &&
+          !/^\{\{|^\[\/?(?:boxed|dialogue|chat|message|table|columns?|word-bank|heading|break|divider|notes)\b|^----|^##->/.test(lines[following].trim())) return null;
+      return { row: parsed, end: end };
+    }
+    return null;
+  }
   function choiceLabelWidth(row) {
     if (row.legacy) return 5.4;
     var ref = row.ref, heading = row.heading;
@@ -2198,6 +2308,25 @@
       var leadLine = /^@@\*\*[\s\S]+\*\*$/.test(trimmed);
 
       if (trimmed === "") { html += '<div style="height:.6em"></div>'; paraStart = true; continue; }
+      if (trimmed === "[chat]") {
+        var chatEnd = i + 1;
+        while (chatEnd < lines.length && !/^\[\/?chat\]$/.test(lines[chatEnd].trim())) chatEnd++;
+        var messages = chatEnd < lines.length && lines[chatEnd].trim() === "[/chat]" &&
+          chatMessages(lines.slice(i + 1, chatEnd).join("\n"));
+        if (messages) {
+          html += '<div class="exam-chat" role="group">' + messages.map(function (m) {
+            var speech = m.speech.split(/\r?\n/).map(function (row) { return inline(row, footnotes); }).join("<br>");
+            return '<div class="exam-chat-message exam-chat-message--' + m.side + '">' +
+              '<div class="exam-chat-bubble">' + speech + '</div>' +
+              '<div class="exam-chat-meta">' + esc(m.speaker) +
+              (m.time ? ' <span class="exam-chat-time">[' + esc(m.time) + ']</span>' : '') +
+              '</div></div>';
+          }).join("") + '</div>';
+          i = chatEnd;
+          paraStart = true;
+          continue;
+        }
+      }
       if (trimmed === "[dialogue]") {
         var dialogueEnd = i + 1;
         while (dialogueEnd < lines.length && !/^\[\/?dialogue\]$/.test(lines[dialogueEnd].trim())) dialogueEnd++;
@@ -2285,18 +2414,19 @@
       // insertion, mixed prose, and inline circled labels keep the old layout.
       var caption = trimmed.match(/^@@\s*([^{}\[\]<>]{1,48})$/);
       var startBox = caption ? i + 1 : i;
-      if (lines[startBox] && lines[startBox].trim() === "[boxed]") {
+      var boxedChoiceStart = lines[startBox] && lines[startBox].trim().match(/^\[boxed(?: columns="([1-8])")?\]$/);
+      if (boxedChoiceStart) {
         var lastBox = startBox + 1, options = [], labels = [];
         for (; lastBox < lines.length; lastBox++) {
-          var option = lines[lastBox].trim().match(/^\(\(([^()（）]+)\)\)[ \t\u3000]+(.+)$/);
-          if (!option || /[（(]{2}[^()（）]+[）)]{2}/.test(option[2]) || labels.indexOf(option[1]) >= 0) break;
-          labels.push(option[1]);
+          var option = boxedChoiceOption(lines[lastBox], labels);
+          if (!option) break;
           options.push(option);
         }
         if (options.length > 1 && lastBox < lines.length && lines[lastBox].trim() === "[/boxed]") {
           if (caption) html += '<div class="exam-boxed-choice-set"><span class="blk">' +
             inline(caption[1].trim(), footnotes) + '</span>';
-          html += '<div class="exam-boxed-passage exam-boxed-choices">' +
+          html += '<div class="exam-boxed-passage exam-boxed-choices"' +
+            (boxedChoiceStart[1] ? ' data-choice-columns="' + boxedChoiceStart[1] + '"' : '') + '>' +
             options.map(function (option) { return choiceRowHtml(option, footnotes); }).join("") + '</div>';
           if (caption) html += '</div>';
           i = lastBox;
@@ -2308,7 +2438,7 @@
       // Leave an unmatched, empty or nested start visible rather than swallowing text.
       if (trimmed === "[boxed]" || trimmed === '[boxed layout="document"]') {
         var boxEnd = i + 1;
-        while (boxEnd < lines.length && !/^\[\/?boxed(?: layout="document")?\]$/.test(lines[boxEnd].trim())) boxEnd++;
+        while (boxEnd < lines.length && !/^\[\/?boxed(?: layout="document"| columns="[1-8]")?\]$/.test(lines[boxEnd].trim())) boxEnd++;
         if (boxEnd < lines.length && lines[boxEnd].trim() === "[/boxed]") {
           var boxLines = lines.slice(i + 1, boxEnd);
           if (boxLines.some(function (row) { return row.trim(); })) {
@@ -2409,7 +2539,7 @@
           continue;
         }
         // A mark immediately followed by a passage blank is a paired reference.
-        var ref = trimmed.match(/^\[\[(\uE170[0-9０-９]{1,3}|\uE175[\p{L}\p{N}]{1,3})\]\](?:\s+(.*))?$/u);
+        var ref = trimmed.match(/^\[\[(\uE170[0-9０-９]{1,3}|\uE175(?:[\p{L}\p{N}]{1,3}|[Ⓐ-Ⓩⓐ-ⓩ㋐-㋾]))\]\](?:\s+(.*))?$/u);
         if (ref && !(ref[1][0] === "\uE170" && /^\[\[/.test(ref[2] || ""))) {
           startCommentaryEntry(blankHtml(ref[1]), 1, ref[2] || "");
           continue;
@@ -2500,6 +2630,28 @@
           paraStart = true;
           continue;
         }
+      }
+
+      // Standalone four-option sequences under a stem share the responsive
+      // four/two/one grid, including when optimization is disabled.
+      var standalone = allowAutoChoices && standaloneFourChoiceAt(lines, i);
+      if (standalone) {
+        var standaloneRow = standalone.row;
+        var standaloneWide = standaloneRow.choices.some(function (choice) {
+          return choice.length > 14 || choice.split(/\s+/).some(function (word) { return word.length > 10; });
+        });
+        var standaloneLong = standaloneRow.choices.some(function (choice) {
+          return choice.length > 55 || choice.split(/\s+/).length > 7;
+        });
+        html += '<div class="exam-standalone-choice-block' +
+          (standaloneWide ? ' exam-choice-wide' : '') + (standaloneLong ? ' exam-choice-long' : '') +
+          '"><div class="exam-blank-choice-options">' +
+          standaloneRow.choices.map(function (choice, n) {
+            return choiceRowHtml([null, standaloneRow.labels[n], choice], footnotes);
+          }).join("") + '</div></div>';
+        i = standalone.end - 1;
+        paraStart = true;
+        continue;
       }
 
       // Markdown 風テーブル（ヘッダ行 + 区切り行 |---|---| が続く場合）
