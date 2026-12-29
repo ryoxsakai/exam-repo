@@ -7,7 +7,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||(()=>{try{return require
 const root=path.resolve(__dirname,".."), origin="https://exam-print.invalid";
 const styles=["main-20261118squareimages.css","print-choices.css","image-layout.css","exam-font.css","inline-question-edit.css"];
 const staticFonts=(()=>{try{const dir=path.join(root,"assets/fonts/exam-static-v1");const manifest=JSON.parse(fs.readFileSync(path.join(dir,"manifest.json"),"utf8"));return fs.existsSync(path.join(root,"assets/css/print-static-fonts.css")) && manifest.length===15 && manifest.every(f=>/^[a-z0-9-]+\.woff2$/.test(f.name) && fs.statSync(path.join(dir,f.name)).size===f.bytes)}catch{return false}})();
-if(staticFonts)styles.push("print-static-fonts.css");
+
 const scripts=["store.js","ui.js","markup-20261115asterisk.js","exam-schedule-display.js","print-settings.js","print-booklet.js","difficulty.js","viewer.js"];
 const defaultProfile={version:1,controls:{"fontsize":"md","lineheight":"3","page-numbers":true,"answer-left":true,"duration":true,"optimize-choices":true,"optimize-answers":true,"optimize-footnotes":true,"compact-commentary":true,"hide-labels":true,"linenum":true},sections:{}};
 const secureWrite=(file,bytes)=>{fs.writeFileSync(file,bytes,{mode:0o600,flag:"wx"});};
@@ -24,6 +24,8 @@ function assetKey(url){
 }
 async function render(bundle,out,profile=defaultProfile,options={}){
   const b=parseBundle(bundle);assert(!fs.existsSync(out),"Output already exists; choose a new file");
+  const useStaticFonts=staticFonts && (options.staticFonts===true || (!options.offlineFonts && options.staticFonts!==false));
+  const printStyles=useStaticFonts?styles.concat("print-static-fonts.css"):styles;
   const browser=await chromium.launch({executablePath:process.env.PANEL_CHROMIUM||process.env.CHROMIUM_PATH||undefined,args:["--disable-dev-shm-usage"]});
   const context=await browser.newContext({viewport:{width:794,height:1123},serviceWorkers:"block",acceptDownloads:false});
   const page=await context.newPage();
@@ -35,9 +37,9 @@ async function render(bundle,out,profile=defaultProfile,options={}){
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url()), type=route.request().resourceType();
       if(url.origin===origin && url.pathname==="/"){
-        return route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="ja" data-exam-headless'+(staticFonts?' data-exam-static-print-fonts="ready"':'')+'><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'+
+        return route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="ja" data-exam-headless'+(useStaticFonts?' data-exam-static-print-fonts="ready"':'')+'><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'+
           (options.offlineFonts?'':'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kosugi&family=Lora:ital,wght@0,400..700;1,400..700&family=Noto+Sans+JP:wght@400..800&family=Noto+Serif+JP:wght@400..700&display=swap">')+
-          styles.map(s=>'<link rel="stylesheet" href="/assets/css/'+s+'">').join("")+"</head><body></body></html>"});
+          printStyles.map(s=>'<link rel="stylesheet" href="/assets/css/'+s+'">').join("")+"</head><body></body></html>"});
       }
       if(url.origin===origin && url.pathname.startsWith("/assets/")){
         const file=path.resolve(root,"."+url.pathname);
@@ -78,7 +80,7 @@ async function render(bundle,out,profile=defaultProfile,options={}){
     const prepared=await page.evaluate(({b,profile})=>window.ExamHeadlessPrint.prepare(b,profile),{b,profile});
     const report=prepared.report;
     report.blocked_images=blockedImages;report.blocked_fonts=blockedFonts;report.blocked_other_requests=blockedRequests;
-    report.offline_fonts=!!options.offlineFonts; report.static_print_fonts=staticFonts;
+    report.offline_fonts=!!options.offlineFonts; report.static_print_fonts=useStaticFonts;
     // The same fully paginated iframe is serialized without scripts into the
     // top-level Chromium printing document, avoiding device window.print().
     await page.setContent(prepared.html,{waitUntil:"load",timeout:60000});
@@ -135,5 +137,5 @@ module.exports={render,defaultProfile};
 if(require.main===module){
   const [source,out,profileFile]=process.argv.slice(2);
   if(!source||!out){console.error("Usage: node scripts/render-exam-pdf.cjs private-bundle.json output.pdf [print-profile.json]");process.exitCode=2}
-  else render(JSON.parse(fs.readFileSync(source,"utf8")),path.resolve(out),profileFile?JSON.parse(fs.readFileSync(profileFile,"utf8")):defaultProfile,{offlineFonts:process.env.EXAM_PRINT_OFFLINE_FONTS==="1"}).then(r=>{console.log(JSON.stringify({pdf_written:r.pdf_written,page_count:r.pdf_page_count,hard_errors:r.hard_errors,needs_review:r.needs_review}));if(r.hard_errors.length)process.exitCode=2}).catch(e=>{console.error(e.message);process.exitCode=1});
+  else render(JSON.parse(fs.readFileSync(source,"utf8")),path.resolve(out),profileFile?JSON.parse(fs.readFileSync(profileFile,"utf8")):defaultProfile,{offlineFonts:process.env.EXAM_PRINT_OFFLINE_FONTS==="1",staticFonts:process.env.EXAM_PRINT_STATIC_FONTS==="1"?true:process.env.EXAM_PRINT_STATIC_FONTS==="0"?false:undefined}).then(r=>{console.log(JSON.stringify({pdf_written:r.pdf_written,page_count:r.pdf_page_count,hard_errors:r.hard_errors,needs_review:r.needs_review}));if(r.hard_errors.length)process.exitCode=2}).catch(e=>{console.error(e.message);process.exitCode=1});
 }
