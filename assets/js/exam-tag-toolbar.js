@@ -63,6 +63,8 @@
     {l:"見出し", b:'\n[heading]', a:'[/heading]\n'},
     {l:"枠付き文書", b:'\n[boxed layout="document"]\n', a:'\n[/boxed]\n'},
     {l:"会話", b:'\n[dialogue]\n', a:'\n[/dialogue]\n', sample:'A: \nB: '},
+    {l:"チャット", b:'\n[chat]\n', a:'\n[/chat]\n', sample:'[message speaker="A" time="4:00 p.m." side="left"]Hello.[/message]\n[message speaker="B" time="4:01 p.m." side="right"]Hi.[/message]'},
+    {l:"チャット発言", b:'[message speaker="A" time="4:00 p.m." side="left"]', a:'[/message]', sample:'Hello.'},
     {l:"会話継続", t:"会話中の同じ話者の継続段落 [continue /]", b:'[continue /] ', ls:true},
     {l:"発音記号", b:'[ipa]', a:'[/ipa]'},
     {l:"発音問題", b:'\n[pronunciation]\n', a:'\n[/pronunciation]\n', sample:'[syllable label="1"]音節[/syllable]'},
@@ -115,3 +117,4 @@
 
   global.ExamMarkupToolbar=Object.freeze({definitions:Object.freeze(definitions),insert,pickImage,imageSnippet});
 })(window);
+

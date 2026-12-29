@@ -98,7 +98,7 @@ async function render(bundle,out,profile=defaultProfile,options={}){
       report.pdf_page_count=actualPages;report.pdf_a4=a4;
       report.extracted_page_count=textPages.length;
       report.blank_page_mismatches=report.pages.filter(p=>p.blank&&textPages[p.page-1]?.trim()).length;
-      report.pdf_literal_tag_count=(extracted.match(/\[\/?(?:dialogue|continue|question|label|ref|ipa|blank|order-slot|answer-box|paragraph)\b[^\]]*\]|\{\{(?:本文|設問|全訳|解答|解説)\}\}/g)||[]).length;
+      report.pdf_literal_tag_count=(extracted.match(/\[\/?(?:chat|message|dialogue|continue|question|label|ref|ipa|blank|order-slot|answer-box|paragraph)\b[^\]]*\]|\{\{(?:本文|設問|全訳|解答|解説)\}\}/g)||[]).length;
       report.pdf_text_pages_missing=report.pages.filter(p=>!p.blank && p.majors.length && !textPages[p.page-1]?.trim()).length;
       const bbox=execFileSync("pdftotext",["-bbox",tmp,"-"],{encoding:"utf8"});
       let clippedWords=0, wrongPageSizes=0;

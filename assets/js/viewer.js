@@ -2360,7 +2360,7 @@
     // of label glyph or badge style. Old inline lists and mixed mark/blank blocks
     // still use the compatibility paths below.
     function renderTaggedRows() {
-      if (/##|:::|\[dialogue\]|\[boxed\]|\[word-bank\]|\[table\b/.test(text)) return null;
+      if (/##|:::|\[dialogue\]|\[chat\]|\[boxed(?:[ \t]|\])|\[word-bank\]|\[table\b/.test(text)) return null;
       function parseRow(line) {
         var s = line.trim();
         var m = s.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t　]*(.*)$/);
@@ -3332,10 +3332,18 @@
       var count = children.length;
       // Seven choices use three fixed columns: 1/4/7, 2/5, 3/6 align.
       var columns = count <= 4 ? count : count === 7 ? 3 : Math.ceil(count / 2);
+      // An explicitly framed choice bank may reproduce the original column
+      // count, but still uses the same measured-width fallback as other groups.
+      var choiceBox = !answers && group.closest(".exam-boxed-choices[data-choice-columns]");
+      if (choiceBox) columns = Math.min(count, Number(choiceBox.dataset.choiceColumns));
       if (answers) columns = Math.min(columns, 4);
       var gap = fontSize;
       if (maxWidth > fontSize * 22 || children.some(function (c) { return !!c.querySelector("img, table") || c.classList.contains("print-answer-long"); })) columns = 1;
-      while (columns > 1 && maxWidth + fontSize * .5 > (width - gap * (columns - 1)) / columns) columns--;
+      while (columns > 1 && maxWidth + fontSize * .5 > (width - gap * (columns - 1)) / columns) {
+        // Four choices should never wrap as 3 + 1. Preserve the common
+        // 4/2/1 arrangement; other list sizes retain their existing layout.
+        columns = !answers && count === 4 && columns === 4 ? 2 : columns - 1;
+      }
       group.style.setProperty("--choice-columns", columns);
       group.dataset.columns = String(columns);
     });
@@ -5268,7 +5276,7 @@
         var reportPages=pages.map(function(p,index){
           var content=p.querySelector(".pagedjs_page_content"), bounds=content.getBoundingClientRect();
           var overflows=0;
-          content.querySelectorAll(".exam-doc .blk,.exam-doc table,.exam-doc img,.print-answer-item,.exam-dialogue-speech").forEach(function(n){
+          content.querySelectorAll(".exam-doc .blk,.exam-doc table,.exam-doc img,.print-answer-item,.exam-dialogue-speech,.exam-chat-bubble,.exam-chat-meta").forEach(function(n){
             if (!n.getClientRects().length) return;
             var r=n.getBoundingClientRect();
             if(r.right>bounds.right+2 || r.left<bounds.left-2 || r.bottom>bounds.bottom+2) overflows++;
@@ -5283,7 +5291,7 @@
           var fieldIds=Array.from(content.querySelectorAll("[data-headless-field-id]")).map(function(n){return n.getAttribute("data-headless-field-id");});
           return {page:index+1,blank:p.classList.contains("pagedjs_blank_page"),majors:Array.from(content.querySelectorAll(".print-q-head")).map(function(n){return n.textContent;}),
             fields:fields,field_ids:fieldIds,overflow_count:overflows,isolated_heading_count:orphaned,
-            raw_tag_count:(content.textContent.match(/\[\/?(?:dialogue|continue|question|label|ref|ipa|blank|order-slot|answer-box|paragraph)\b[^\]]*\]|\{\{(?:本文|設問|全訳|解答|解説)\}\}/g)||[]).length,
+            raw_tag_count:(content.textContent.match(/\[\/?(?:chat|message|dialogue|continue|question|label|ref|ipa|blank|order-slot|answer-box|paragraph)\b[^\]]*\]|\{\{(?:本文|設問|全訳|解答|解説)\}\}/g)||[]).length,
             has_answer_start:!!content.querySelector("[data-booklet-answer-start]")};
         });
         var actualText=pages.map(function(p){return p.querySelector(".pagedjs_page_content").textContent;}).join("").replace(/\s+/g,"");
