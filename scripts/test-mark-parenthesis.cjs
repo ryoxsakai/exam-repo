@@ -47,13 +47,14 @@ if(process.argv.includes('--browser')) (async()=>{
   await check(page.frameLocator('[data-mark-parenthesis-test]').locator('.pagedjs_pages'));
   console.log('PASS symmetric geometry and same mark frame on screen, print and booklet');
   // Mixed inline ordering uses the actual mark frame width, on narrow and wide surfaces.
-  const ordering=M.render('[order-slots mode="underline"][] [#29] [] [#30] [][/order-slots]\\n\\n[order-slots mode="underline" size="wide"][] [#29] [][/order-slots]\\n\\n[order-slots mode="underline"][] [] [][/order-slots]').html;
-  await page.evaluate(html=>{document.querySelector('#view').innerHTML=html;document.querySelector('#print-area .exam-doc').innerHTML=html;},ordering);
+  const ordering=M.render('[order-slots mode="underline"][] [#29] [] [#30] [][/order-slots]\n\n[order-slots mode="underline" size="wide"][] [#29] [][/order-slots]\n\n[order-slots mode="underline"][] [] [][/order-slots]').html;
+  const orderPage=await browser.newPage();
+  await orderPage.setContent('<style>'+read('assets/css/main.css')+'</style><div id="print-area" class="exam-doc" style="display:block;font-size:24px">'+ordering+'</div>');
   for(const width of [375,1280]){
-   await page.setViewportSize({width,height:1000});
+   await orderPage.setViewportSize({width,height:1000});
    for(const media of ['screen','print']){
-    await page.emulateMedia({media});
-    const result=await page.locator(media==='screen'?'#view':'#print-area .exam-doc').evaluate(root=>[...root.querySelectorAll('.order-slots')].map(group=>[...group.querySelectorAll('.mark-number,.blank-underline')].map(el=>({width:el.getBoundingClientRect().width,underline:el.classList.contains('blank-underline'),label:el.textContent,border:getComputedStyle(el).borderBottomWidth}))));
+    await orderPage.emulateMedia({media});
+    const result=await orderPage.locator('#print-area').evaluate(root=>[...root.querySelectorAll('.order-slots')].map(group=>[...group.querySelectorAll('.mark-number,.blank-underline')].map(el=>({width:el.getBoundingClientRect().width,underline:el.classList.contains('blank-underline'),label:el.textContent,border:getComputedStyle(el).borderBottomWidth}))));
     assert.equal(result.length,3);assert.equal(result[0].length,5);
     const base=result[0][1].width;assert.ok(base>0);
     for(const x of result[0]){assert.ok(Math.abs(x.width-base)<.5,JSON.stringify(x));if(x.underline)assert.ok(parseFloat(x.border)>0);}
