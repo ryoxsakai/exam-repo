@@ -888,13 +888,13 @@ body.sortlist-dragging-touch .sort-item * {
 /* [[=A=]] on its own line fills the current text column, not the page/viewport. */
 .exam-doc .blank-line { display: flex; align-items: center; text-indent: 0; break-inside: avoid; page-break-inside: avoid; }
 .blank-line > .para-badge { flex-shrink: 0; }
-:is(.mark-number,.question-badge-mark), .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
+:is(.mark-number,.question-badge-mark), .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline) {
   display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center;
   vertical-align: baseline; font: normal 1em/1.15 "Times New Roman", "MS Mincho", serif;
   font-variant-numeric: tabular-nums; text-indent: 0; white-space: nowrap;
   color: inherit; background: transparent; border-radius: 0; padding: 0;
 }
-.question-badge, .mark-number, .blank-answer-label, .blank-commentary, .exam-commentary-heading, .blank-edge, :is(.blank-bracket,.blank-parenthesis) > .blank-value {
+.question-badge, .mark-number, .blank-answer-label, .blank-commentary, .exam-commentary-heading, .blank-edge, :is(.blank-bracket,.blank-parenthesis,.blank-angle) > .blank-value {
   font-family: "Kosugi", "MS Gothic", "ＭＳ ゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
   font-weight: 700; font-synthesis: weight; font-variant-numeric: tabular-nums; font-variant-east-asian: normal;
   font-feature-settings: "palt" 0, "pkna" 0;
@@ -985,10 +985,10 @@ body.sortlist-dragging-touch .sort-item * {
   inline-size: 100%; min-inline-size: 0; margin: 0; vertical-align: baseline;
 }
 /* Match the original inline box alignment beside fixed legacy wide boxes. */
-.order-slot-extra-wide:has(> .blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-underline)) {
+.order-slot-extra-wide:has(> .blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline)) {
   block-size: auto; vertical-align: baseline;
 }
-.order-slot-extra-wide > .blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-underline) {
+.order-slot-extra-wide > .blank-badge:not(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline) {
   position: static; transform: none; vertical-align: .04em;
 }
 .order-slot > .blank-underline { inline-size: 100%; block-size: 1.05em; }
@@ -1019,13 +1019,15 @@ body.sortlist-dragging-touch .sort-item * {
 }
 .order-slot-mark-sized > .blank-badge { color: inherit; border: 0; border-radius: 0; overflow: visible; }
 .mark-blank-pair { display: inline-flex; align-items: baseline; gap: .3em; text-indent: 0; }
-.blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) {
+.blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline) {
   --blank-badge-font: "Exam Parentheses", Arial, Helvetica, sans-serif;
   min-height: 0; border: 0; overflow: visible;
 }
 .blank-badge.blank-underline, .blank-badge.blank-bracket-underlined { border-bottom: .6pt solid currentColor; }
 /* Bracketed insertion positions share the existing bracket typography. */
 .blank-badge.insert-slot-bracket { width: 4em; }
+.blank-badge.insert-slot-angle, .blank-badge.insert-slot-kana { width: auto; min-width: 1.7em; }
+.blank-badge.insert-slot-angle > .blank-edge, .blank-badge.insert-slot-kana > .blank-edge { flex-basis: .42em; }
 /* A subscript is outside the writing line and stays attached on wrapping. */
 .blank-prefix-wrap { display: inline-block; white-space: nowrap; text-indent: 0; vertical-align: baseline; }
 .blank-prefix-label {
@@ -1045,7 +1047,7 @@ body.sortlist-dragging-touch .sort-item * {
 .blank-edge { flex: 0 0 .5em; text-align: center; }
 .blank-value { min-width: 1em; flex: 1; text-align: center; }
 @media print {
-  .mark-number, .question-badge-mark, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-underline) { color: #000; }
+  .mark-number, .question-badge-mark, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline) { color: #000; }
   /* Keep the scaled pseudo-element in the same print column as the digits. */
   .mark-number, .order-slot-mark-sized > .blank-badge { color: #000; overflow: clip; }
 }
