@@ -65,5 +65,25 @@ if(process.argv.includes('--browser')) (async()=>{
   }
   console.log('PASS mixed ordering underline/mark widths at desktop/mobile size; explicit wide and standalone lines preserved');
 
+  // Parenthesized cells and enclosed mark frames share a vertical centre.
+  const parentPage=await browser.newPage();
+  const parent=M.render('If you don’t mind, could I [order-slots mode="parenthesis"][]([#1])[][]([#2])[][/order-slots] the seminar?').html;
+  await parentPage.setContent('<style>'+read('assets/css/main.css')+'</style><div id="print-area" class="exam-doc" style="display:block;font-size:24px">'+parent+'</div>');
+  for(const width of [375,1280]){
+   await parentPage.setViewportSize({width,height:1000});
+   for(const media of ['screen','print']){
+    await parentPage.emulateMedia({media});
+    const cells=await parentPage.locator('#print-area').evaluate(root=>[...root.querySelectorAll('.order-slot')].map(el=>{
+     const r=el.getBoundingClientRect(),b=el.querySelector('.blank-parenthesis'),m=el.querySelector('.mark-number'),br=b.getBoundingClientRect(),mr=m?.getBoundingClientRect(),edges=[...b.querySelectorAll('.blank-edge')].map(x=>x.getBoundingClientRect());
+     return {width:r.width,center:r.top+r.height/2,blankCenter:br.top+br.height/2,markCenter:mr?mr.top+mr.height/2:null,label:m?.textContent,align:getComputedStyle(el).verticalAlign,font:parseFloat(getComputedStyle(el).fontSize),left:edges[0].left,right:edges[1].right,markLeft:mr?.left,markRight:mr?.right,innerLeft:edges[0].right,innerRight:edges[1].left};
+    }));
+    assert.equal(cells.length,6);assert.deepEqual(cells.filter(x=>x.label).map(x=>x.label),['１','２']);
+    for(const c of cells){assert.ok(c.width>0);assert.equal(c.align,'middle');assert.ok(Math.abs(c.center-c.blankCenter)<.5,JSON.stringify(c));if(c.markCenter!==null){assert.ok(Math.abs(c.center-c.markCenter)<.5,JSON.stringify(c));assert.ok(c.markLeft>=c.innerLeft-.5&&c.markRight<=c.innerRight+.5,JSON.stringify(c));}}
+    for(let i=1;i<cells.length;i++){const a=cells[i-1],b=cells[i];if(Math.abs(a.center-b.center)<.5)assert.ok(b.left-a.right>=.25*b.font-.5,JSON.stringify([a,b]));}
+   }
+  }
+  await parentPage.close();
+  console.log('PASS parenthesized order cells: vertical centers, adjacent spacing, marks kept inside parentheses');
+
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
