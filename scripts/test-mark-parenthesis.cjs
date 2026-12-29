@@ -15,7 +15,8 @@ for(const [n,shown] of [['1','１'],['12','12'],['３','３'],['123','123']]){
 }
 assert.match(M.render(mark(12)+'.').html,/blank-with-tail.*blank-parentheses.*mark-number.*\)<\/span>\./);
 assert.match(M.render('（[mark label="1" /]）').html,/blank-parentheses">（<span class="mark-number">１<\/span>）/);
-for(const bad of [mark(1,'bracket'),mark('A'), '[mark label="1" mode="parenthesis" mode="boxed" /]']) assert.ok(M.render(bad).warnings.some(w=>w.code==='invalid_tag'));
+for(const [n,shown] of [['1','１'],['12','12'],['３','３']]) { const r=M.render(mark(n,'bracket')); assert.deepEqual(r.warnings,[]); assert.match(r.html,/mark-number-bracket/); assert.ok(r.html.includes(shown)); assert.equal(M.strip(mark(n,'bracket')).trim(),''); }
+for(const bad of [mark(1,'circle'),mark('A'), '[mark label="1" mode="parenthesis" mode="boxed" /]']) assert.ok(M.render(bad).warnings.some(w=>w.code==='invalid_tag'));
 assert.doesNotMatch(M.render('`'+mark(1)+'`').html,/class="mark-number"/);
 const ctx={document:{addEventListener(){}},UI:{el:()=>null,escapeHtml:String},Difficulty:{BAND_LABEL:{}},localStorage:{getItem:()=>null}};ctx.window=ctx;vm.createContext(ctx);
 for(const name of ['store','markup','viewer'])vm.runInContext(read('assets/js/'+name+'.js').replace('document.addEventListener("DOMContentLoaded", init);','window.qa={buildPrintHtml,renumberPrintSections};'),ctx);

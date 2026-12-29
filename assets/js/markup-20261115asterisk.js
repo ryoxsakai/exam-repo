@@ -49,7 +49,7 @@
     "no-indent": "", "plain-line": "", "aligned-choices": "", break: "", divider: "", image: "src alt size align caption width id", "page-ref": "target format fallback",
     "answer-grid": "type labels count columns rows style position",
     "answer-lines": "rows count", "answer-box": "min max type align width", boxed: "layout columns", heading: "align marker", dialogue: "", chat: "", message: "speaker time side", continue: "", annotation: "",
-    "order-slots": "mode size columns",
+    "order-slots": "mode size columns label-shape",
     "word-bank": "columns boxed separator layout frame", pronunciation: "", syllable: "label", ipa: "delimiters",
     table: "borders width widths choice-columns padding", columns: "count widths", column: ""
   };
@@ -208,14 +208,15 @@
 
   // Display-only slot run. Numbered blanks use the same [[N]] representation
   // that the print renumbering pass already follows; marks remain independent.
-  var ORDER_MODES = { boxed: "b", underline: "u", bracket: "s", parenthesis: "p" };
-  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3}(?::bracket)?)|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis))?|([0-9]{0,3})=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))\](?!\])/gu;
+  var ORDER_MODES = { boxed: "b", underline: "u", bracket: "s", parenthesis: "p", angle: "a" };
+  var ORDER_BODY_SLOT = /\\([\[\]])|(?<!\[)\[(?:(#[0-9]{1,3}(?::bracket)?)|([\p{L}\p{N}＊*]{1,3})?(?::(boxed|underline|bracket|parenthesis|angle))?|([0-9]{0,3})=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))\](?!\])/gu;
   function compileOrderSlots(a, body, plain) {
     var mode = a.mode === undefined ? "boxed" : a.mode, columns = a.columns || "";
     if (!Object.prototype.hasOwnProperty.call(ORDER_MODES, mode) ||
         (a.columns !== undefined && !/^[2-8]$/.test(a.columns)) ||
         (a.size !== undefined && !/^(normal|wide|extra-wide|mark)$/.test(a.size)) ||
         (a.size === "mark" && (ORDER_MODES[mode] !== "b" || columns)) ||
+        (a["label-shape"] !== undefined && a["label-shape"] !== "circle") ||
         /[\uE176-\uE17C\r\n]/.test(body)) return null;
     var scan = maskedNotation(body), count = 0, last = 0, rendered = "", m;
     var tokens = new RegExp(ORDER_BODY_SLOT.source, "gu");
@@ -223,6 +224,7 @@
       var gap = body.slice(last, m.index);
       if (columns && (gap.trim() || m[1])) return null;
       if (m[6] && m[6].length > 24) return null;
+      if (a["label-shape"] === "circle" && !m[1] && !m[2] && (m[3] || m[5]) && !/^(?:[1-9]|[1-4][0-9]|50)$/.test(m[3] || m[5])) return null;
       rendered += gap;
       last = tokens.lastIndex;
       if (m[1]) {
@@ -239,7 +241,7 @@
     var tail = body.slice(last);
     if (!count || (columns && tail.trim())) return null;
     rendered += tail;
-    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : a.size === "mark" ? "m" : "n") + columns + "\uE17A" + rendered + "\uE177";
+    return plain ? rendered : "\uE176" + ORDER_MODES[mode] + (a.size === "extra-wide" ? "x" : a.size === "wide" ? "w" : a.size === "mark" ? "m" : "n") + columns + (a["label-shape"] === "circle" ? "c" : "") + "\uE17A" + rendered + "\uE177";
   }
 
   function dialogueTurns(body) {
@@ -339,8 +341,8 @@
       case "source": return pair("!!!!");
       case "insert-slot":
         if (!/^[A-Za-z0-9Ⅰ-ⅿ]$/.test(a.label || "") &&
-            !(a.mode === "bracket" && /^[ぁ-ゖァ-ヺ]$/.test(a.label || ""))) return null;
-        if ("mode" in a && !/^(parenthesis|bracket)$/.test(a.mode)) return null;
+            !(/^(?:bracket|parenthesis)$/.test(a.mode || "") && /^[ぁ-ゖァ-ヺ]$/.test(a.label || ""))) return null;
+        if ("mode" in a && !/^(parenthesis|bracket|angle)$/.test(a.mode)) return null;
         if ("circled" in a && (a.mode !== "parenthesis" || a.circled !== "true" || !/^[1-9]$/.test(a.label))) return null;
         return plain ? " " : '[insert-slot label="' + a.label + '"' +
           (a.mode ? ' mode="' + a.mode + '"' : '') + (a.circled ? ' circled="true"' : '') + '/]';
@@ -984,20 +986,20 @@
         blankHtml("\uE173　", suffix) + '</span>';
     }
     var underlinedBracket = label[0] === "\uE189";
-    var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline", "\uE189": "bracket" }[label[0]];
+    var mode = { "\uE171": "bracket", "\uE172": "parenthesis", "\uE173": "underline", "\uE189": "bracket", "\uE18A": "angle" }[label[0]];
     var cls = "blank-badge" + (suffix || "");
     if (!mode) {
       // All blank sizes use the single-character label policy. Literal phrases stay literal.
       var fullwidthBoxLetter = /^[A-Za-z]$/.test(label);
       return '<span class="' + cls + '">' + blankLabelHtml(label, fullwidthBoxLetter) + '</span>';
     }
-    var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : "";
+    var pair = mode === "bracket" ? "[]" : mode === "parenthesis" ? "()" : mode === "angle" ? "<>" : "";
     var value = label.slice(1);
     var roman = pair && romanGlyph(value, true);
     return '<span class="' + cls + ' blank-' + mode + (underlinedBracket ? ' blank-bracket-underlined' : '') + '">' +
-      (pair ? '<span class="blank-edge">' + pair[0] + '</span>' : '') +
+      (pair ? '<span class="blank-edge">' + esc(pair[0]) + '</span>' : '') +
       '<span class="blank-value">' + (roman || blankLabelHtml(value, mode === "bracket" || /^[A-Za-z]$/.test(value))) + '</span>' +
-      (pair ? '<span class="blank-edge">' + pair[1] + '</span>' : '') + '</span>';
+      (pair ? '<span class="blank-edge">' + esc(pair[1]) + '</span>' : '') + '</span>';
   }
 
   // A closing delimiter or punctuation immediately after a blank belongs to
@@ -1184,9 +1186,9 @@
       opening + leading + closing + '</span>' + (rest ? opening + rest + closing : "");
   }
 
-  function orderSlotsHtml(mode, size, columns, body, after, footnotes, leadLine) {
-    var tokens = /(?:\uE17B([busp])\uE17C)?\[\[~?([\uE170\uE180][0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)(?:=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))?\]\]/gu;
-    var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172" };
+  function orderSlotsHtml(mode, size, columns, circle, body, after, footnotes, leadLine) {
+    var tokens = /(?:\uE17B([buspa])\uE17C)?\[\[~?([\uE170\uE180][0-9]{1,3}|[\p{L}\p{N}＊*]{1,3}|　)(?:=([A-Za-z]+(?:[-’' ][A-Za-z]+)*))?\]\]/gu;
+    var prefixes = { b: "", u: "\uE173", s: "\uE171", p: "\uE172", a: "\uE18A" };
     var out = "", last = 0, m, consumed = 0, previous = false;
     while ((m = tokens.exec(body))) {
       var gap = body.slice(last, m.index), rest = body.slice(tokens.lastIndex);
@@ -1216,9 +1218,10 @@
         rest = rest.slice(closing.length);
         tokens.lastIndex += closing.length;
       }
-      var valueHtml = blankHtml(mark ? m[2] : prefixes[m[1] || mode] + m[2]);
+      var labelValue = circle && !mark && /^[0-9]+$/.test(m[2]) ? "((" + m[2] + "))" : m[2];
+      var valueHtml = blankHtml(mark ? m[2] : prefixes[m[1] || mode] + labelValue);
       if (m[3]) {
-        var labelHtml = blankLabelHtml(m[2]);
+        var labelHtml = blankLabelHtml(labelValue);
         valueHtml = valueHtml.replace(">" + labelHtml + "</span>",
           '>' + (m[2].trim() ? '<span class="order-slot-number">' + labelHtml + '</span> ' : '') + '<span class="order-slot-word">' + esc(m[3]) + "</span></span>");
       }
@@ -1263,8 +1266,8 @@
           rem = rem.slice(m[0].length); continue;
         }
       }
-      if ((m = rem.match(/^\uE176([busp])([wnxm])([2-8]?)\uE17A([^\r\n\uE177]*)\uE177/))) {
-        var ordered = orderSlotsHtml(m[1], m[2], m[3], m[4], rem.slice(m[0].length), footnotes, leadLine);
+      if ((m = rem.match(/^\uE176([buspa])([wnxm])([2-8]?)(c?)\uE17A([^\r\n\uE177]*)\uE177/))) {
+        var ordered = orderSlotsHtml(m[1], m[2], m[3], m[4], m[5], rem.slice(m[0].length), footnotes, leadLine);
         out += ordered.html;
         rem = rem.slice(m[0].length + ordered.consumed); continue;
       }
@@ -1344,9 +1347,9 @@
       }
       // Keep position labels independent of blank renumbering, but use the
       // same unsplittable parenthesis layout for passages and references.
-      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿぁ-ゖァ-ヺ])"(?: mode="(parenthesis|bracket)"( circled="true")?)?\/\]/))) {
+      if ((m = rem.match(/^\[insert-slot label="([A-Za-z0-9Ⅰ-ⅿぁ-ゖァ-ヺ])"(?: mode="(parenthesis|bracket|angle)"( circled="true")?)?\/\]/))) {
         var slotHtml = m[2]
-          ? blankHtml((m[2] === "bracket" ? "\uE171" : "\uE172") + (m[3] ? "((" + m[1] + "))" : m[1]), " insert-slot-" + m[2])
+          ? blankHtml((m[2] === "bracket" ? "\uE171" : m[2] === "angle" ? "\uE18A" : "\uE172") + (m[3] ? "((" + m[1] + "))" : m[1]), " insert-slot-" + m[2] + (m[2] === "parenthesis" && /^[ぁ-ゖァ-ヺ]$/.test(m[1]) ? " insert-slot-kana" : ""))
           : '<span class="insert-slot' + (/^[Ⅰ-ⅿ]$/.test(m[1]) ? ' insert-slot-roman' : '') + '">' + esc(m[1]) + "</span>";
         var afterSlot = rem.slice(m[0].length);
         var nextSentence = sentenceAfterInsertion(out, afterSlot, leadLine);
@@ -2899,7 +2902,7 @@
 
   // 英文抽出用: 記法を取り除いてプレーン英文テキストにする（コーパス分析の前処理）
   function strip(text) {
-    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[busp][wnxm][2-8]?\uE17A|\uE177|\uE17B[busp]\uE17C/g, "");
+    var t = withoutAnnotationText(normalizeTags(text, null, true)).replace(/\uE176[buspa][wnxm][2-8]?c?\uE17A|\uE177|\uE17B[buspa]\uE17C/g, "");
     t = t.replace(/^([ \t]*(?:sec [1-9]\d{0,2}[ \t\u3000]+)?)\[heading\]([^\[\]\r\n]+)\[\/heading\][ \t]*$/gm, "$1$2");
     // mergeLeadSections may already have normalized these display-only wrappers.
     t = t.replace(/\[question-inverse\][0-9]{1,2}\[\/question-inverse\]/g, " ");

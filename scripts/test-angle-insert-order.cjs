@@ -1,0 +1,31 @@
+const assert = require("node:assert/strict");
+for (const M of [require("../assets/js/markup.js"),require("../assets/js/markup-20261115asterisk.js")]) {
+ const h = x => M.render(x).html;
+ const kana=h('One. [insert-slot label="あ" mode="parenthesis" /] Two.');
+ assert.match(kana,/insert-slot-parenthesis insert-slot-kana blank-parenthesis/);
+ assert.match(kana,/blank-value">あ/);
+ const angle=h('One. [insert-slot label="A" mode="angle" /] Two.');
+ assert.match(angle,/insert-slot-angle blank-angle/);
+ assert.match(angle,/blank-edge">&lt;<\/span><span class="blank-value">Ａ<\/span><span class="blank-edge">&gt;/);
+ const numbered=h('[order-slots mode="parenthesis" label-shape="circle" columns="7"][1] [2] [3] [4] [5] [6] [7] [8] [9] [10=PTSD][/order-slots]');
+ assert.equal((numbered.match(/class="order-slot(?: |")/g)||[]).length,10);
+ assert.equal((numbered.match(/blank-parenthesis/g)||[]).length,10);
+ assert.equal((numbered.match(/choice-label-text/g)||[]).length,10);
+ assert.match(numbered,/⑩<\/span><\/span><\/span> <span class="order-slot-word">PTSD/);
+ assert.match(numbered,/--order-columns:7/);
+ const angles=h('[order-slots mode="angle" label-shape="circle" columns="7"][1] [=so] [] [] [] [6] [] [] [9][/order-slots]');
+ assert.equal((angles.match(/class="order-slot(?: |")/g)||[]).length,9);
+ assert.equal((angles.match(/blank-angle/g)||[]).length,9);
+ assert.equal((angles.match(/choice-label-text/g)||[]).length,3);
+ assert.match(angles,/order-slot-word">so/);
+ assert.match(angles,/--order-columns:7/);
+ const mixed=h('[order-slots mode="angle" label-shape="circle"][] [#5] [9:parenthesis][/order-slots]');
+ assert.match(mixed,/mark-number/);
+ assert.equal((mixed.match(/choice-label-text/g)||[]).length,1);
+ assert(!M.strip('[order-slots mode="angle" label-shape="circle" columns="7"][1] [=so] [] [] [] [6] [] [] [9][/order-slots]').includes('order-slots'));
+ const original=h('[order-slots mode="boxed" size="mark"][][#9][][#10][][/order-slots]');
+ assert.equal((original.match(/order-slot-mark-sized/g)||[]).length,5);
+ assert(!original.includes('choice-label-text'));
+ assert.match(h('[ref](⑤)[/ref]'),/⑤/);
+}
+console.log("angle/circle/parenthesis kana order and insertion regression PASS");
