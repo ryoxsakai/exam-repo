@@ -4690,6 +4690,7 @@
     if (!html) { UI.toast("印刷対象がありません", "err"); return; }
     var area = el("print-area");
     if (!area) { area = create("div", { id: "print-area" }); document.body.appendChild(area); }
+    if (window.ExamStaticPrintFonts) window.ExamStaticPrintFonts.beforePrepare();
     area.className = "print-out " + printDocClasses(opts);
     area.innerHTML = html;
     // Webフォントや画像の読み込み後に確定した折り返しを計測する。
