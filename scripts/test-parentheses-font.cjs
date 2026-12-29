@@ -3,7 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const css=read('assets/css/main.css');
 assert.match(css,/\.marker-parentheses \.marker-label \{ font-family: "Noto Serif JP", serif; \}/);
-for(const file of ['index.html','setting/index.html','panel/index.html'])assert.match(read(file),/family=Noto\+Serif\+JP:wght@400\.\.700/);
+for(const file of ['index.html','setting/index.html'])assert.match(read(file),/family=Noto\+Serif\+JP:wght@400\.\.700/);
+assert.match(read('panel/index.html'),/family=Noto\+Serif\+JP:wght@400;700/);
 const panel=JSON.parse(read('worker/panel-resource.ts').slice(read('worker/panel-resource.ts').indexOf(' = ')+3).trim().replace(/;$/,''));
 assert.ok(panel.includes('.marker-parentheses .marker-label { font-family: "Noto Serif JP", serif; }'));
 console.log('PASS: scoped Noto Serif JP rule and Google Fonts loading in viewer, editor and panel');
