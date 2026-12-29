@@ -46,5 +46,24 @@ if(process.argv.includes('--browser')) (async()=>{
   await page.evaluate(async()=>{const f=await PrintBooklet.prepare(document.querySelector('#print-area'),{pageNumbers:true});f.setAttribute('data-mark-parenthesis-test','true');});
   await check(page.frameLocator('[data-mark-parenthesis-test]').locator('.pagedjs_pages'));
   console.log('PASS symmetric geometry and same mark frame on screen, print and booklet');
+  // Mixed inline ordering uses the actual mark frame width, on narrow and wide surfaces.
+  const ordering=M.render('[order-slots mode="underline"][] [#29] [] [#30] [][/order-slots]\n\n[order-slots mode="underline" size="wide"][] [#29] [][/order-slots]\n\n[order-slots mode="underline"][] [] [][/order-slots]').html;
+  const orderPage=await browser.newPage();
+  await orderPage.setContent('<style>'+read('assets/css/main.css')+'</style><div id="print-area" class="exam-doc" style="display:block;font-size:24px">'+ordering+'</div>');
+  for(const width of [375,1280]){
+   await orderPage.setViewportSize({width,height:1000});
+   for(const media of ['screen','print']){
+    await orderPage.emulateMedia({media});
+    const result=await orderPage.locator('#print-area').evaluate(root=>[...root.querySelectorAll('.order-slots')].map(group=>[...group.querySelectorAll('.mark-number,.blank-underline')].map(el=>({width:el.getBoundingClientRect().width,underline:el.classList.contains('blank-underline'),label:el.textContent,border:getComputedStyle(el).borderBottomWidth}))));
+    assert.equal(result.length,3);assert.equal(result[0].length,5);
+    const base=result[0][1].width;assert.ok(base>0);
+    for(const x of result[0]){assert.ok(Math.abs(x.width-base)<.5,JSON.stringify(x));if(x.underline)assert.ok(parseFloat(x.border)>0);}
+    assert.deepEqual(result[0].filter(x=>!x.underline).map(x=>x.label),['29','30']);
+    assert.ok(result[1][0].width>result[1][1].width);
+    assert.ok(result[2][0].width>base);
+   }
+  }
+  console.log('PASS mixed ordering underline/mark widths at desktop/mobile size; explicit wide and standalone lines preserved');
+
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

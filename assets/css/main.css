@@ -957,6 +957,13 @@ body.sortlist-dragging-touch .sort-item * {
 .order-slot > .blank-underline { inline-size: 100%; block-size: 1.05em; }
 /* The frame lands on the same bottom edge as an unnumbered underline. */
 .order-slot > .mark-number { margin: 0; max-inline-size: 100%; }
+/* Mixed inline ordering: the empty writing line and mark frame occupy the
+   same physical width. Keep explicit wide sizes, fixed words and grids intact. */
+.order-slots:not(.order-slots-grid):has(.order-slot > .mark-number):has(.order-slot > .blank-underline)
+  .order-slot:not(.order-slot-wide,.order-slot-extra-wide,.order-slot-fixed):has(> :is(.mark-number,.blank-underline)) {
+  inline-size: calc(2.52em + 1.8pt);
+}
+
 /* size="mark": match the regular mark frame's dimensions at .9em. */
 .order-slot-mark-sized { inline-size: calc(2.52em + 1.8pt); block-size: 1.242em; }
 .order-slot-mark-sized > :is(.blank-badge,.mark-number) {
