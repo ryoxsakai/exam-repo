@@ -1011,6 +1011,19 @@ body.sortlist-dragging-touch .sort-item * {
   top: 50%; bottom: auto; transform: translate(-50%, -50%);
 }
 
+/* The underline of an underlined ordering group must pass beneath its
+   atomic inline-block cells. Native text-decoration does not propagate
+   through those cells. Extend each rule through the existing .15em side
+   margins so adjacent parenthesized cells form one continuous line. */
+.exam-doc u .order-slots:not(.order-slots-grid) > .order-slot:has(> .blank-parenthesis)::after {
+  content: "";
+  position: absolute;
+  inset-inline: -.15em;
+  inset-block-end: 0;
+  border-block-end: .6pt solid currentColor;
+  pointer-events: none;
+}
+
 /* size="mark": match the regular mark frame's dimensions at .9em. */
 .order-slot-mark-sized { inline-size: calc(2.52em + 1.8pt); block-size: 1.242em; }
 .order-slot-mark-sized > :is(.blank-badge,.mark-number) {
