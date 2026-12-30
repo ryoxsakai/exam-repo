@@ -19,7 +19,7 @@ for (const mode of ['boxed','parenthesis','parentheses','bracket','underline','a
 const newAnswers = '[blank mode="answer" label="A" /] [circled label="1" /]\n[blank label=“ア” mode=“answer”/] however';
 const answerHtml = ctx.qa.renderOptimizedAnswers(newAnswers,{});
 for (const rendered of [answerHtml, M.render(newAnswers).html, ctx.qa.renderOptimizedAnswers('{{問1}} '+newAnswers,{})]) {
-  assert.equal((rendered.match(/blank-answer-separator">―/g)||[]).length,2);
+  assert.doesNotMatch(rendered,/blank-answer-separator|―/);
   assert.match(rendered,/Ａ<\/span>.*①.*ア<\/span>.*however/s);
   assert.doesNotMatch(rendered,/[\uE170-\uE174]|\[blank/);
 }
@@ -36,7 +36,7 @@ assert.match(M.render(linked[1].text).html,/blank-answer-label">１<.*blank-answ
 const exam = {questions:[{question_number:1,problem_text:'{{本文}}\n[blank label="A" /]',answer_text:newAnswers}]};
 for (const optimizeAnswers of [true,false]) {
   const output = ctx.qa.buildPrintHtml(exam,{side:'answer', optimizeAnswers});
-  assert.equal((output.match(/blank-answer-separator/g)||[]).length,2);
+  assert.doesNotMatch(output,/blank-answer-separator|―/);
   assert.equal(output.includes('print-answer-group'),optimizeAnswers);
   assert.doesNotMatch(ctx.qa.buildPrintHtml(exam,{side:'question',optimizeAnswers}),/blank-answer|however/);
 }

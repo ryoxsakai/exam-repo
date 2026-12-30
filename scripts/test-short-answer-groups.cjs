@@ -15,8 +15,8 @@ module.exports = function checkGroups(api, M) {
   ].join('\n');
   const result = api.renderOptimizedAnswers(mixed, {});
   const count = (s, c) => s.split('class="' + c + '"').length - 1;
-  assert.equal(count(result,'print-answer-group'),3);
-  assert.equal(count(result,'print-answer-item'),6);
+  assert.equal(count(result,'print-answer-group'),4);
+  assert.equal(count(result,'print-answer-item'),7);
   assert.equal(count(result,'question-badge question-level-2'),4);
   assert.equal(count(result,'blank-answer-label'),2);
   const plain = s => s.replace(/<[^>]*>|&#8288;|[\s\u2060]/g,'');

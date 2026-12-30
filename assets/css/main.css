@@ -923,7 +923,8 @@ body.sortlist-dragging-touch .sort-item * {
   text-indent: 0; vertical-align: baseline;
 }
 .blank-answer-label { min-width: 2em; text-align: center; font-size: .9em; }
-.blank-answer-separator { margin-inline: .35em; font-weight: 400; }
+/* 解答用空所の記号と正答は、横棒を作らず余白だけで区切る。 */
+.blank-answer { margin-inline-end: .65em; }
 .print-answer-group > .print-answer-item:has(> .blank-answer) { gap: 0; }
 .exam-mark-answer-grid {
   display: grid;

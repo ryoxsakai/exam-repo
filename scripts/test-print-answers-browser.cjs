@@ -12,7 +12,7 @@ const questions=[
  {exam_id:11,question_number:4,category:'文法',problem_text:'{{問題}}\nChoose '+Array.from({length:12},(_,i)=>'[['+(i+1)+']]').join(' '),answer_text:blankAnswer}
 ];
 const source=JSON.stringify(questions);
-const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runPrint,printField,alignPrintQuestionBadges};';
+const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runPrint,printField,alignPrintQuestionBadges,layoutPrintAnswerGroups};';
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.PANEL_CHROMIUM?{executablePath:process.env.PANEL_CHROMIUM}:{})});
  try{await require('./test-booklet-ruled-lines.cjs')(browser);
@@ -48,9 +48,63 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
           Math.round(100*parseFloat(style.fontSize)/parseFloat(getComputedStyle(label.parentNode).fontSize))];
       });}finally{doc.remove();}
     });
-    assert.deepEqual(items,[['A―①',true,'700',90],['ア―however',true,'700',90]]);
+    assert.deepEqual(items,[['Ａ①',true,'700',90],['アhowever',true,'700',90]]);
   };
   await checkAnswerLabels();
+  const aligned=await page.evaluate(width=>{
+    const t=__answersTest, root=document.createElement('div');
+    root.className='print-doc'; root.style.width=Math.min(width-40,760)+'px';
+    const answer=[
+      '[question]1[/question]',
+      '[blank mode="answer" label="Ⅰ" /] [circled label="C" /]',
+      '[blank mode="answer" label="Ⅱ" /] [circled label="A" /]',
+      '[question]2[/question] yes',
+      '[question]3[/question]',
+      '[question level="2"]i[/question] on / upon',
+      '[question level="2"]ii[/question] of',
+      '[question]4[/question] 10―20, -3, word—word'
+    ].join('\n');
+    root.innerHTML=t.printField('解答',answer,{optimizeAnswers:true});
+    document.body.appendChild(root);
+    t.layoutPrintAnswerGroups(root);
+    const groups=[...root.querySelectorAll('.print-answer-group')];
+    const result=groups.map(g=>{const i=g.firstElementChild,r=i.getBoundingClientRect(),a=i.lastElementChild.getBoundingClientRect();return {columns:g.dataset.columns,x:r.x,answerX:a.x,overflow:i.scrollWidth>i.clientWidth+1};});
+    const visible=root.textContent, hasNoSeparator=!root.querySelector('.blank-answer-separator');
+    root.remove();
+    const unoptimized=t.printField('解答',answer,{});
+    return {result,visible,hasNoSeparator,unoptimizedNoSeparator:!unoptimized.includes('blank-answer-separator')};
+  },width);
+  assert.equal(aligned.result.length,4);
+  assert.ok(aligned.result.every(r=>r.columns===aligned.result[0].columns&&!r.overflow));
+  assert.ok(aligned.result.every(r=>Math.abs(r.x-aligned.result[0].x)<1&&Math.abs(r.answerX-aligned.result[0].answerX)<1));
+  assert.ok(aligned.hasNoSeparator&&aligned.unoptimizedNoSeparator); assert.match(aligned.visible,/10[―—–−]+20, -3, word\s*[―—–−]+\s*word/);
+  // A parent on the first child line and a multiline second child must hang
+  // under the child/right answer track rather than drift left.
+  for (const optimize of [true,false]) {
+    const narrative=await page.evaluate(({width,optimize})=>{
+      const t=__answersTest, root=document.createElement('div');
+      root.className='print-doc';root.style.width=Math.min(760,width-40)+'px';
+      const answer='{{1}} [question level="2"]a[/question] First child answer.\n\n[question level="2"]b[/question] First line of the second answer.\nSecond paragraph with sufficient length to wrap in a narrow column.\n\n{{2}} '+ 'Long answer which wraps in narrow areas. '.repeat(4)+'\n\n{{3}} '+ 'Another long answer which wraps in narrow areas. '.repeat(4)+'\n\n{{4}} [circled label="b" /]　{{5}} [circled label="b" /]・[circled label="d" /]';
+      root.innerHTML=t.printField('解答',answer,{optimizeAnswers:optimize});
+      document.body.appendChild(root);t.layoutPrintAnswerGroups(root);
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right};};
+      const parent=rect(root.querySelector('.exam-answer-narrative-parent > .question-badge'));
+      const labels=[...root.querySelectorAll('.exam-answer-narrative-child > .question-badge')].map(rect);
+      const texts=[...root.querySelectorAll('.exam-answer-narrative-text')].map(rect);
+      const paras=[...root.querySelectorAll('.exam-answer-narrative-text')].at(-1).querySelectorAll('.blk');
+      const parasX=[...paras].map(rect);
+      const q=[...root.querySelectorAll('.print-answer-item')].map(e=>({label:rect(e.firstElementChild),text:rect(e.lastElementChild)}));
+      const content=root.textContent; root.remove();return {parent,labels,texts,parasX,q,content};
+    },{width,optimize});
+    const near=(a,b)=>Math.abs(a-b)<1;
+    assert.ok(near(narrative.labels[0].x,narrative.labels[1].x));
+    assert.ok(near(narrative.texts[0].x,narrative.texts[1].x)&&narrative.parasX.every(p=>near(p.x,narrative.texts[1].x)));
+    assert.equal(narrative.q.length,4);
+    assert.ok(narrative.q.slice(0,2).every(q=>near(q.label.x,narrative.parent.x)&&near(q.text.x,narrative.q[0].text.x)&&q.text.x>q.label.right));
+    assert.ok(near(narrative.q[2].text.x-narrative.q[2].label.right,narrative.q[3].text.x-narrative.q[3].label.right));
+    assert.ok(narrative.q[3].label.x>narrative.q[2].text.x);
+    assert.ok(narrative.content.includes('Second paragraph with sufficient length'));
+  }
   const spacing=await page.evaluate(()=>{
     const d=document.createElement('div');d.className='print-doc';
     d.innerHTML=__answersTest.printField('解答','{{1}}[E]-[B]-[D]-[C]',{optimizeAnswers:true});document.body.appendChild(d);
@@ -103,10 +157,10 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const plainLabels=async root=>{
     const labels=await page.locator(root+' .question-badge').evaluateAll(nodes=>nodes.map(b=>{
       const style=getComputedStyle(b);return {width:b.style.width,border:style.borderTopWidth,bg:style.backgroundImage,
-        gap:parseFloat(style.marginRight),font:parseFloat(style.fontSize),weight:style.fontWeight,leading:b.matches('.question-block-header > .question-badge,.print-answer-item > .question-badge')};
+        gap:parseFloat(style.marginRight),font:parseFloat(style.fontSize),weight:style.fontWeight,aligned:!!b.closest('.print-answer-group[data-answer-aligned]'),leading:b.matches('.question-block-header > .question-badge,.print-answer-item > .question-badge')};
     }));
     assert.ok(labels.length>1);
-    labels.forEach(label=>{assert.equal(label.width,'');assert.equal(label.border,'0px');assert.equal(label.bg,'none');assert.equal(label.weight,'700');assert.ok(Math.abs(label.gap-(label.leading?label.font:0))<.1);});
+    labels.forEach(label=>{assert.equal(label.width,'');assert.equal(label.border,'0px');assert.equal(label.bg,'none');assert.equal(label.weight,'700');assert.ok(Math.abs(label.gap-(label.leading&&!label.aligned?label.font:0))<.1);});
   };
   const scopeCheck=await page.evaluate(()=>{
     const root=document.createElement('div');root.className='print-doc';

@@ -2255,6 +2255,54 @@
     var ordinary = function (value) {
       return optimize ? renderOptimizedAnswers(value, options) : Markup.render(value, options).html;
     };
+    // A parent and its first child may intentionally share one line; later
+    // children and each paragraph of a long child must hang under that first
+    // child rather than under the parent. Only explicit, consecutive child
+    // labels qualify; embedded prose references retain their original renderer.
+    function narrativeChildren(value) {
+      if (/##|:::|\|.*\||\[dialogue\]|\[chat\]|\[boxed(?:[ \t]|\])/.test(value)) return null;
+      var rows = String(value).split("\n"), output = [], pending = [], changed = false;
+      var parent = /^\s*\{\{((?:問[ \t　]*)?[0-9０-９]{1,3})\}\}[ \t　]+(?=\{\{\{(?!\{))(.+)$/;
+      var child = /^\s*\{\{\{([^{}\[\]<>\r\n]{1,12})\}\}\}[ \t　]+(.+)$/;
+      function ordinal(label) {
+        var v = label.normalize("NFKC").trim().replace(/^\((.+)\)$/, "$1").toLowerCase();
+        if (/^[a-z]$/.test(v)) return ["alpha",v.charCodeAt(0)-96];
+        if (/^[0-9]{1,3}$/.test(v)) return ["number",Number(v)];
+        if (/^[ア-ン]$/.test(v)) return ["kana",v.charCodeAt(0)];
+        return null;
+      }
+      function flush() {
+        if (pending.some(function (v) { return v.trim(); })) output.push(renderOptimizedAnswers(pending.join("\n"),options));
+        pending = [];
+      }
+      for (var i=0;i<rows.length;i++) {
+        var p=rows[i].match(parent), first=p&&p[2].match(child);
+        if (!first) { pending.push(rows[i]); continue; }
+        var items=[{label:first[1],body:[first[2]]}], current=items[0], end=i+1, valid=true;
+        while (end<rows.length && !/^\s*\{\{(?!\{)/.test(rows[end])) {
+          var next=rows[end].match(child);
+          if (next) {
+            var prev=ordinal(current.label), now=ordinal(next[1]);
+            if (!prev||!now||prev[0]!==now[0]||now[1]!==prev[1]+1) {valid=false;break;}
+            current={label:next[1],body:[next[2]]};items.push(current);
+          } else if (/^\s*(?:\{\{|\[question-|\[\[)/.test(rows[end])) {valid=false;break;}
+          else current.body.push(rows[end]);
+          end++;
+        }
+        if (!valid||items.length<2||items.some(function(item){return /\{\{/.test(item.body.join("\n"));})) {pending.push(rows[i]);continue;}
+        flush();changed=true;
+        output.push('<div class="exam-answer-narrative-parent">'+Markup.questionBadge({label:p[1],level:1})+
+          '<div class="exam-answer-narrative-children">'+items.map(function(item){
+            return '<div class="exam-answer-narrative-child">'+Markup.questionBadge({label:item.label,level:2})+
+              '<div class="exam-answer-narrative-text">'+Markup.render(item.body.join("\n").trim(),options).html+'</div></div>';
+          }).join("")+'</div></div>');
+        i=end-1;
+      }
+      if (!changed) return null;
+      flush();return '<div class="exam-answer-narrative-layout">'+output.join("")+"</div>";
+    }
+    var narrative=narrativeChildren(text);
+    if (narrative!==null) return narrative;
     if (!/(?:\[question-(?:inverse|mark)\]|\{\{\{[(（])/.test(text) || /##|:::/.test(text)) return ordinary(text);
 
     // A compact answer can have both a parenthesized child number and a real mark.
@@ -2363,14 +2411,18 @@
       if (/##|:::|\[dialogue\]|\[chat\]|\[boxed(?:[ \t]|\])|\[word-bank\]|\[table\b/.test(text)) return null;
       function parseRow(line) {
         var s = line.trim();
-        var m = s.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t　]*(.*)$/);
+        // Semantic blank-answer and mark labels are compact answer rows too.
+        // Their depth is inferred only from an empty, explicit parent heading.
+        var m = s.match(/^\[\[([\uE174\uE170\uE180][^\]\r\n]+)\]\][ \t　]+(.+?)\s*$/);
+        if (m) return {label:m[1],kind:m[1].charAt(0)==="\uE174"?"blank":"mark",body:m[2]};
+        m = s.match(/^\[question-inverse\]([0-9]{1,2})\[\/question-inverse\][ \t　]*(.*)$/);
         if (m) return {label:m[1],level:2,inverse:true,body:m[2]};
         m = s.match(/^\[question-mark\]\{\{\{([0-9０-９]{1,3})\}\}\}\[\/question-mark\][ \t　]*(.*)$/);
         if (m) return {label:m[1],level:2,markLook:true,body:m[2]};
         m = s.match(/^\[question-outline\](\{{2,4})([^{}\[\]<>\r\n]{1,24})(\}{2,4})\[\/question-outline\][ \t　]*(.*)$/);
         if (m && m[1].length === m[3].length) return {label:m[2],level:m[1].length-1,outline:true,body:m[4]};
         m = s.match(/^(\{{2,4})([^{}\n]+)(\}{2,4})(?!})[ \t　]*(.*)$/);
-        if (m && m[1].length === m[3].length) return {label:m[2],level:m[1].length-1,body:m[4]};
+        if (m && m[1].length === m[3].length && !/^(?:補足|見出し|注釈|注記|備考|参考|別解|解説)$/.test(m[2])) return {label:m[2],level:m[1].length-1,body:m[4]};
         return null;
       }
       var roots = [], stack = [], baseLevel = 0, count = 0, current = null;
@@ -2388,12 +2440,23 @@
         // Inline labelled lists have independent parsing rules. Never treat
         // those embedded labels as an ordinary single answer.
         if (/\{\{|\[question-(?:mark|inverse|outline)\]/.test(row.body)) return null;
+        if (row.kind) {
+          if (/\[\[[\uE174\uE170\uE180]/.test(row.body)) return null;
+          if (!current) row.level = 1;
+          else if (current.kind === row.kind) row.level = current.level;
+          else if (!current.kind && !current.lines.join("\n").trim()) row.level = current.level + 1;
+          else return null;
+        }
         if (!baseLevel) baseLevel = row.level;
         if (row.level < baseLevel) return null;
         while (stack.length && stack[stack.length - 1].level >= row.level) stack.pop();
         if (row.level > baseLevel && (!stack.length || stack[stack.length - 1].level !== row.level - 1)) return null;
+        // Do not blend question children and unrelated empty/mark slots in a
+        // hierarchy; let the compatibility renderer handle ambiguous groups.
+        var siblings = stack.length ? stack[stack.length - 1].children : roots;
+        if (siblings.some(function (sibling) {return (!!sibling.kind !== !!row.kind || sibling.kind !== row.kind);})) return null;
         row.lines = [row.body]; row.children = [];
-        (stack.length ? stack[stack.length - 1].children : roots).push(row);
+        siblings.push(row);
         stack.push(row); current = row; count++;
       }
       if (count < 2) return null;
@@ -2415,7 +2478,7 @@
         function endGroup() { if (open) { html += "</div>"; open = false; } }
         rows.forEach(function (row) {
           var body = row.lines.join("\n").trim();
-          var badge = Markup.questionBadge(row), answerHtml = Markup.render(body, options).html;
+          var badge = row.kind ? Markup.blankHtml(row.label) : Markup.questionBadge(row), answerHtml = Markup.render(body, options).html;
           var visible = answerHtml.replace(/<[^>]*>/g, "").replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, "x");
           if (row.children.length) {
             endGroup();
@@ -3308,44 +3371,79 @@
     probe.className = "print-doc";
     probe.style.cssText = "position:absolute;left:-100000px;top:0;visibility:hidden;padding:0;border:0;width:174mm;";
     document.body.appendChild(probe);
+    var answerScopes = new Map();
+    function setColumns(group, columns) {
+      group.style.setProperty("--choice-columns", columns);
+      group.dataset.columns = String(columns);
+    }
     $all(selector, root).forEach(function (group) {
       var style = getComputedStyle(group);
       var printSize = root.classList.contains("viewer-optimized") ? Store.getFontSize() : Store.getPrintFontSize();
       var fontSize = forPrint ? (PRINT_FS_PT[printSize] || 12) * 4 / 3 : parseFloat(style.fontSize);
       probe.style.fontSize = fontSize + "px"; probe.style.fontFamily = style.fontFamily;
       var width = forPrint ? probe.getBoundingClientRect().width : group.getBoundingClientRect().width;
-      if (forPrint && group.closest(".question-subgroup")) {
-        var depth = group.closest(".question-subgroup-level-3") ? 2 : 1;
-        width -= depth * fontSize;
-      }
+      var depth = group.closest(".question-subgroup-level-3") ? 2 : group.closest(".question-subgroup") ? 1 : 0;
+      // Answer grids have a common outer column track; only their label is indented.
+      // Choices keep their existing smaller width inside a nested question.
+      if (forPrint && depth && !answers) width -= depth * fontSize;
       if (forPrint && group.closest(".exam-boxed-choices")) {
         // The offscreen print probe has no frame, unlike the printed box.
         width -= 1.2 * fontSize + 2;
       }
-      var children = Array.prototype.slice.call(group.children), maxWidth = 0;
+      var children = Array.prototype.slice.call(group.children), maxWidth = 0, maxLabel = 0, maxBody = 0;
       children.forEach(function (choice) {
         var copy = choice.cloneNode(true);
         copy.style.cssText = "display:inline-flex;width:max-content;max-width:none;margin:0;padding:0;";
-        copy.querySelector(textSelector).style.cssText = "flex:none;white-space:nowrap;";
-        probe.appendChild(copy); maxWidth = Math.max(maxWidth, copy.getBoundingClientRect().width); copy.remove();
+        var body = copy.querySelector(textSelector);
+        body.style.cssText = "flex:none;white-space:nowrap;";
+        probe.appendChild(copy);
+        maxWidth = Math.max(maxWidth, copy.getBoundingClientRect().width);
+        if (answers) {
+          maxLabel = Math.max(maxLabel, copy.firstElementChild.getBoundingClientRect().width + depth * fontSize);
+          maxBody = Math.max(maxBody, body.getBoundingClientRect().width);
+        }
+        copy.remove();
       });
       var count = children.length;
       // Seven choices use three fixed columns: 1/4/7, 2/5, 3/6 align.
       var columns = count <= 4 ? count : count === 7 ? 3 : Math.ceil(count / 2);
-      // An explicitly framed choice bank may reproduce the original column
-      // count, but still uses the same measured-width fallback as other groups.
       var choiceBox = !answers && group.closest(".exam-boxed-choices[data-choice-columns]");
       if (choiceBox) columns = Math.min(count, Number(choiceBox.dataset.choiceColumns));
       if (answers) columns = Math.min(columns, 4);
       var gap = fontSize;
-      if (maxWidth > fontSize * 22 || children.some(function (c) { return !!c.querySelector("img, table") || c.classList.contains("print-answer-long"); })) columns = 1;
+      var long = maxWidth > fontSize * 22 || children.some(function (c) { return !!c.querySelector("img, table") || c.classList.contains("print-answer-long"); });
+      if (answers) {
+        var scope = group.closest(".exam-doc") || group.parentElement;
+        if (!answerScopes.has(scope)) answerScopes.set(scope, []);
+        answerScopes.get(scope).push({group:group,width:width,font:fontSize,depth:depth,label:maxLabel,body:maxBody,desired:Math.max(1,columns),long:long});
+        return;
+      }
+      if (long) columns = 1;
       while (columns > 1 && maxWidth + fontSize * .5 > (width - gap * (columns - 1)) / columns) {
         // Four choices should never wrap as 3 + 1. Preserve the common
         // 4/2/1 arrangement; other list sizes retain their existing layout.
-        columns = !answers && count === 4 && columns === 4 ? 2 : columns - 1;
+        columns = count === 4 && columns === 4 ? 2 : columns - 1;
       }
-      group.style.setProperty("--choice-columns", columns);
-      group.dataset.columns = String(columns);
+      setColumns(group, columns);
+    });
+    // All short answer runs of one major/answer field share a column count and
+    // label slot, even when the labels are parent, child, mark, kana, or Roman.
+    // Long free answers get their own full-width row without reducing the short
+    // runs to one column. Labels retain their badge shape and hierarchy.
+    answerScopes.forEach(function (entries) {
+      var compact = entries.filter(function (e) { return !e.long; });
+      var source = compact.length ? compact : entries;
+      var labelSlot = source.reduce(function (max,e) { return Math.max(max,e.label/e.font); }, 0);
+      var columns = compact.reduce(function (max,e) { return Math.max(max,e.desired); }, 1);
+      while (columns > 1 && compact.some(function (e) {
+        return labelSlot * e.font + e.body + 1.5 * e.font > (e.width - e.font * (columns - 1)) / columns;
+      })) columns--;
+      entries.forEach(function (e) {
+        setColumns(e.group, e.long ? 1 : columns);
+        e.group.dataset.answerAligned = "true";
+        e.group.style.setProperty("--answer-label-slot", Math.ceil(100 * Math.max(labelSlot,e.label/e.font)) / 100 + "em");
+        e.group.style.setProperty("--answer-indent", e.depth + "em");
+      });
     });
     probe.remove();
   }
@@ -4458,7 +4556,7 @@
     el("print-preview").innerHTML = '<div class="print-doc ' + printDocClasses(opts) + '">' + html + "</div>";
     alignPrintQuestionBadges(el("print-preview"));
     if (opts.optimizeChoices) optimizePrintChoices(el("print-preview"));
-    if (opts.optimizeAnswers) layoutPrintAnswerGroups(el("print-preview"));
+    if (opts.optimizeAnswers || el("print-preview").querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(el("print-preview"));
     watchPreviewLineNumbers();
     wirePrintTitleEdit();
     if (el("pr-duration")) el("pr-duration").disabled = state.printExam.kind !== "printSet" && (!opts.cover || state.printExam.kind !== "exam");
@@ -4714,7 +4812,7 @@
       }
       alignPrintQuestionBadges(area);
       if (opts.optimizeChoices) optimizePrintChoices(area, true);
-      if (opts.optimizeAnswers) layoutPrintAnswerGroups(area, true);
+      if (opts.optimizeAnswers || area.querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(area, true);
       if (opts.lineNumbers) applyPrintLineNumbers(area, true);
       if (opts.answerLeft || opts.pageNumbers) {
         return PrintBooklet.prepare(area, opts).then(function (frame) {
@@ -5262,7 +5360,7 @@
         var failedImages=$all("img",area).filter(function(img){return !img.complete || img.naturalWidth===0;}).length;
         alignPrintQuestionBadges(area);
         if(opts.optimizeChoices) optimizePrintChoices(area,true);
-        if(opts.optimizeAnswers) layoutPrintAnswerGroups(area,true);
+        if(opts.optimizeAnswers || area.querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(area,true);
         if(opts.lineNumbers) applyPrintLineNumbers(area,true);
         // Use the shared Paged.js path even for an unnumbered PDF: only the
         // final paginated document can be checked for split/isolated headings.
