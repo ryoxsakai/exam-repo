@@ -973,7 +973,7 @@
     }
     if (label[0] === "\uE174") {
       return '<span class="blank-answer"><span class="blank-answer-label">' +
-        blankLabelHtml(label.slice(1), /^[A-Za-z]$/.test(label.slice(1))) + '</span><span class="blank-answer-separator">―</span></span>';
+        blankLabelHtml(label.slice(1), /^[A-Za-z]$/.test(label.slice(1))) + '</span></span>';
     }
     if (label[0] === "\uE17E" || label[0] === "\uE17F") {
       var prefixLabel = label.slice(1).normalize("NFKC");

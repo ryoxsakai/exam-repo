@@ -193,13 +193,13 @@
 | 下線 | `[blank mode="underline" label="A" /]` | A の下に罫線 |
 | 下付き番号＋下線 | `[blank mode="underline" label="1" label-position="before-subscript" /]` | 下付きの１の直後に無記名の下線 |
 | 解説ラベル | `[blank mode="commentary" label="A" /]` | A（左列） |
-| 解答ラベル | `[blank mode="answer" label="A" /]` | A ― |
+| 解答ラベル | `[blank mode="answer" label="A" /]` | A（後ろは余白のみ） |
 
 空所の外形とラベルの形は独立します。原本が丸囲み数字・英字・カタカナなら、例えば `[blank mode="parenthesis" label="6" label-shape="circle" /]` は (⑥)、`[blank mode="bracket" label="1" label-shape="circle" /]` は [①] と表示します。0〜50の数字、対応する丸文字の英字・カタカナ1字を指定できます。同じ空所に対応する解答・解説にも `label-shape="circle"` を明示します（枠・括弧は重ねません）。また原本の四角枠内に丸括弧のラベルがある場合は `[blank mode="boxed" label="B" label-shape="parenthesis" /]` とします。通常の数字・英字やマーク番号には自動適用しません。
 
 下線空所の前に小さな下付き番号・英字がある場合は `label-position="before-subscript"` を使用します。下線自体は無記名、ラベルはKosugi太字・1桁数字と1文字英字は全角、2桁数字は半角です。通常・幅広い空所の英数字等1〜3文字を受け付け、ラベルと下線は分割せず表示します。段落全幅・別モードでは使用しません。囲み型 `[blank mode="underline" label-position="before-subscript"]1[/blank]` も有効です。 原本の下付き番号が丸括弧付きなら `label-shape="parenthesis"`、小さな四角枠付きなら `label-shape="boxed"` を追加し、`label="1"` のように番号自体と表示形を分離します（丸括弧を含む既存入力 `label="(1)"` も互換）。番号の形が空所の下線や通しマーク番号を変えることはありません。
 
-解答では `[blank mode="answer" label="A" /] [circled label="1" /]` と入力すると「A ― ①」と表示します。`[blank mode="answer"]A[/blank]` も同じです。ラベルは枠なしの Kosugi 太字、本文の90%、最小幅2em。横棒は表示時に自動で付きます。解答モードはラベル必須、通常幅のみです。番号の振り直し時は対応する通常空所の番号に従います。詳細は [ANSWERS.md](ANSWERS.md) を参照してください。
+解答では `[blank mode="answer" label="A" /] [circled label="1" /]` と入力すると「A　①」と表示します。`[blank mode="answer"]A[/blank]` も同じです。ラベルは枠なしの Kosugi 太字、本文の90%、最小幅2em。横棒は表示時にも付けず、ラベルと正答は余白だけで区切ります。同一大問の短答は解答最適化時に親・子・孫設問や通しマークと同じ列トラック・ラベル欄を使います。階層はラベルの字下げで示し、長い正答は全幅で表示します。正答本文のマイナス・範囲・引用等の意味のある横棒は保持します。解答モードはラベル必須、通常幅のみです。番号の振り直し時は対応する通常空所の番号に従います。詳細は [ANSWERS.md](ANSWERS.md) を参照してください。
 
 `[blank mode="bracket" /]` のような無記名や `[blank mode="bracket" size="wide" label="2" /]`、段落用の `size="full"` にも対応します。mark と blank の属性には半角引用符または “ ” を使えます。ラベルは半角で入力できます。すべての空所（四角枠・角括弧・丸括弧・下線、通常／幅広／段落全幅、整序の空所および解答・解説での空所参照）で、1桁の数字・1文字の英字を全角表示にします（`7` → `７`、`A` → `Ａ`、`a` → `ａ`）。2桁の数字は半角のまま。元データ、英字の大小、丸囲み、複数文字の従来表示、通しマークや本文中の普通の括弧は変更しません。閲覧・通常印刷・冊子印刷で共通です。空所の角括弧・丸括弧は半角で、中の番号とともに設問番号と同じゴシック体の太字で表示します。通常幅は各4emです。通しマークと形を明示した括弧・下線の番号は印刷時も登録番号を保持します。
 

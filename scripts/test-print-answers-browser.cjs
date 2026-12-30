@@ -12,7 +12,7 @@ const questions=[
  {exam_id:11,question_number:4,category:'文法',problem_text:'{{問題}}\nChoose '+Array.from({length:12},(_,i)=>'[['+(i+1)+']]').join(' '),answer_text:blankAnswer}
 ];
 const source=JSON.stringify(questions);
-const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runPrint,printField,alignPrintQuestionBadges};';
+const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runPrint,printField,alignPrintQuestionBadges,layoutPrintAnswerGroups};';
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.PANEL_CHROMIUM?{executablePath:process.env.PANEL_CHROMIUM}:{})});
  try{await require('./test-booklet-ruled-lines.cjs')(browser);
@@ -48,9 +48,36 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
           Math.round(100*parseFloat(style.fontSize)/parseFloat(getComputedStyle(label.parentNode).fontSize))];
       });}finally{doc.remove();}
     });
-    assert.deepEqual(items,[['A―①',true,'700',90],['ア―however',true,'700',90]]);
+    assert.deepEqual(items,[['Ａ①',true,'700',90],['アhowever',true,'700',90]]);
   };
   await checkAnswerLabels();
+  const aligned=await page.evaluate(width=>{
+    const t=__answersTest, root=document.createElement('div');
+    root.className='print-doc'; root.style.width=Math.min(width-40,760)+'px';
+    const answer=[
+      '[question]1[/question]',
+      '[blank mode="answer" label="Ⅰ" /] [circled label="C" /]',
+      '[blank mode="answer" label="Ⅱ" /] [circled label="A" /]',
+      '[question]2[/question] yes',
+      '[question]3[/question]',
+      '[question level="2"]i[/question] on / upon',
+      '[question level="2"]ii[/question] of',
+      '[question]4[/question] 10―20, -3, word—word'
+    ].join('\n');
+    root.innerHTML=t.printField('解答',answer,{optimizeAnswers:true});
+    document.body.appendChild(root);
+    t.layoutPrintAnswerGroups(root);
+    const groups=[...root.querySelectorAll('.print-answer-group')];
+    const result=groups.map(g=>{const i=g.firstElementChild,r=i.getBoundingClientRect(),a=i.lastElementChild.getBoundingClientRect();return {columns:g.dataset.columns,x:r.x,answerX:a.x,overflow:i.scrollWidth>i.clientWidth+1};});
+    const visible=root.textContent, hasNoSeparator=!root.querySelector('.blank-answer-separator');
+    root.remove();
+    const unoptimized=t.printField('解答',answer,{});
+    return {result,visible,hasNoSeparator,unoptimizedNoSeparator:!unoptimized.includes('blank-answer-separator')};
+  },width);
+  assert.equal(aligned.result.length,4);
+  assert.ok(aligned.result.every(r=>r.columns===aligned.result[0].columns&&!r.overflow));
+  assert.ok(aligned.result.every(r=>Math.abs(r.x-aligned.result[0].x)<1&&Math.abs(r.answerX-aligned.result[0].answerX)<1));
+  assert.ok(aligned.hasNoSeparator&&aligned.unoptimizedNoSeparator); assert.match(aligned.visible,/10[―—–−]+20, -3, word\s*[―—–−]+\s*word/);
   const spacing=await page.evaluate(()=>{
     const d=document.createElement('div');d.className='print-doc';
     d.innerHTML=__answersTest.printField('解答','{{1}}[E]-[B]-[D]-[C]',{optimizeAnswers:true});document.body.appendChild(d);
@@ -103,10 +130,10 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   const plainLabels=async root=>{
     const labels=await page.locator(root+' .question-badge').evaluateAll(nodes=>nodes.map(b=>{
       const style=getComputedStyle(b);return {width:b.style.width,border:style.borderTopWidth,bg:style.backgroundImage,
-        gap:parseFloat(style.marginRight),font:parseFloat(style.fontSize),weight:style.fontWeight,leading:b.matches('.question-block-header > .question-badge,.print-answer-item > .question-badge')};
+        gap:parseFloat(style.marginRight),font:parseFloat(style.fontSize),weight:style.fontWeight,aligned:!!b.closest('.print-answer-group[data-answer-aligned]'),leading:b.matches('.question-block-header > .question-badge,.print-answer-item > .question-badge')};
     }));
     assert.ok(labels.length>1);
-    labels.forEach(label=>{assert.equal(label.width,'');assert.equal(label.border,'0px');assert.equal(label.bg,'none');assert.equal(label.weight,'700');assert.ok(Math.abs(label.gap-(label.leading?label.font:0))<.1);});
+    labels.forEach(label=>{assert.equal(label.width,'');assert.equal(label.border,'0px');assert.equal(label.bg,'none');assert.equal(label.weight,'700');assert.ok(Math.abs(label.gap-(label.leading&&!label.aligned?label.font:0))<.1);});
   };
   const scopeCheck=await page.evaluate(()=>{
     const root=document.createElement('div');root.className='print-doc';
