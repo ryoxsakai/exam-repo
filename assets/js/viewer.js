@@ -2255,6 +2255,54 @@
     var ordinary = function (value) {
       return optimize ? renderOptimizedAnswers(value, options) : Markup.render(value, options).html;
     };
+    // A parent and its first child may intentionally share one line; later
+    // children and each paragraph of a long child must hang under that first
+    // child rather than under the parent. Only explicit, consecutive child
+    // labels qualify; embedded prose references retain their original renderer.
+    function narrativeChildren(value) {
+      if (/##|:::|\|.*\||\[dialogue\]|\[chat\]|\[boxed(?:[ \t]|\])/.test(value)) return null;
+      var rows = String(value).split("\n"), output = [], pending = [], changed = false;
+      var parent = /^\s*\{\{((?:問[ \t　]*)?[0-9０-９]{1,3})\}\}[ \t　]+(?=\{\{\{(?!\{))(.+)$/;
+      var child = /^\s*\{\{\{([^{}\[\]<>\r\n]{1,12})\}\}\}[ \t　]+(.+)$/;
+      function ordinal(label) {
+        var v = label.normalize("NFKC").trim().replace(/^\((.+)\)$/, "$1").toLowerCase();
+        if (/^[a-z]$/.test(v)) return ["alpha",v.charCodeAt(0)-96];
+        if (/^[0-9]{1,3}$/.test(v)) return ["number",Number(v)];
+        if (/^[ア-ン]$/.test(v)) return ["kana",v.charCodeAt(0)];
+        return null;
+      }
+      function flush() {
+        if (pending.some(function (v) { return v.trim(); })) output.push(renderOptimizedAnswers(pending.join("\n"),options));
+        pending = [];
+      }
+      for (var i=0;i<rows.length;i++) {
+        var p=rows[i].match(parent), first=p&&p[2].match(child);
+        if (!first) { pending.push(rows[i]); continue; }
+        var items=[{label:first[1],body:[first[2]]}], current=items[0], end=i+1, valid=true;
+        while (end<rows.length && !/^\s*\{\{(?!\{)/.test(rows[end])) {
+          var next=rows[end].match(child);
+          if (next) {
+            var prev=ordinal(current.label), now=ordinal(next[1]);
+            if (!prev||!now||prev[0]!==now[0]||now[1]!==prev[1]+1) {valid=false;break;}
+            current={label:next[1],body:[next[2]]};items.push(current);
+          } else if (/^\s*(?:\{\{|\[question-|\[\[)/.test(rows[end])) {valid=false;break;}
+          else current.body.push(rows[end]);
+          end++;
+        }
+        if (!valid||items.length<2||items.some(function(item){return /\{\{/.test(item.body.join("\n"));})) {pending.push(rows[i]);continue;}
+        flush();changed=true;
+        output.push('<div class="exam-answer-narrative-parent">'+Markup.questionBadge({label:p[1],level:1})+
+          '<div class="exam-answer-narrative-children">'+items.map(function(item){
+            return '<div class="exam-answer-narrative-child">'+Markup.questionBadge({label:item.label,level:2})+
+              '<div class="exam-answer-narrative-text">'+Markup.render(item.body.join("\n").trim(),options).html+'</div></div>';
+          }).join("")+'</div></div>');
+        i=end-1;
+      }
+      if (!changed) return null;
+      flush();return '<div class="exam-answer-narrative-layout">'+output.join("")+"</div>";
+    }
+    var narrative=narrativeChildren(text);
+    if (narrative!==null) return narrative;
     if (!/(?:\[question-(?:inverse|mark)\]|\{\{\{[(（])/.test(text) || /##|:::/.test(text)) return ordinary(text);
 
     // A compact answer can have both a parenthesized child number and a real mark.
@@ -4508,7 +4556,7 @@
     el("print-preview").innerHTML = '<div class="print-doc ' + printDocClasses(opts) + '">' + html + "</div>";
     alignPrintQuestionBadges(el("print-preview"));
     if (opts.optimizeChoices) optimizePrintChoices(el("print-preview"));
-    if (opts.optimizeAnswers) layoutPrintAnswerGroups(el("print-preview"));
+    if (opts.optimizeAnswers || el("print-preview").querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(el("print-preview"));
     watchPreviewLineNumbers();
     wirePrintTitleEdit();
     if (el("pr-duration")) el("pr-duration").disabled = state.printExam.kind !== "printSet" && (!opts.cover || state.printExam.kind !== "exam");
@@ -4764,7 +4812,7 @@
       }
       alignPrintQuestionBadges(area);
       if (opts.optimizeChoices) optimizePrintChoices(area, true);
-      if (opts.optimizeAnswers) layoutPrintAnswerGroups(area, true);
+      if (opts.optimizeAnswers || area.querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(area, true);
       if (opts.lineNumbers) applyPrintLineNumbers(area, true);
       if (opts.answerLeft || opts.pageNumbers) {
         return PrintBooklet.prepare(area, opts).then(function (frame) {
@@ -5312,7 +5360,7 @@
         var failedImages=$all("img",area).filter(function(img){return !img.complete || img.naturalWidth===0;}).length;
         alignPrintQuestionBadges(area);
         if(opts.optimizeChoices) optimizePrintChoices(area,true);
-        if(opts.optimizeAnswers) layoutPrintAnswerGroups(area,true);
+        if(opts.optimizeAnswers || area.querySelector(".exam-answer-narrative-layout")) layoutPrintAnswerGroups(area,true);
         if(opts.lineNumbers) applyPrintLineNumbers(area,true);
         // Use the shared Paged.js path even for an unnumbered PDF: only the
         // final paginated document can be checked for split/isolated headings.

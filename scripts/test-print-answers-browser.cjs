@@ -78,6 +78,33 @@ const hook='window.__answersTest={state,loadPrintPreview,renderPrintPreview,runP
   assert.ok(aligned.result.every(r=>r.columns===aligned.result[0].columns&&!r.overflow));
   assert.ok(aligned.result.every(r=>Math.abs(r.x-aligned.result[0].x)<1&&Math.abs(r.answerX-aligned.result[0].answerX)<1));
   assert.ok(aligned.hasNoSeparator&&aligned.unoptimizedNoSeparator); assert.match(aligned.visible,/10[―—–−]+20, -3, word\s*[―—–−]+\s*word/);
+  // A parent on the first child line and a multiline second child must hang
+  // under the child/right answer track rather than drift left.
+  for (const optimize of [true,false]) {
+    const narrative=await page.evaluate(({width,optimize})=>{
+      const t=__answersTest, root=document.createElement('div');
+      root.className='print-doc';root.style.width=Math.min(760,width-40)+'px';
+      const answer='{{1}} [question level="2"]a[/question] First child answer.\n\n[question level="2"]b[/question] First line of the second answer.\nSecond paragraph with sufficient length to wrap in a narrow column.\n\n{{2}} '+ 'Long answer which wraps in narrow areas. '.repeat(4)+'\n\n{{3}} '+ 'Another long answer which wraps in narrow areas. '.repeat(4)+'\n\n{{4}} [circled label="b" /]　{{5}} [circled label="b" /]・[circled label="d" /]';
+      root.innerHTML=t.printField('解答',answer,{optimizeAnswers:optimize});
+      document.body.appendChild(root);t.layoutPrintAnswerGroups(root);
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right};};
+      const parent=rect(root.querySelector('.exam-answer-narrative-parent > .question-badge'));
+      const labels=[...root.querySelectorAll('.exam-answer-narrative-child > .question-badge')].map(rect);
+      const texts=[...root.querySelectorAll('.exam-answer-narrative-text')].map(rect);
+      const paras=[...root.querySelectorAll('.exam-answer-narrative-text')].at(-1).querySelectorAll('.blk');
+      const parasX=[...paras].map(rect);
+      const q=[...root.querySelectorAll('.print-answer-item')].map(e=>({label:rect(e.firstElementChild),text:rect(e.lastElementChild)}));
+      const content=root.textContent; root.remove();return {parent,labels,texts,parasX,q,content};
+    },{width,optimize});
+    const near=(a,b)=>Math.abs(a-b)<1;
+    assert.ok(near(narrative.labels[0].x,narrative.labels[1].x));
+    assert.ok(near(narrative.texts[0].x,narrative.texts[1].x)&&narrative.parasX.every(p=>near(p.x,narrative.texts[1].x)));
+    assert.equal(narrative.q.length,4);
+    assert.ok(narrative.q.slice(0,2).every(q=>near(q.label.x,narrative.parent.x)&&near(q.text.x,narrative.q[0].text.x)&&q.text.x>q.label.right));
+    assert.ok(near(narrative.q[2].text.x-narrative.q[2].label.right,narrative.q[3].text.x-narrative.q[3].label.right));
+    assert.ok(narrative.q[3].label.x>narrative.q[2].text.x);
+    assert.ok(narrative.content.includes('Second paragraph with sufficient length'));
+  }
   const spacing=await page.evaluate(()=>{
     const d=document.createElement('div');d.className='print-doc';
     d.innerHTML=__answersTest.printField('解答','{{1}}[E]-[B]-[D]-[C]',{optimizeAnswers:true});document.body.appendChild(d);

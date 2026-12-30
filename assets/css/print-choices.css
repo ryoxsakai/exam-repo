@@ -72,3 +72,19 @@
 .exam-inline-child-answer { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; break-inside: avoid; }
 .exam-inline-child-answer > .question-badge { margin: 0; }
 .exam-inline-child-answer .blk { text-indent: 0; }
+
+/* Parent + first child on one line; subsequent child labels and paragraphs
+   hang under the first child, with a consistent label-to-answer gap. */
+.exam-answer-narrative-parent {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: 1em; align-items: baseline; margin: .45em 0;
+}
+.exam-answer-narrative-parent > .question-badge { margin: 0; }
+.exam-answer-narrative-children {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: .45em 1em; min-width: 0;
+}
+.exam-answer-narrative-child { display: contents; }
+.exam-answer-narrative-child > .question-badge { margin: 0; align-self: baseline; }
+.exam-answer-narrative-text { min-width: 0; text-indent: 0; overflow-wrap: anywhere; }
+.exam-answer-narrative-text > .blk { text-indent: 0; }
