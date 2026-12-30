@@ -1,0 +1,33 @@
+name: Test vector monochrome PDF
+on:
+  pull_request:
+    paths:
+      - 'assets/css/main*.css'
+      - 'assets/css/print-choices.css'
+      - 'assets/css/image-layout.css'
+      - 'assets/js/markup.js'
+      - 'assets/js/print-booklet.js'
+      - 'scripts/test-print-grayscale-vector.cjs'
+      - '.github/workflows/print-grayscale-vector-test.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/css/main*.css'
+      - 'assets/css/print-choices.css'
+      - 'assets/css/image-layout.css'
+      - 'assets/js/markup.js'
+      - 'assets/js/print-booklet.js'
+      - 'scripts/test-print-grayscale-vector.cjs'
+      - '.github/workflows/print-grayscale-vector-test.yml'
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: npm ci --prefix panel
+      - run: npx --prefix panel playwright install --with-deps chromium
+      - run: node scripts/test-print-grayscale-vector.cjs
