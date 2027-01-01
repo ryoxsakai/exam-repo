@@ -261,6 +261,26 @@
       await previewer.preview(source.outerHTML, [{"booklet.css": css}], doc.getElementById("booklet-pages"));
       await doc.fonts.ready;
       if (window.Markup && window.Markup.fitMarkerLabels) window.Markup.fitMarkerLabels(doc);
+      // Split answer groups can clip the 5x transformed pseudo-frame. Draw
+      // only their final markers in actual-size foreground SVG at 0.9pt.
+      // SVG remains printable with Background graphics turned off.
+      doc.querySelectorAll(".print-answer-group:is([data-split-to],[data-split-from]) :is(.mark-number:not(.mark-number-bracket),.question-badge-mark)").forEach(function (mark) {
+        var bounds = mark.getBoundingClientRect(), stroke = 1.2;
+        if (bounds.width <= stroke || bounds.height <= stroke) return;
+        var ns = "http://www.w3.org/2000/svg";
+        var svg = doc.createElementNS(ns, "svg"), rect = doc.createElementNS(ns, "rect");
+        svg.setAttribute("class", "booklet-mark-frame");
+        svg.setAttribute("viewBox", "0 0 " + bounds.width + " " + bounds.height);
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("focusable", "false");
+        rect.setAttribute("x", stroke / 2); rect.setAttribute("y", stroke / 2);
+        rect.setAttribute("width", bounds.width - stroke); rect.setAttribute("height", bounds.height - stroke);
+        rect.setAttribute("fill", "none"); rect.setAttribute("stroke", "currentColor");
+        rect.setAttribute("stroke-width", stroke); rect.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(rect); mark.appendChild(svg);
+        mark.setAttribute("data-booklet-split-frame", "true");
+      });
       var pages = Array.from(doc.querySelectorAll(".pagedjs_page"));
       // A forced left break at the very start is ignored by pagination engines.
       var answerIndex = pages.findIndex(function (page) { return !!page.querySelector("[data-booklet-answer-start]"); });

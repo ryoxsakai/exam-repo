@@ -5380,6 +5380,9 @@
             if(r.right>bounds.right+2 || r.left<bounds.left-2 || r.bottom>bounds.bottom+2) overflows++;
           });
           var orphaned=Array.from(content.querySelectorAll(".print-q-head,[data-booklet-heading]")).filter(function(h){
+            // Paged.js may leave an empty, zero-height fragment of a heading
+            // on the previous page. Its visible continuation is not orphaned.
+            if (!h.textContent.trim() || h.getBoundingClientRect().height < 1) return false;
             var range=doc.createRange(); range.selectNodeContents(content);range.setStartAfter(h);
             var clone=range.cloneContents();
             clone.querySelectorAll(".print-q-head,.print-field-label,[data-booklet-heading],.print-linenum").forEach(function(n){n.remove();});

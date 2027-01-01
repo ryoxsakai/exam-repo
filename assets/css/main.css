@@ -1064,6 +1064,14 @@ body.sortlist-dragging-touch .sort-item * {
   .mark-number, .question-badge-mark, .blank-badge:is(.blank-bracket,.blank-parenthesis,.blank-angle,.blank-underline) { color: #000; }
   /* Keep the scaled pseudo-element in the same print column as the digits. */
   .mark-number, .order-slot-mark-sized > .blank-badge { color: #000; overflow: clip; }
+  /* Only final paginated split-group frames receive an actual-size SVG.
+     It is foreground vector geometry, independent of background printing. */
+  .booklet-source [data-booklet-split-frame]::before { content: none; }
+  .booklet-source .booklet-mark-frame {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; pointer-events: none; overflow: hidden;
+  }
+
 }
 .blank-badge-line { display: flex; flex: 1 1 auto; min-width: 0; width: 100%; max-width: 100%; white-space: pre; }
 /* 段落番号バッジ：桁数によらず正方形にし、2桁の字間を詰める */

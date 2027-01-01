@@ -85,7 +85,7 @@ async function render(bundle,out,profile=defaultProfile,options={}){
     // top-level Chromium printing document, avoiding device window.print().
     await page.setContent(prepared.html,{waitUntil:"load",timeout:60000});
     await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))});
-    const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false});
+    const pdf=await page.pdf({preferCSSPageSize:true,printBackground:options.printBackground!==false,displayHeaderFooter:false});
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),"exam-private-pdf-"));
     try {
       const tmp=path.join(temp,"render.pdf");secureWrite(tmp,pdf);
