@@ -82,3 +82,4 @@ const splitFixture=(mode)=>({bundle_version:1,mode,exam:{id:999999,year:2099,sch
     console.log("PASS: actual Chromium A4 booklet/instructor PDFs, mode isolation, folios/parity, shared dialogue/paragraph/IPA output, overflow and invalid-tag detection.");
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
