@@ -47,10 +47,10 @@ async function checkFrameScope(){
   try{
     const page=await browser.newPage();await page.emulateMedia({media:"print"});
     const css=fs.readFileSync(path.join(__dirname,"../assets/css/main-20261118squareimages.css"),"utf8");
-    await page.setContent(`<style>${css}</style><div id="print-area"><div class="print-answer-group" data-split-to="x"><span id="normal" class="mark-number">101</span></div></div><div class="booklet-source"><div class="print-answer-group"><span id="unsplit" class="mark-number">102</span></div><div class="print-answer-group" data-split-to="a"><span id="first" class="mark-number">103</span></div><div class="print-answer-group" data-split-from="b"><span id="second" class="mark-number">104</span><span id="child" class="question-badge-mark">105</span><span id="bracket" class="mark-number mark-number-bracket">106</span></div></div>`);
+    await page.setContent(`<style>${css}</style><div id="print-area"><div class="print-answer-group" data-split-to="x"><span id="normal" class="mark-number">101</span></div></div><div class="booklet-source"><div class="print-answer-group"><span id="unsplit" class="mark-number">102</span></div><div class="print-answer-group" data-split-to="a"><span id="first" data-booklet-split-frame="true" class="mark-number">103</span></div><div class="print-answer-group" data-split-from="b"><span id="second" data-booklet-split-frame="true" class="mark-number">104</span><span id="child" data-booklet-split-frame="true" class="question-badge-mark">105</span><span id="bracket" class="mark-number mark-number-bracket">106</span></div></div>`);
     const styles=await page.evaluate(()=>Object.fromEntries(["normal","unsplit","first","second","child","bracket"].map(id=>{const s=getComputedStyle(document.getElementById(id),"::before");return [id,{border:s.borderTopWidth,shadow:s.boxShadow,content:s.content}]})));
     for(const id of ["normal","unsplit"]){assert.equal(styles[id].border,"6px");assert.equal(styles[id].shadow,"none")}
-    for(const id of ["first","second","child"]){assert.equal(styles[id].border,"0px");assert(styles[id].shadow.includes("1.2px")&&styles[id].shadow.includes("inset"),id+" must use the original 0.9pt vector inset")}
+    for(const id of ["first","second","child"]){assert.equal(styles[id].content,"none",id+" must hide the old pseudo-frame only after the foreground SVG was added");assert.equal(styles[id].shadow,"none")}
     assert.equal(styles.bracket.content,"none");assert.equal(styles.bracket.shadow,"none");
   }finally{await browser.close()}
 }
@@ -71,10 +71,13 @@ const splitFixture=(mode)=>({bundle_version:1,mode,exam:{id:999999,year:2099,sch
       assert(r.pages.every(p=>p.overflow_count===0&&p.isolated_heading_count===0));
     }
     for(const mode of ["booklet","instructor"]){
-      const out=path.join(dir,"split-"+mode+".pdf");
-      const r=await render(splitFixture(mode),out,defaultProfile,{offlineFonts:true,staticFonts:true});
-      assert.deepEqual(r.hard_errors,[],JSON.stringify(r));assert(r.pdf_a4&&r.normalized_text_equal);
-      checkSplitMarkFrames(out);
+      for(const printBackground of [true,false]){
+        const out=path.join(dir,"split-"+mode+"-"+printBackground+".pdf");
+        const r=await render(splitFixture(mode),out,defaultProfile,{offlineFonts:true,staticFonts:true,printBackground});
+        assert.deepEqual(r.hard_errors,[],JSON.stringify(r));assert(r.pdf_a4&&r.normalized_text_equal);
+        checkSplitMarkFrames(out);
+        assert.equal(execFileSync("pdfimages",["-list",out],{encoding:"utf8"}).trim().split("\n").length,2,"synthetic split frames must remain vector, with no embedded raster images");
+      }
     }
     await checkFrameScope();
     const broken=mk("booklet");broken.exam.questions[0].problem_text=broken.exam.questions[0].problem_text.replace("{{1}} Choose",'[question label="1" /] Choose');
